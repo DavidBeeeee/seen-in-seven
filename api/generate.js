@@ -641,11 +641,11 @@ An Epiphany is a paradigm-shifting realization that reframes a universal experie
 // David, 2026-11-16: the draft writer was reading about 11,500 words to write 300, including
 // the full rules for the Hook and Open Loop, which separate stages write afterward and replace.
 // It now gets everything except those two blocks, and ends on the rule it broke most.
-export function draftWriterSystem(systemPrompt) {
+export function draftWriterSystem(systemPrompt, { placeholders = true } = {}) {
   const trimmed = String(systemPrompt || '')
     .replace(/<open_loop_rule>[\s\S]*?<\/open_loop_rule>\s*/, '')
     .replace(/<hook_rule>[\s\S]*?<\/hook_rule>\s*/, '');
-  return trimmed + '\n\nBEFORE YOU FINISH: write a short placeholder for [HOOK] and [OPEN LOOP], since later stages write the real ones. Then read your MEAT, CONCLUSION, and CTA once against the banned_script_terms list and replace each listed word with the specific person, action, or detail it was standing in for.';
+  return trimmed + '\n\nBEFORE YOU FINISH: ' + (placeholders ? 'write a short placeholder for [HOOK] and [OPEN LOOP], since later stages write the real ones. Then ' : '') + 'read your MEAT, CONCLUSION, and CTA once against the banned_script_terms list and replace each listed word with the specific person, action, or detail it was standing in for.';
 }
 
 // Requirements the writer needs that the planning notes do not carry. Video 7 has
@@ -1445,8 +1445,9 @@ async function generateSectionCore(input, prompt, timings) {
   );
   preparedContext = addWriterContract(preserveViewerPremiseSource(input.userContext, preparedContext, input.video), input.video);
   const userMessage = sectionMessage({ ...input, userContext: preparedContext });
+  // Phase 3, 2026-11-21: the same writer as the first draft, without the Hook and Open Loop rules.
   const draft = await measureStage(timings, 'section-draft', () =>
-    callModel(systemPrompt, userMessage, 0.8)
+    callModel(draftWriterSystem(systemPrompt, { placeholders:false }), userMessage, 0.8)
   );
   const parsed = parseSections(draft);
   const replacement = parsed && parsed[input.section]

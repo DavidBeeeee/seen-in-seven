@@ -198,10 +198,12 @@ assert(
     generationSource.includes('This contract applies only to MEAT and must not pull the HOOK or OPEN LOOP into the same prose rhythm'),
   'Production generation lost the Meat-only Hook-and-Eye composition contract.'
 );
+// Phase 3, 2026-11-21: the editor names story failures only; craft lives in the blueprint as building.
 assert(
-  engineSource.includes('Reject a chain of movable declarations that merely share a topic') &&
-    engineSource.includes('Do not apply this prose-flow test to HOOK or OPEN LOOP'),
-  'Story review lost the Meat-only Hook-and-Eye boundary.'
+  engineSource.includes('A story failure is one of these, and only these:') &&
+    engineSource.includes('Everything else in the blueprint describes how to build a script well. It is never a reason to fail one.') &&
+    !engineSource.includes('Apply the complete STYLE GUIDE embedded in the focused blueprint.'),
+  'The story editor must be limited to the six story failures.'
 );
 assert(
   EPISODE_STAGE_SCHEMAS[7].includes('as the Video 7 blueprint describes') &&
@@ -869,3 +871,35 @@ console.log('Story architecture checks passed for all 14 video paths and both qu
   assert(!extractTaggedSection(published.prompt, 'l2_v6_rules').includes('invitation to work'), 'No video offers an invitation to work with the speaker.');
 }
 console.log('Phase 2 checks: one description per chapter, Video 1 parity, and the Level 1 refusal question hold.');
+
+// Phase 3, 2026-11-21: banned words and false balance are fixed sentence by sentence, and a
+// script that still breaks either is refused, never delivered.
+{
+  const engine = await import('../api/_lib/prompt-engine.js');
+  const { repairVoiceSentences, reviewAndRepairScript, validateOutput, publishedPrompt: published3, buildSystemPrompt: focus } = engine.default || engine;
+  const systemPrompt = focus(published3().prompt, 1, 4);
+  const meat = 'I signed up for the open mic at the library in January. There was something about the room that scared me. I went in anyway and read a poem about my worst perm. Walt laughed so hard he took his glasses off.';
+  const script = '[HOOK]\nPlaceholder hook.\n\n[OPEN LOOP]\nPlaceholder open loop.\n\n[MEAT]\n' + meat + '\n\n[CONCLUSION]\nBy fall I had a seat in the second row.\n\n[CTA]\nCTA text.';
+  const sent = [];
+  const fakeModel = async (system, user) => {
+    sent.push(user);
+    return JSON.stringify({ replacements: { 1: 'The folding chairs and the coffee urn scared me.' } });
+  };
+  const repaired = await repairVoiceSentences({ script, systemPrompt, callModel: fakeModel, provisionalHook: true, provisionalOpenLoop: true, level: 1, video: 4 });
+  const repairedMeat = /\[MEAT\]\n([\s\S]*?)\n\n\[CONCLUSION\]/.exec(repaired)[1];
+  assert(sent.length === 1 && sent[0].includes('There was something about the room that scared me.') && !sent[0].includes('Walt laughed'), 'Only the flagged sentence is sent for repair.');
+  assert(repairedMeat === 'I signed up for the open mic at the library in January. The folding chairs and the coffee urn scared me. I went in anyway and read a poem about my worst perm. Walt laughed so hard he took his glasses off.', 'Every other sentence keeps its exact words.');
+  // A repair that keeps the banned word is retried, and a script that cannot be cleaned is refused.
+  let refused = false;
+  try {
+    await reviewAndRepairScript({
+      script, systemPrompt, userMessage: 'Plan.', level: 1, video: 4, provisionalHook: true, provisionalOpenLoop: true,
+      callModel: async (system) => /story editor/.test(system) ? '{"pass":true,"issues":[],"replacements":{}}'
+        : /fix single sentences/.test(system) ? '{"replacements":{"1":"There was something in that room."}}'
+        : '{"pass":false,"issues":[],"replacements":{}}'
+    });
+  } catch (error) { refused = /still needs correction/.test(error.message); }
+  assert(refused, 'A script that still holds a banned word must be refused, never delivered.');
+  assert(validateOutput(repaired, 4, 1, '', '').sectionIssues.MEAT === undefined || !validateOutput(repaired, 4, 1, '', '').sectionIssues.MEAT.some(issue => /banned/.test(issue)), 'The repaired Meat is clean.');
+}
+console.log('Phase 3 checks: sentence-level repair touches only flagged sentences, and an uncleanable script is refused.');
