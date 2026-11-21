@@ -2667,7 +2667,7 @@ const VIDEO_ORIENTATION = [
 const VIDEO_EASY_PROMPTS = {
   1: [
     null,
-    { label: 'What should someone know about your background, what makes you unexpected, and what you naturally care about?', hint: 'Share whatever feels most important. The AI will organize it into the story.', key: 'easyAnswer_v1' },
+    { label: 'What should someone know about your background, what makes you unexpected, what you naturally care about, and what made staying the same feel safer?', hint: 'Share whatever feels most important. The AI will organize it into the story.', key: 'easyAnswer_v1' },
     { label: 'What is one thing you used to think was true that is not true?', hint: 'Explain how it shaped you, what made you question it, and why the old way of thinking matters.', key: 'easyAnswer_v2' },
     { label: 'After your first realization, what did you do differently and what happened when real life tested it?', hint: 'Describe the actions you changed, the situations that challenged you, what began working, what that success made you believe, and what still felt unresolved.', key: 'easyAnswer_v3' },
     { label: 'In the part of your life you have been discussing, what failure, loss, or period was so devastating that you thought it might ruin you or that you might never recover? What did you do, avoid, refuse to see, or get completely wrong that made it your fault?', hint: 'Tell us what collapsed, what you believed might be gone forever, and why you could not see a way back. Include what you tried afterward that still failed. Answer from who you were while it was happening, before you knew what you would eventually learn.', key: 'easyAnswer_v4' },
@@ -2709,6 +2709,15 @@ function captureVideoAnswersByLevel() {
   const levelKey = String(state.level || 1);
   state.videoAnswersByLevel[levelKey] = Object.assign({}, state.videoAnswersByLevel[levelKey] || {}, collectCurrentVideoAnswers());
   return state.videoAnswersByLevel;
+}
+
+// Video 1 is written from these onboarding answers (videoOnePromptAnswers), so its screen edits them directly.
+const VIDEO_ONE_SOURCE_FIELDS = new Set(['commitmentPainText', 'commitmentDesireText', 'firstVideoNote']);
+function setVideoOneSource(field, value) {
+  if (!VIDEO_ONE_SOURCE_FIELDS.has(field)) return;
+  ensurePhase2()[field] = value;
+  clearTimeout(videoAnswerSaveTimer);
+  videoAnswerSaveTimer = setTimeout(saveProgress, 600);
 }
 
 function setVideoAnswer(key, value) {
@@ -3413,9 +3422,11 @@ const level1Videos = [
     prompts:[
       {label:"What part of your background or everyday life would help someone understand you better?",hint:"Choose one part of where you came from, what your life looked like, or an experience that left a mark. You do not need to tell your entire life story.",key:"v1p0",ph:"Share the part of your background that helps someone understand you."},
       {label:"What is something about you that people usually do not expect?",hint:"It could be an interest, habit, skill, obsession, contradiction, past chapter, or part of your personality that does not fit the obvious version of you.",key:"v1p1",ph:"Share something real about you that people may not expect."},
-      {label:"What do you find yourself caring about, noticing, or returning to, even when nobody asks you to?",hint:"What gets your attention, bothers you, fascinates you, or makes you want to say something? Why does it matter to you personally?",key:"v1p2",ph:"Describe what naturally keeps drawing your attention and why you care."}
+      {label:"What do you find yourself caring about, noticing, or returning to, even when nobody asks you to?",hint:"What gets your attention, bothers you, fascinates you, or makes you want to say something? Why does it matter to you personally?",key:"v1p2",ph:"Describe what naturally keeps drawing your attention and why you care."},
+      // Phase 2, 2026-11-21: the chapter is Ordinary World and Refusal, and nothing asked for the refusal.
+      {label:"What made staying the same feel safer than letting that part of you count for more?",hint:"Think about the moment you could have done more with it and did not. What did you tell yourself, and what did staying the same protect you from?",key:"v1p3",ph:"Describe the moment you kept it small and what that protected you from."}
     ],
-    compile:v=>`The background that helps someone understand me: ${v.v1p0||'___'}. Something people do not expect about me: ${v.v1p1||'___'}. What I keep caring about or returning to: ${v.v1p2||'___'}.`
+    compile:v=>`The background that helps someone understand me: ${v.v1p0||'___'}. Something people do not expect about me: ${v.v1p1||'___'}. What I keep caring about or returning to: ${v.v1p2||'___'}. What made staying the same feel safer: ${v.v1p3||'___'}.`
   },
   {
     title:"What I Used To Think Was True",
@@ -3695,38 +3706,21 @@ function _buildPromptsContent(container, v, idx) {
     // Level 2 declaration (for The Heroic Leader)
     const l2Declaration = `For those of you who don't know me yet, my name is ${state.name || '(your name)'}. I kinda never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos about me, some of my deepest thoughts, vulnerable opinions, and personal history that you probably aren't aware of. I'm specifically doing this 7 Video Challenge because I have to share my knowledge, my experience, and my lived reality for the specific people I want to help before the world changes forever and I won't have the chance. I'm scared, I'm frustrated, I don't know how it's going to go, but I'm committed to finishing.`;
 
-    const v0Prompts = level === 1
-      ? [
-          {key:'v0p1', label:"What's been stopping you from posting until now?",
-           hint:'Edit to match how you\'d actually say it in your own words.',
-           def: q2.before_full || ''},
-          {key:'v0p2', label:"Why you're doing this challenge right now?",
-           hint:'What shifted? Adjust to sound like you.',
-           def: q3.catalyst_full || ''},
-          {key:'v0p4', label:"Anything else you'd like to add?",
-           hint:'Optional: add anything that would help the first video sound or feel more like you.',
-           def: ''}
-        ]
-      : [
-          // Level 2 MVO field mapping differs from Level 1:
-          //   Q2 → village_full (who to reach)
-          //   Q3 → before_full  (what stopped them)
-          //   Q4 → crack_full   (why now / catalyst)
-          {key:'v0p1', label:"What's been stopping you from posting until now?",
-           hint:'Edit to match how you\'d actually say it in your own words.',
-           def: q3.before_full || ''},
-          {key:'v0p2', label:"Why you're doing this challenge right now?",
-           hint:'What shifted? Adjust to sound like you.',
-           def: q4.crack_full || ''},
-          {key:'v0p3', label:"Who are you here to reach?",
-           hint:'Who is watching this? Who do you want to show up for?',
-           def: q2.village_full || ''},
-          {key:'v0p4', label:"Anything else you'd like to add?",
-           hint:'A detail that makes you uniquely you: a background, a personality trait, something surprising. The AI will weave it in.',
-           def: ''}
-        ];
-    // Pre-populate from MVO defaults on first load
-    v0Prompts.forEach(p => { if (!sv[p.key] && p.def) sv[p.key] = p.def; });
+    // Phase 2, 2026-11-21: this screen shows and edits the answers Video 1 is actually
+    // written from (videoOnePromptAnswers). It used to show three questions from a retired
+    // onboarding, and edits made here never reached the script.
+    const videoOneSources = videoOnePromptAnswers(level);
+    const v0Prompts = [
+      {key:'v0p1', field:'commitmentPainText', label:"What has been making this hard",
+       hint:'Edit it until it sounds like the way you would actually say it.',
+       def: videoOneSources[1] ? videoOneSources[1].value : ''},
+      {key:'v0p2', field:'commitmentDesireText', label:"What you are moving toward",
+       hint:'What you want this to lead to. Adjust it to sound like you.',
+       def: videoOneSources[2] ? videoOneSources[2].value : ''},
+      {key:'v0p4', field:'firstVideoNote', label:"Anything else you'd like to add?",
+       hint:'Optional: a detail, a trait, or anything that would help the first video sound like you.',
+       def: videoOneSources[3] ? videoOneSources[3].value : ''}
+    ];
 
     if (level === 1) {
       // Read-only declaration at top + editable fields below
@@ -3744,7 +3738,7 @@ function _buildPromptsContent(container, v, idx) {
             <label class="input-label">${p.label}</label>
             <span class="input-hint" style="font-size:10px;opacity:0.65;">${p.hint}</span>
             <textarea class="text-input" rows="2" placeholder="e.g. I have a background in healthcare but I've never talked about it on camera. Mention that I'm nervous but committed"
-              oninput="setVideoAnswer('${p.key}', this.value)">${sv[p.key] || p.def}</textarea>
+              oninput="setVideoOneSource('${p.field}', this.value)">${escapeHTML(p.def || '')}</textarea>
           </div>`).join('');
       // Also store the declaration in state so API can use it
       if (!sv.v0p0) sv.v0p0 = introDeclaration;
@@ -3760,7 +3754,7 @@ function _buildPromptsContent(container, v, idx) {
           <div style="background:rgba(45,212,191,0.06);border:1px solid rgba(45,212,191,0.18);border-radius:10px;padding:12px 14px;font-size:14px;color:var(--soft);line-height:1.7;margin-top:6px;font-style:italic;">"${l2Declaration}"</div>
         </div>` +
         v0Prompts.map(p => {
-          const val = sv[p.key] || p.def || '';
+          const val = p.def || '';
           if (p.key === 'v0p4') {
             // "Anything else" stays editable — feeds the API but user can add freely
             return `
@@ -3768,7 +3762,7 @@ function _buildPromptsContent(container, v, idx) {
             <label class="input-label">${p.label}</label>
             <span class="input-hint" style="font-size:10px;opacity:0.65;">${p.hint}</span>
             <textarea class="text-input" rows="2" placeholder="Add any extra context, a story, or anything else for the AI..."
-              oninput="setVideoAnswer('${p.key}', this.value)">${sv[p.key] || ''}</textarea>
+              oninput="setVideoOneSource('${p.field}', this.value)">${escapeHTML(p.def || '')}</textarea>
           </div>`;
           } else {
             // Pre-filled answers — read-only display, editable on next page

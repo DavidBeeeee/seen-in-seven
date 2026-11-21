@@ -464,13 +464,16 @@ function videoOneQuestions(user, ob, level) {
   const declaration = level === 1
     ? 'Hi, my name is ' + name + ". I never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos about me... some of my deepest thoughts, vulnerable opinions, and personal history that you probably aren't aware of."
     : "For those of you who don't know me yet, my name is " + name + ". I kinda never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos about me, some of my deepest thoughts, vulnerable opinions, and personal history that you probably aren't aware of. I'm specifically doing this 7 Video Challenge because I have to share my knowledge, my experience, and my lived reality for the specific people I want to help before the world changes forever and I won't have the chance. These 7 videos are how I'm establishing myself as a credible voice in my field, but I'm scared, I'm frustrated, I don't know how it's going to go, but I'm committed to finishing.";
+  // Phase 2, 2026-11-21: the same four inputs, under the same labels, that the app sends for
+  // Video 1 (videoOnePromptAnswers in js/app.js). The generator finds the declaration by the
+  // exact label "Opening declaration (read-only)".
+  const p2 = getPhase2(ob);
   const questions = [
-    { key:level === 1 ? 'v0p0' : 'v0decl', label:'Opening declaration', hint:'The fixed opening SeenInSeven supplies for this level.', placeholder:'Opening declaration', fallback:declaration },
-    { key:'v0p1', label:"What's been stopping you from posting until now?", hint:"Edit it until it sounds like the user's own words.", placeholder:'What has been stopping them?', fallback:level === 1 ? mvoField(ob && ob.mvo_q2, 'before_full') : mvoField(ob && ob.mvo_q3, 'before_full') },
-    { key:'v0p2', label:"Why are you doing this challenge right now?", hint:'What changed or made now the right moment?', placeholder:'Why now?', fallback:level === 1 ? mvoField(ob && ob.mvo_q3, 'catalyst_full') : mvoField(ob && ob.mvo_q4, 'crack_full') }
+    { key:level === 1 ? 'v0p0' : 'v0decl', label:'Opening declaration (read-only)', hint:'The fixed opening SeenInSeven supplies for this level.', placeholder:'Opening declaration', fallback:declaration },
+    { key:'v0p1', label:'What has been making this hard', hint:"The member's onboarding answer. Edit it until it sounds like their own words.", placeholder:'What has been making this hard?', fallback:p2.commitmentPainText || p2.commitmentPainCustom || p2.commitmentPain || user.blocker || '' },
+    { key:'v0p2', label:'What you are moving toward', hint:"The member's onboarding answer about what they want this to lead to.", placeholder:'What are they moving toward?', fallback:p2.commitmentDesireText || p2.commitmentDesireCustom || p2.commitmentDesire || p2.commitmentDeclaration || '' },
+    { key:'v0p4', label:'Anything else they want to add', hint:'Any extra story, trait, or context the AI should weave in.', placeholder:'Optional extra context', fallback:p2.firstVideoNote || p2.firstScriptNotes || '' }
   ];
-  if (level === 2) questions.push({ key:'v0p3', label:'Who are you here to reach?', hint:'The person or group this video is meant to reach.', placeholder:'Who are they speaking to?', fallback:mvoField(ob && ob.mvo_q2, 'village_full') });
-  questions.push({ key:'v0p4', label:"Anything else you'd like to add?", hint:'Any extra story, trait, or context the AI should weave in.', placeholder:'Optional extra context', fallback:getPhase2(ob).firstScriptNotes || '' });
   return questions;
 }
 
@@ -667,10 +670,14 @@ function buildTestUserMessage(user, ob, video, level, mode, answers) {
   }
   const currentQuestions = contextQuestionSet(user, ob, video, level, mode, answers);
   const easy = easyQuestion(video, level);
+  // Same as the app: Video 1 gets Part 1 of the story only as background, never as its brief.
+  const backgroundPart = Number(video) === 1 ? testJourneyDirection(user, ob, 1, level) : '';
   return SISPromptEngine.buildUserMessage({
     level,
     video,
-    onboardingLines,
+    onboardingLines: backgroundPart
+      ? onboardingLines.concat('- Background from my outside story research (context only, not the subject of this video): ' + backgroundPart)
+      : onboardingLines,
     previousVideos,
     currentMode:mode,
     currentEasyAnswer:easy ? answers[easy.key] || '' : '',

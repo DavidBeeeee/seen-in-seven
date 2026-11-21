@@ -145,134 +145,8 @@ function recoverableGenerationError(message, code) {
     return globalRules + '\n\n' + videoRules;
   }
 
-  function normalizeAnswer(answer) {
-    if (!answer) return null;
-    return {
-      label: String(answer.label || '').trim(),
-      value: String(answer.value || '').trim() || '(no answer provided)'
-    };
-  }
-
-  function appendAnswers(lines, heading, answers) {
-    const clean = (answers || []).map(normalizeAnswer).filter(Boolean);
-    lines.push('', heading);
-    clean.forEach((answer, index) => {
-      lines.push((index + 1) + '. ' + answer.label + ': ' + answer.value);
-    });
-  }
-
-  function buildOnboardingLines(context) {
-    const values = context || {};
-    const fields = [
-      ['Name', values.name],
-      ['Posting experience', values.postingExperience],
-      ['Posting history', values.postingHistory],
-      ['Blocker', values.blocker],
-      ['Blocker in their own words', values.customBlocker],
-      ['Business stage', values.businessStage],
-      ['Content intent', values.contentIntent],
-      ['Context mode', values.contextMode],
-      ['Audience context', values.audienceContext],
-      ['Desired audience reaction', values.messageContext],
-      ['Extra first-script notes', values.firstScriptNotes],
-      ['Pain content should help resolve', values.commitmentPain],
-      ['Vision they want content to create', values.commitmentDesire],
-      ['Commitment declaration', values.commitment],
-      ['Dashboard mission statement', values.missionStatement],
-      ['Topic / what they want to talk about', values.topic],
-      ['Pasted context / knowledge base', values.knowledgeContext]
-    ];
-    return fields
-      .filter(field => field[1] != null && String(field[1]).trim() !== '')
-      .map(field => '- ' + field[0] + ': ' + String(field[1]).trim());
-  }
-
-  function buildUserMessage(config) {
-    const level = Number(config.level || 1);
-    const video = Number(config.video || 1);
-    const sourceOwnership = video === 7
-      ? [
-          '- Videos 1 through 6 final scripts are the audience canon. Build the return from what the viewer actually heard.',
-          '- The current Journey Direction describes the desired destination, differentiation, or unresolved flaw. It cannot replace the audience canon with a new scene, thesis, conflict, test, loss, revelation, or journey.',
-          '- The current answers supply present-day evidence, the honest unfinished element, and an optional direction that continues.',
-          '- Onboarding and background may clarify the audience or voice, but they cannot introduce another life chapter, lesson, offer, or reason the speaker should be followed.',
-          '- If a previous final script exists, ignore its raw journal answers. If it does not exist, use that chapter\'s answers only as a fallback.',
-          '- Organize the complete journey around one governing identity transformation. Select the earlier identity and refusal from Videos 1-2, the actual first realization and trial from Videos 3-4, the fall from Video 5, and the elixir and returned self from Video 6 plus current Video 7 evidence.',
-          '- Keep those movements grounded in lived events, choices, consequences, and observable behavior. Do not replace them with distilled lessons, positioning claims, service descriptions, or superiority comparisons.',
-          '- Omit additional events that perform a narrative job already completed. Several chapters may share one movement; no chapter needs its own sentence or equal space.',
-          '- Make the full journey understandable to a cold viewer and recognizable to someone who watched the earlier videos.'
-        ]
-      : [
-          '- The current Journey Direction and current-video answers are the authoritative brief for this video.',
-          '- The Journey Direction controls this chapter and place in the seven-part arc. The current answers control the facts, causes, emotional conflict, and meaning inside that chapter.',
-          '- The Journey Direction is also the private Viewer Premise Source. Translate it once into natural spoken context near the beginning of MEAT so a cold viewer understands this episode without seeing the Overview.',
-          '- Previous scripts provide continuity only. Onboarding and background are a supporting archive only.',
-          '- Supporting material may clarify or deepen the same causal thread, but it must never replace it with an older, more dramatic, or more familiar story.',
-          '- If the current answers are sparse, infer within their assigned direction instead of switching to another subject from the archive.'
-        ];
-    const lines = [
-      'Generate Video ' + video + ' script.',
-      '',
-      'LEVEL: ' + level,
-      'VIDEO: ' + video,
-      '',
-      'SOURCE OWNERSHIP:',
-      ...sourceOwnership,
-      '',
-      'ONBOARDING DATA:'
-    ];
-    (config.onboardingLines || []).forEach(line => lines.push(String(line)));
-
-    (config.previousVideos || []).forEach(previous => {
-      const number = Number(previous.video);
-      if (video !== 7) {
-        if (previous.mode === 'easy') {
-          lines.push('', 'VIDEO ' + number + ' JOURNAL ENTRY (easy mode):', String(previous.easyAnswer || '').trim() || '(no answer provided)');
-        } else {
-          appendAnswers(lines, 'VIDEO ' + number + ' PROMPTS:', previous.answers);
-        }
-      }
-      if (previous.script) {
-        lines.push(
-          '',
-          'VIDEO ' + number + (video === 7
-            ? ' FINAL SCRIPT (audience canon; select only what supports the return):'
-            : ' FINAL SCRIPT (voice and continuity reference; use once, do not repeat it):'),
-          String(previous.script).trim()
-        );
-      }
-      if (video !== 7 || previous.script) return;
-      if (previous.mode === 'easy') {
-        lines.push('', 'VIDEO ' + number + ' JOURNAL ENTRY (easy mode):', String(previous.easyAnswer || '').trim() || '(no answer provided)');
-      } else {
-        appendAnswers(lines, 'VIDEO ' + number + ' PROMPTS:', previous.answers);
-      }
-    });
-
-    const journeyDirection = String(config.currentJourneyDirection || '').trim();
-    if (journeyDirection) {
-      lines.push(
-        '',
-        'CURRENT VIDEO ' + video + ' JOURNEY DIRECTION (private planning context only):',
-        journeyDirection,
-        video === 7
-          ? 'Use this to clarify the desired return destination, differentiation, unfinished flaw, or horizon. Do not translate it as a new local premise or let it replace the six final scripts. Do not pull in future journey directions.'
-          : 'Use this as the intended subject and place in the seven-part journey. Translate its essential premise once near the beginning of MEAT without quoting it, recapping prior videos, or revealing the reserved Conclusion. Do not pull in future journey directions.'
-      );
-    }
-
-    if (video === 1) {
-      appendAnswers(lines, 'VIDEO 1 PREFILLED PROMPTS (user may have edited these):', config.currentAnswers);
-    } else if (config.currentMode === 'easy') {
-      lines.push('', 'CURRENT VIDEO ' + video + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):', String(config.currentEasyAnswer || '').trim() || '(no answer provided)');
-    } else {
-      appendAnswers(lines, 'CURRENT VIDEO ' + video + ' PROMPTS:', config.currentAnswers);
-      if (config.currentEasyAnswer) {
-        lines.push('', 'Additional free-write context from user:', String(config.currentEasyAnswer).trim());
-      }
-    }
-    return lines.join('\n');
-  }
+  // Phase 2, 2026-11-21: the member message is built only by js/script-prompt-engine.js,
+  // which the app and the Prompt Tester both use. The server copy here had drifted from it.
 
   function parseSections(text) {
     const sections = { HOOK: '', 'OPEN LOOP': '', MEAT: '', CONCLUSION: '', CTA: '' };
@@ -711,38 +585,30 @@ function recoverableGenerationError(message, code) {
     return parts.join(' ') || 'The response did not follow the required five-section architecture.';
   }
 
-  const STAGE_CONTRACTS = {
-    1: 'DECLARATION. The speaker publicly commits before feeling ready. Preserve unresolved hesitation. Do not deliver an epiphany, method, offer, mature authority, or completed transformation.',
-    2: 'ORDINARY WORLD + REFUSAL. Let the viewer recognize the person and an important private thread or unclaimed ability while the speaker still minimizes, contains, or refuses it. Do not correct the refusal, explain the current method or mission, deliver the first epiphany, or make the speaker the guide.',
-    3: 'FIRST EPIPHANY + THRESHOLD. One evidence thread makes the old understanding impossible to keep, and the conclusion delivers one complete but bounded paradigm shift that gives the viewer a powerful usable lens. A naturally supplied person or influence may appear as evidence, but no mentor is required or manufactured. Do not weaken the first epiphany merely because a deeper elixir comes later; reserve only the truth that requires the fall, a complete method, and mature authority.',
-    4: 'ROAD OF TRIALS. The first epiphany becomes a real choice before enough proof exists. Show one recoverable trial, the human temptation to retreat, the choice made under uncertainty, and the first meaningful result that makes continuing feel possible. Do not turn the result into a case study or lesson, reduce this to a seven-video progress report, or borrow catastrophic stakes from the fall.',
-    5: 'FALL / ORDEAL. Cross a one-way door through a real defeat that leaves something central destroyed, ended, lost, or apparently impossible to restore. The speaker owns how their choices materially contributed and their attempted way back fails. This is different in kind from Video 4, not merely a worse inconvenience. End inside the apparent permanent loss. No recovery, lesson, reassurance, authority, or silver lining.',
-    6: 'SECOND EPIPHANY / ELIXIR. Derive one complete hard-won paradigm shift causally from Video 5 and its aftermath. It may deepen, correct, or complete Video 3 when the story naturally supports that relationship, but it may also be an independent second epiphany. It must become useful to the viewer, restructure how they understand the subject, and feel earned by the fall rather than arriving as an unrelated opinion or a repetition of Video 3.',
-    7: 'RETURN. Bring the six-part audience canon home through one governing identity transformation that a cold viewer can understand and a returning viewer can recognize. Treat EARLIER SELF from Videos 1-2, FIRST SHIFT from Videos 3-4, FALL from Video 5, and RETURN from Video 6 plus current Video 7 evidence as the complete lived-evidence budget. MEAT performs the complete Return through Hook-and-Eye prose, lets the earned difference emerge from behavior, and ends with the honest unresolved element. CONCLUSION is only a brief one-to-three-sentence homecoming statement of the governing meaning, written entirely in I/me/my with no second-person you/your language, recap, evidence, viewer diagnosis, or second miniature Return. CTA alone carries direct viewer recognition and the relational horizon. Do not create a second thesis, new conflict, trial, revelation, service promise, superiority comparison, pitch, or offer.'
-  };
+  // Phase 2, 2026-11-21: the chapter's own blueprint section is its only description.
+  // The contract is read from the focused prompt instead of a separate copy here.
+  const STAGE_CONTRACT_PARTS = [
+    'WHAT THIS VIDEO IS FOR',
+    'THE FALL STANDARD',
+    'HOW BIG THE EPIPHANY IS',
+    'TOLD FROM THEN',
+    'STANDS ALONE',
+    'WHAT BELONGS TO LATER VIDEOS',
+    'THIS VIDEO WORKS WHEN'
+  ];
 
-  function stageContract(level, video) {
-    const base = STAGE_CONTRACTS[Number(video)] || '';
-    if (Number(level) !== 2) return base;
-    if (Number(video) === 2) {
-      return base + ' LEVEL 2: Identification comes before admiration. Route journal answer 2 into the ordinary-world beginning of the MEAT; route answer 1 only into the middle of the MEAT as an accidental beginning and quiet clue; route answer 3 into the lived refusal and unresolved CONCLUSION. Build the OPEN LOOP independently from the unresolved identity pressure after the Meat and Conclusion are settled. The HOOK receives no required answer or story beat and is written separately by the global Hook Studio. The ordinary human life, familiar identity, and understandable reason for staying must dominate. Future expertise is only a quiet clue. Reject an Open Loop built from payment, clients, recurring demand, business milestones, professional recognition, or epiphany; hidden-expert origin stories; refusal that is merely named instead of shown through behavior; service philosophy; offers; current positioning; guru language; or a clean explanation of what the origin became.';
-    }
-    if (Number(video) === 3) {
-      return base + ' LEVEL 2: Build one complete but bounded professional paradigm shift through cognitive surprise. Infer it from the old assumption, one coherent contradicting evidence thread, the unresolved cognitive dissonance between them, and its human cost. Preserve a naturally supplied person or influence only when they genuinely belong to the evidence; never require or manufacture a mentor. Do not turn names into credentials, turn the discovery into an industry lecture, copy a complete method or pricing philosophy from the answers, import the mature elixir, or frame the conclusion as what the industry should do.';
-    }
-    if (Number(video) === 4) {
-      return base + ' LEVEL 2: The real arena may be work, craft, calling, business, life, or public communication. Do not assume that making videos is the whole road of trials. Center the recognizable person choosing what they believe while the old way still appears to be winning. Keep the trial recoverable, reserve the meaningful result as the exact answer to the Open Loop until the Conclusion, and frame it as possibility rather than professional proof. After that hopeful answer, the CTA should seriously foreshadow the catastrophic category and speaker responsibility of Video 5 while withholding the event, exact loss, cause, recovery, and later truth.';
-    }
-    if (Number(video) === 5) {
-      return base + ' LEVEL 2: A gradual collapse or symbolic professional death qualifies when the speaker genuinely believed their calling, judgment, identity, confidence, path, or future might not recover. Do not demand bankruptcy, public disgrace, a closed company, harmed dependents, or one cinematic event. Treat commercial facts as evidence rather than the thesis, preserve one causal descent, and reserve every recovery, mature diagnosis, and deeper truth for Video 6.';
-    }
-    if (Number(video) === 6) {
-      return 'SECOND EPIPHANY / ELIXIR. Build the speaker\'s more significant counterintuitive way of living or working through earned conviction. Ground it in one supported source experience or repeated pattern, the common-sense model it contradicts, and one observable practice that proves the speaker lives by the resulting truth. The source may be Video 5, Video 3, another experience, or a broader repeated pattern; no earlier chapter is a required cause. Preserve an earlier-video relationship only when the supplied story naturally supports it. Reject forced causality, a shallow hot take, a repetition of Video 3, an unsupported slogan, a commercial philosophy, or an offer disguised as the elixir.';
-    }
-    if (Number(video) === 7) {
-      return base + ' LEVEL 2: Make the speaker\'s specific professional difference emerge from the lived journey and show why that perspective now belongs in public. Carry the earned perspective back as recognition shared between equals, never as a promise to teach, show, guide, coach, rescue, transform, or produce a result. The unfinished flaw keeps the close human and relational rather than commercial.';
-    }
-    return base;
+  function blueprintPart(text, heading) {
+    const source = String(text || '');
+    const start = source.indexOf('\n' + heading + ':');
+    if (start === -1) return '';
+    const rest = source.slice(start + 1);
+    const end = rest.search(/\n(?:\n|[A-Z][A-Z0-9 ,'()&-]{3,}:)/);
+    return (end === -1 ? rest : rest.slice(0, end)).trim();
+  }
+
+  function stageContract(level, video, systemPrompt) {
+    const source = String(systemPrompt || '') || buildSystemPrompt(publishedPrompt().prompt, level, video);
+    return STAGE_CONTRACT_PARTS.map(heading => blueprintPart(source, heading)).filter(Boolean).join('\n');
   }
 
   const QUALITY_REVIEW_SYSTEM = [
@@ -758,19 +624,8 @@ function recoverableGenerationError(message, code) {
     'The supplied STAGE OWNERSHIP CONTRACT is mandatory. Reject any section that imports meaning from a later chapter, resolves the current stage too early, or substitutes the act of making videos for the larger story assigned to the chapter.',
     'Never allow private framework labels into spoken copy. Reject Hero\'s Journey, Ordinary World, Refusal of the Call, Call to Adventure, Crossing the Threshold, Road of Trials, Ordeal, Elixir, stage ownership, mentor function, guide function, or similar production terminology. A real person may still naturally be described as a mentor or guide.',
     'Reject a CTA or section transition that answers an unheard sentence, uses a pronoun or negation without a clear antecedent in the spoken script, or only makes sense when the private user context is visible.',
-    'For Video 3 at either level, leave the HOOK to the global Hook Studio after the story is settled. It receives no required belief, evidence, question, or story beat, but it cannot reveal the reframe or perform the Open Loop. Require one exact conceptual question in the OPEN LOOP and verify that the CONCLUSION answers that same question. The MEAT must carry one coherent story from familiar model through contradicting evidence, end with cognitive dissonance unresolved, and contain no statement or paraphrase of the reserved lens. The CONCLUSION must state one complete but bounded paradigm shift for the first time, then one human consequence.',
-    'For Video 6 at either level, leave the HOOK to the global Hook Studio after the story is settled. It receives no required evidence, verdict, question, or story beat, though it may be more provocative or convicted because the speaker has earned that tone. It cannot reveal the elixir or perform the Open Loop. Require one exact conceptual question in the OPEN LOOP about the missing meaning created by the chapter\'s chosen lived evidence, then verify that the CONCLUSION answers that same question. The MEAT must carry one coherent evidence thread, end with the lived evidence irreconcilable under the speaker\'s earlier understanding, and contain no statement or paraphrase of the reserved elixir. The CONCLUSION must state one complete hard-won paradigm shift for the first time, then one new possibility or human consequence.',
-    'For Level 1 Video 6, the Video 5 fall and its aftermath remain the required source of the elixir. Require the hard-won truth to answer what the ordeal exposed and changed. A Video 3 connection is optional and must never be manufactured.',
-    'For Level 2 Video 1, require curiosity, genuine interest in the coming series, and public commitment from the speaker. Reject explicit commercial positioning, category comparisons, conversion requests, or explanations of how the speaker works. Private strategy is not introductory copy.',
-    'For Level 2 Video 2, identification comes before admiration and journal-answer routing is mandatory inside the story. Build the beginning of the MEAT from answer 2, use answer 1 only in the middle of the MEAT as an accidental beginning and quiet clue, and use answer 3 for the lived refusal and unresolved CONCLUSION. Build the OPEN LOOP independently from the unresolved identity pressure after the Meat and Conclusion exist. Leave the HOOK to the global Hook Studio with no required journal answer or story source. Require a recognizable ordinary human life, a familiar identity the speaker could not imagine leaving, and an observable choice, delay, dismissal, or retreat that keeps them there. Reject a hidden-expert origin story; an OPEN LOOP built from payment, clients, recurring demand, business milestones, professional recognition, or epiphany; and any refusal that is only named retrospectively instead of shown through behavior. Enforce a present-day interpretation embargo: reject explanations of what the thread truly meant, why it qualified as expertise, or how it became the speaker\'s current method, service philosophy, business philosophy, mission, offer, or mature authority. If material is in the wrong story section, move its function to the assigned section while preserving useful facts. The conclusion must preserve the unresolved assumption that made the familiar life feel more real.',
-    'For Level 2 Video 3, require one professional paradigm shift built through cognitive dissonance rather than a polished thought-leadership lecture. Require one representative scene or coherent pattern where the old assumption stops matching reality. Preserve a naturally supplied person, teaching, conversation, or influence only when it belongs to that evidence; never require, invent, or cast a mentor. The CONCLUSION must resolve the exact Open Loop through a hidden relationship, cause, category error, reversal, or complexity bridge; reject a recommendation about what the industry, price, method, or people should do. Reject multiple reframes, pricing ladders, complete methods, current service descriptions, mature business philosophy, offers, and anything that belongs to the Video 6 elixir or Video 7 return.',
-    'For Level 2 Video 4, require one coherent recoverable-trial sequence: a brief first lens, observable changed action, a recognizable old-world temptation, a choice made while the outcome is unknown, and one meaningful human result. Preserve that causal sequence as one story rather than separate arguments. The recoverability boundary is mandatory: reject completed collapse, apparently permanent loss, failed recovery, worst-day framing, or any event the speaker could not simply try again after; those belong to Video 5. The emotional center must be the speaker\'s uncertainty and choice while the old way appears to be winning, not professional superiority, market analysis, a case study, or proof of a method. Leave the HOOK to the global Hook Studio with no required trial evidence, temptation, metric, reaction, or story beat. Require one exact pressing question in the OPEN LOOP whose reserved answer is the human result; build that question independently from the completed Meat and reserved Conclusion, never as an explanation or continuation of the Hook. Reject general setup, decision summaries, statements of stakes, vague anticipation, and any early statement or implication of the result. The MEAT must advance through behavior, internal conflict, temptation, and choice rather than restaging the Open Loop question. Reduce Video 3 continuity to one short clause or sentence and reject its polished reframe, metaphor, human-cost argument, or lesson being retaught. The MEAT must stop before the result. The CONCLUSION must answer the exact Open Loop with a human-scale occurrence inside the speaker\'s lived sequence for the first time, then state only what it made possible to the speaker then. A concrete response, interaction, opportunity, completed action, or behavioral consequence may qualify. A market trend, industry argument, technology shift, competitor outcome, ideal-audience description, mission statement, or later professional philosophy cannot serve as the payoff even when it appears in the source. When the result material supplies only an abstraction, a plausible proportionate non-quantified occurrence may be inferred only when it grows directly from the current action and choice; reject credentials, dramatic success, testimonials, precise amounts, metrics, direct quotations, or unrelated people. Let the result prove only that this one choice mattered; reject claims that it validates the complete philosophy, professional approach, method, or Video 3 reframe. Allow concrete commercial contrasts when they are part of the lived scene and human choice; reject them only when they turn into present-day positioning or a sales argument. Reject repeated audience descriptions, governing nouns, comparisons, decisions, or distinctive phrases after their story job is complete. Reject universal advice, present-day interpretation, challenge recaps, content-progress reports, second epiphanies, and hindsight diagnoses. The CTA must deliberately drop the emotional temperature after the hopeful Conclusion and seriously foreshadow that Video 5 contains the devastating event that nearly destroyed what had begun to feel possible and that the speaker must own their role. Require the magnitude and responsibility while withholding the event, exact loss, causal choices, recovery, and later truth. Reject CTAs that frame Video 5 as the Video 4 tactic merely stopping, failing, or becoming insufficient, and reject generic commentary about the next challenge, real test, middle of the story, or what happens next. Compare every precise duration, count, amount, reaction, and result against the curated material; reject invented precision or unsupported proof.',
-    'For Level 2 Video 5, enforce only the chapter\'s hard boundaries. Require one real event or gradual collapse that the speaker experienced as an objective loss or symbolic professional death, one precise consequential choice they own, and one attempted recovery that still left something broken. A calling, judgment, identity, confidence, path, or belief in the value of the work may qualify; do not demand bankruptcy, public disgrace, harmed dependents, or one cinematic event. Reject a script only when it has no actual defeat, no owned contribution, no failed way back, or when it reveals recovery, reassurance, a lesson, mature diagnosis, authority, silver lining, or Video 6 truth. Do not fail a script merely because the loss is internal, gradual, commercially specific, morally complicated, unusually phrased, or less dramatic than another person\'s hardship. The HOOK remains a pure pattern interrupt and the OPEN LOOP remains one pressing unfinished meaning; neither receives a mandatory summary or causation format.',
-    'For Level 2 Video 6, ground the Epiphany in the strongest source experience or repeated pattern supplied by the current answers. Require an explicit meaning chain: a common-sense model meets contradicting lived evidence; the unresolved collision makes a deeper interpretation necessary; observable practice supports the truth; and the CONCLUSION resolves the exact Open Loop with one complete carryable counterintuitive elixir. Video 5, Video 3, another experience, or a broader pattern may supply the evidence, but none is mandatory. Preserve earlier-video continuity only when the story genuinely supports it. Reject forced causality, a repetition of Video 3, a shallow or unsupported hot take, generic wisdom without lived evidence, a method list, service description, pricing structure, or pitch.',
-    'For Video 7 at either level, require one connected Return organized around a single governing identity transformation. A cold viewer should understand the earlier person and refusal from Videos 1-2, the actual first realization and trial from Videos 3-4, the fall and human cost from Video 5, and the elixir and returned but unfinished self from Video 6 plus current Video 7 evidence; a returning viewer should recognize the defining callbacks. Treat those four private anchors as the complete canon evidence budget. MEAT owns the complete Return. Each Meat anchor must remain a lived event, choice, consequence, or observable behavior rather than a lesson, identity declaration, positioning claim, service description, or superiority comparison. Let the earned identity or professional difference emerge from the behavior and require MEAT to end with the honest unresolved human element. Reject any unselected Meat evidence, archive summary, paragraph-per-video recap, overloaded chronology, movable retrospective declarations, a Return reduced to one present-day scene, or compressed prose that drops causal connection. Preserve independent epiphanies as independent sources when the canon requires it. CONCLUSION is only a brief homecoming statement of one to three sentences that answers the Open Loop with the governing meaning in RESERVED RETURN. Require the Conclusion to remain entirely in I/me/my, reject second-person you/your language or any attempt to address, interpret, diagnose, or advise the viewer there, and reserve direct viewer recognition for CTA. Reject any Conclusion that replays an anchor event, names or summarizes the four movements, restates the earned difference, includes the honest remainder, adds evidence, introduces another lesson, or performs a second miniature Return. CTA alone carries the relational horizon.',
-    'For Level 2 Video 7, leave the HOOK to the global Hook Studio with no required return beat. Require the professional difference to emerge from the complete lived journey: the specific perspective, practice, or way of seeing this speaker can now carry that a more ordinary route would not. Earn that difference through selected canon evidence instead of generic superiority, positioning, a market manifesto, or a pitch. Carry the gift as recognition between equals while the unfinished flaw keeps the authority human and the continuing direction relational rather than commercial.',
+    'Judge each section against the active video blueprint in the FOCUSED BLUEPRINT and against the STAGE OWNERSHIP CONTRACT, which is taken from that blueprint: what this video is for, what belongs to later videos, and when this video works. Those are the only description of this chapter. Name a failure only when the script misses what that blueprint asks for.',
     'Scene details in the plan and the notes, such as places, people, words said out loud, and small physical details, are the speaker\'s own facts even when they were built for the story. Keep them. The only invented material to remove is credentials, numbers, results, and audience reactions.',
-    'For Video 7 at either level, the Return carries the feel of one journey. Do not require or add a sentence taken from each earlier video.',
     'Judge meaning, not just formatting. The Hook speaks to the viewer about the viewer and carries no story details; the Hook Studio writes it after the story is settled, and it does not need to transition into the Open Loop. It may use rhetorical exaggeration or provocative framing that is defensible in the speaker\'s voice, but it cannot invent a personal event, credential, measurable result, or quotation, and it cannot perform the Open Loop, Meat, Conclusion, or CTA\'s job. The Open Loop must independently create one concrete unanswered relationship from the completed story and must not explain the Hook or reveal or paraphrase the Conclusion. The Meat must tell the local story in connected spoken logic without repeating the Open Loop or Conclusion. The Conclusion must create an earned turn rather than recap. The CTA must carry a concrete element from that turn through a natural grammatical hinge into the follow request without a full stop, make follow the primary action, use because once for a specific reason, and orient a cold viewer inside the seven-part journey. Conditional bridges are valid only when they name a precise situation, consequence, or emotion from this story; reject generic approval tests.',
     'Inside MEAT, logical ordering alone does not satisfy Hook-and-Eye. Each sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Reject a chain of movable declarations that merely share a topic or follow the architecture beats in order. Do not apply this prose-flow test to HOOK or OPEN LOOP.',
     'Treat the conclusion central meaning as reserved. Earlier sections may contain evidence for it but cannot explain, summarize, or paraphrase it. Reject scripts that spend the conclusion repeating a meaning already given away.',
@@ -779,7 +634,6 @@ function recoverableGenerationError(message, code) {
     'Epiphany conclusions may be absolute, controversial, and sharply opinionated when the supplied story earns them. Do not add hedges, disclaimers, reminders that the claim is only the speaker\'s opinion, or language that softens conviction merely to sound balanced.',
     'Reject generic motivational language, every form of false balance, vague suspense, progress-report hooks, recap-heavy endings, and stock AI phrasing even when the banned phrase is not an exact textual match.',
     'False balance includes negation followed by a correction across separate sentences, repeated-verb constructions such as "they are not asking... they are asking," and causal pivots built around "not because." Rewrite the actual point directly rather than polishing the contrast.',
-    'For Video 7, require a relational close: acknowledge the completed Video 7 of 7 arc, ask the viewer to follow primarily because they recognize, trust, or want to stay connected to this person and perspective, and invite late viewers back to Video 1. An unfinished public test may add supporting tension, but it cannot be the only reason to follow. Do not imply Video 8, invent urgency, or introduce an offer.',
     'A passing script may be surprising, unresolved, opinionated, or structurally sharp. Do not smooth away an intentional twist or force every section into one prose rhythm.'
   ].join('\n');
 
@@ -864,7 +718,7 @@ function recoverableGenerationError(message, code) {
       String(config.systemPrompt || '').trim(),
       '',
       'STAGE OWNERSHIP CONTRACT:',
-      stageContract(config.level, config.video),
+      stageContract(config.level, config.video, config.systemPrompt),
       '',
       'READ-ONLY MEAT:',
       String(sections.MEAT || '').trim(),
@@ -909,7 +763,7 @@ function recoverableGenerationError(message, code) {
       visibleWritingStylePacket(config.systemPrompt),
       '',
       'STAGE OWNERSHIP CONTRACT:',
-      stageContract(config.level, config.video),
+      stageContract(config.level, config.video, config.systemPrompt),
       '',
       'APPROVED ZEIGARNIK CONTRACT:',
       'ANSWER KIND: ' + contract.answerKind,
@@ -1221,7 +1075,7 @@ function recoverableGenerationError(message, code) {
       String(config.systemPrompt || '').trim(),
       '',
       'STAGE OWNERSHIP CONTRACT:',
-      stageContract(config.level, config.video),
+      stageContract(config.level, config.video, config.systemPrompt),
       '',
       'USER CONTEXT:',
       String(config.userMessage || '').trim(),
@@ -1422,7 +1276,7 @@ function recoverableGenerationError(message, code) {
 
   function wholeScriptRewriteMessage(config, script, review, validation) {
     const compositionInstruction = Number(config.video) === 7
-      ? 'Apply sentence-level Hook-and-Eye only inside [MEAT]. Treat EARLIER SELF, FIRST SHIFT, FALL, and RETURN as the complete lived-evidence budget, then develop those anchors into the complete Return without restoring omitted canon, replacing evidence with positioning, or compressing connective logic. Let the earned difference emerge inside [MEAT] and end [MEAT] with the honest unresolved element. Reserve the one governing meaning in RESERVED RETURN for a one-to-three-sentence [CONCLUSION] written entirely in I/me/my without you/your language, event replay, recap of the four movements, viewer interpretation, added evidence, or another miniature Return. Reserve direct viewer recognition and the relational horizon for [CTA], keep [OPEN LOOP] independent from the Hook, and do not imitate wording from the draft below.'
+      ? 'Apply sentence-level Hook-and-Eye only inside [MEAT]. Build the return as the active Video 7 blueprint describes, from the curated Video 7 Return material. Keep [OPEN LOOP] independent from the Hook, and do not imitate wording from the draft below.'
       : 'Apply sentence-level Hook-and-Eye only inside [MEAT]. A shared topic or correct chronology does not count: each Meat sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Do not paraphrase the architecture beats as a chain of movable declarations. Rebuild the standalone viewer premise near the beginning of MEAT from the current Journey Direction or Viewer Premise Source, then advance rather than restating it. Keep [OPEN LOOP] independent from the Hook and do not imitate wording from the draft below.';
     return [
       String(config.userMessage || '').trim(),
@@ -1609,8 +1463,6 @@ export {
     extractBannedScriptTerms,
     validateBlueprintSource,
     buildSystemPrompt,
-    buildOnboardingLines,
-    buildUserMessage,
     parseSections,
     findVoiceIssues,
     findLexicalRepetitionIssues,

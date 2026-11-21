@@ -2,13 +2,16 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
   buildSystemPrompt,
-  buildUserMessage,
   extractTaggedSection,
   hasLevelTwoVideoFourHindsight,
   publishedPrompt,
   stageContract,
   validateBlueprintSource
 } from '../api/_lib/prompt-engine.js';
+// The app and the Prompt Tester build the member message in the browser copy; test that one.
+const browserEngine = { window: {} };
+runInNewContext(readFileSync(new URL('../js/script-prompt-engine.js', import.meta.url), 'utf8'), browserEngine);
+const buildUserMessage = browserEngine.window.SISPromptEngine.buildUserMessage;
 import {
   buildEpisodeArchitectSource,
   buildVideoSevenReturnSource,
@@ -143,18 +146,19 @@ const generationSource = readFileSync(new URL('../api/generate.js', import.meta.
 const promptTestSource = readFileSync(new URL('../api/prompt-test.js', import.meta.url), 'utf8');
 const engineSource = readFileSync(new URL('../api/_lib/prompt-engine.js', import.meta.url), 'utf8');
 const browserEngineSource = readFileSync(new URL('../js/script-prompt-engine.js', import.meta.url), 'utf8');
-assert(
-  engineSource.includes('actual first realization and trial from Videos 3-4') &&
-    browserEngineSource.includes('actual first realization and trial from Videos 3-4') &&
-    engineSource.includes('MEAT owns the complete Return') &&
-    engineSource.includes('CONCLUSION is only a brief homecoming statement'),
-  'Production or browser prompt routing lost the source-bound Video 7 return.'
-);
-assert(
-  engineSource.includes('An unfinished public test may add supporting tension, but it cannot be the only reason to follow.') &&
-    !engineSource.includes('Reject a CTA that asks the viewer to monitor whether the speaker proves or tests an ideal, model, experiment, or business result.'),
-  'Video 7 CTA review did not preserve relational primacy with optional public tension.'
-);
+// Phase 2, 2026-11-21: each chapter is described once, in its blueprint section. The engine reads
+// the stage contract from that section instead of keeping its own copy.
+for (const level of [1, 2]) {
+  for (let video = 1; video <= 7; video++) {
+    const section = extractTaggedSection(published.prompt, 'l' + level + '_v' + video + '_rules');
+    const contract = stageContract(level, video, buildSystemPrompt(published.prompt, level, video));
+    const purpose = (section.match(/WHAT THIS VIDEO IS FOR:\n([^\n]+)/) || [])[1] || '';
+    assert(purpose && contract.includes(purpose), `Level ${level} Video ${video}: the stage contract must come from the blueprint section.`);
+  }
+}
+assert(!/'For (?:Video [1-7] at either level|Level [12] Video [1-7])/.test(engineSource), 'The story editor must not keep its own description of a chapter.');
+assert(!engineSource.includes('const STAGE_CONTRACTS'), 'The stage contracts must be read from the blueprint, not kept in the engine.');
+assert(published.prompt.includes("invite the viewer to follow because they want to remain in this person's world"), 'Video 7 CTA must stay relational.');
 
 const implementationSource = [
   published.source,
@@ -200,17 +204,10 @@ assert(
   'Story review lost the Meat-only Hook-and-Eye boundary.'
 );
 assert(
-  EPISODE_STAGE_SCHEMAS[7].includes('Bring the six-chapter audience canon home through one governing identity transformation') &&
-    EPISODE_STAGE_SCHEMAS[7].includes('actual first realization and trial from Videos 3-4') &&
-    EPISODE_STAGE_SCHEMAS[7].includes('MEAT owns the complete Return') &&
-    EPISODE_STAGE_SCHEMAS[7].includes('CONCLUSION is only a brief one-to-three-sentence homecoming statement') &&
-    EPISODE_STAGE_SCHEMAS[7].includes('written entirely in I/me/my with no second-person you/your language') &&
-    EPISODE_STAGE_SCHEMAS[7].includes('CTA owns the relational horizon') &&
+  EPISODE_STAGE_SCHEMAS[7].includes('as the Video 7 blueprint describes') &&
     generationSource.includes('CURATED VIDEO 7 RETURN:') &&
-    generationSource.includes('Build MEAT only from EARLIER SELF, FIRST SHIFT, FALL, and RETURN') &&
-    engineSource.includes('require one connected Return organized around a single governing identity transformation') &&
-    engineSource.includes('Return reduced to one present-day scene'),
-  'Video 7 can still collapse into a local scene or disconnected recap.'
+    generationSource.includes('Build MEAT only from EARLIER SELF, FIRST SHIFT, FALL, and RETURN'),
+  'Video 7 must be planned from its blueprint and built from the curated return.'
 );
 assert(
   sectionCoreSource.includes('prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, input.existingScript, prompt.prompt)') &&
@@ -334,11 +331,11 @@ for (let video = 1; video <= 7; video++) {
   );
 }
 assert(
-  engineSource.includes('The current Journey Direction and current-video answers are the authoritative brief'),
-  'The shared prompt engine is missing current-video source ownership.'
+  browserEngineSource.includes('The current Journey Direction and current-video answers are the authoritative brief') &&
+    !engineSource.includes('function buildUserMessage'),
+  'The member message must be built only by the browser prompt engine, with current-video source ownership.'
 );
 [
-  engineSource,
   browserEngineSource
 ].forEach((source, index) => {
   assert(
@@ -347,15 +344,15 @@ assert(
     (index ? 'Browser' : 'API') + ' prompt engine is missing the Overview-to-Meat premise contract.'
   );
   assert(
-    source.includes('Organize the complete journey around one governing identity transformation') &&
+    source.includes('Build the return as the active Video 7 blueprint describes.') &&
       source.includes('Omit additional events that perform a narrative job already completed') &&
       source.includes('Make the full journey understandable to a cold viewer'),
     (index ? 'Browser' : 'API') + ' prompt engine is missing Video 7 audience-canon synthesis.'
   );
 });
 assert(
-  appHtml.includes('/js/script-prompt-engine.js?v=next-part-1') &&
-    testerHtml.includes('/js/script-prompt-engine.js?v=next-part-1'),
+  appHtml.includes('/js/script-prompt-engine.js?v=one-builder-1') &&
+    testerHtml.includes('/js/script-prompt-engine.js?v=one-builder-1'),
   'The live app or admin tester can retain the pre-premise browser prompt engine from cache.'
 );
 assert(
@@ -379,11 +376,7 @@ assert(
   'The dedicated Open Loop Studio still permits private-context shorthand.'
 );
 assert(
-  generationSource.includes('VIDEO 7 MEAT REGENERATION REQUIREMENT: Treat EARLIER SELF, FIRST SHIFT, FALL, and RETURN as the complete evidence budget') &&
-    generationSource.includes('Develop those four anchors into complete spoken thoughts') &&
-    generationSource.includes('VIDEO 7 CONCLUSION REGENERATION REQUIREMENT: Use RESERVED RETURN alone') &&
-    generationSource.includes('write entirely in I/me/my without you/your language') &&
-    generationSource.includes('Do not replay an anchor event') &&
+  generationSource.includes("REGENERATION REQUIREMENT: Follow the active Video 7 blueprint\\'s guidance for this section") &&
     generationSource.includes('MEAT REGENERATION REQUIREMENT: Preserve EPISODE NUCLEUS') &&
     generationSource.includes('Rebuild the standalone viewer premise near the beginning of [MEAT]') &&
     generationSource.includes('preserveViewerPremiseSource(input.userContext, preparedContext, input.video)'),
@@ -394,9 +387,9 @@ assert(
   'Admin Prompt Tester does not preserve the standalone premise through specialized preparation.'
 );
 assert(
-  EPISODE_STAGE_SCHEMAS[6].includes('For Level 1, the truth must be earned through the Video 5 ordeal and aftermath.') &&
-    EPISODE_STAGE_SCHEMAS[6].includes('For Level 2, the source may be Video 5, Video 3, another experience, or a broader pattern; no earlier chapter is required to cause it.'),
-  'Level 2 Video 6 material routing still forces an earlier chapter to cause the elixir.'
+  !/For Level [12]/.test(EPISODE_STAGE_SCHEMAS[6]) &&
+    levelTwoVideoSix.includes('from the fall in Video 5, from Video 3, from another experience, or from a pattern seen over time'),
+  'Level 2 Video 6 sources belong to its blueprint section, which must keep all of them.'
 );
 
 const levelTwoVideoFour = extractTaggedSection(published.prompt, 'l2_v4_rules');
@@ -737,13 +730,12 @@ assert(videoSevenMessage.includes('FALLBACK ANSWER SENTINEL'), 'Video 7 lost the
 assert(videoSevenMessage.includes('CURRENT RETURN SENTINEL') && videoSevenMessage.includes('RETURN DIRECTION SENTINEL'), 'Video 7 lost its current return evidence or Journey Direction.');
 assert(
   videoSevenMessage.includes('final scripts are the audience canon') &&
-    videoSevenMessage.includes('one governing identity transformation') &&
+    videoSevenMessage.includes('Build the return as the active Video 7 blueprint describes.') &&
     videoSevenMessage.includes('Omit additional events that perform a narrative job already completed') &&
     videoSevenMessage.includes('Make the full journey understandable to a cold viewer') &&
-    engineSource.includes('final scripts are the audience canon') &&
     browserEngineSource.includes('final scripts are the audience canon') &&
     browserEngineSource.includes('Make the full journey understandable to a cold viewer'),
-  'Production and browser prompt builders do not share the Video 7 audience-canon rule.'
+  'The member message lost the Video 7 audience-canon rule.'
 );
 const videoSevenArchitectSource = buildVideoSevenReturnSource(
   [
@@ -852,3 +844,28 @@ console.log('Story architecture checks passed for all 14 video paths and both qu
   }
   console.log('Draft writer prompt for Level 2 Video 5: ' + draft.split(/\s+/).length + ' words (was ' + full.split(/\s+/).length + ' before trimming, about 11,500 before the rebuild).');
 }
+
+// Phase 2, 2026-11-21.
+{
+  // Video 1: the app screen, the Prompt Tester and the generator use the same four inputs.
+  const testerSource = readFileSync(new URL('../js/admin-prompt-tester.js', import.meta.url), 'utf8');
+  for (const label of ['Opening declaration (read-only)', 'What has been making this hard', 'What you are moving toward']) {
+    assert(appSource.includes(label) && testerSource.includes(label), `Video 1 input "${label}" must match between the app and the Prompt Tester.`);
+  }
+  assert(appSource.includes('function setVideoOneSource(') && appSource.includes('const videoOneSources = videoOnePromptAnswers(level);'), 'The Video 1 screen must show and edit the answers Video 1 is written from.');
+  assert(testerSource.includes("'- Background from my outside story research (context only, not the subject of this video): '"), 'The Prompt Tester must give Video 1 the same background line as the app.');
+  // Video 1: the Meat picks up where the declaration leaves off.
+  for (const level of [1, 2]) {
+    assert(extractTaggedSection(published.prompt, 'l' + level + '_v1_rules').includes("The first sentence of the MEAT picks up where the declaration's last words leave off"), `Level ${level} Video 1 lost the declaration-to-Meat seam.`);
+  }
+  // Level 1 Video 2 is Ordinary World and Refusal, so it asks for the refusal and routes it.
+  const refusal = 'What made staying the same feel safer than letting that part of you count for more?';
+  assert(appSource.includes(refusal) && adminQuestionsSource.includes(refusal) && appSource.includes('key:"v1p3"'), 'Level 1 Video 2 must ask for the refusal in the app and the Prompt Tester.');
+  assert(extractTaggedSection(published.prompt, 'l1_v2_rules').includes('4. What made staying the same feel safer → the refusal and the unresolved CONCLUSION.'), 'Level 1 Video 2 must route the refusal answer.');
+  // One description of each chapter: the journey block points at the video blueprint instead of describing chapters.
+  const journeyBlock = extractTaggedSection(published.prompt, 'the_7_video_journey');
+  assert(!/\n\d\. VIDEO \d/.test(journeyBlock) && journeyBlock.includes('The active video blueprint describes the chapter being written'), 'The journey block must not keep its own description of each chapter.');
+  assert(!/learning to accept guidance/.test(published.prompt), 'Level 2 must not require a guide.');
+  assert(!extractTaggedSection(published.prompt, 'l2_v6_rules').includes('invitation to work'), 'No video offers an invitation to work with the speaker.');
+}
+console.log('Phase 2 checks: one description per chapter, Video 1 parity, and the Level 1 refusal question hold.');

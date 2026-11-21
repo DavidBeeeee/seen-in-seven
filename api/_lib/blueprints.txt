@@ -231,7 +231,7 @@ The current video's Journey Direction comes from the corresponding Overview answ
 
 Use the premise instead of adding a separate summary. It normally occupies one sentence or two connected clauses and counts as part of the existing Meat length. Once the premise is clear, advance into the current journal answers and do not restate it with synonyms. Earlier scripts may deepen continuity, but the viewer must never need them to understand the immediate story.
 
-VIDEO 7 EXCEPTION: Its standalone context comes from a connected synthesis of the six final scripts, not from translating the current Journey Direction as one local premise. The private synthesis supplies exactly four evidence anchors: EARLIER SELF from Videos 1-2, FIRST SHIFT from Videos 3-4, FALL from Video 5, and RETURN from Video 6 plus current Video 7 evidence. Together they preserve the complete transformation and form the full canon evidence budget for the visible script. Each anchor contains lived evidence rather than a distilled lesson, positioning claim, service description, or superiority comparison. Do not announce episode numbers, summarize each installment separately, restore an omitted event, or add another example that performs the same narrative job. The current Journey Direction may clarify the destination, differentiation, unfinished flaw, or horizon, but it cannot replace the audience canon with a new scene or thesis.
+VIDEO 7: its context comes from the six final scripts, and its own video blueprint describes how the return is built.
 
 [OPEN LOOP] remains a retention device rather than an exposition section, but it must be independently intelligible when heard before [MEAT]. Use only the minimum orientation needed to make its exact unanswered question understandable. Introduce any specific belief, choice, object, person, number, comparison, or conflict the Open Loop depends on instead of referring to "that realization," "the old way," "what happened," "my number," "the offer," or another private-context shorthand with no spoken antecedent. Do not solve this by summarizing the Meat or disclosing the reserved Conclusion.
 
@@ -239,12 +239,11 @@ VIDEO 7 EXCEPTION: Its standalone context comes from a connected synthesis of th
 </standalone_video_context_rule>
 
 <cumulative_context_rule>
-CRITICAL: When generating a script for any video after Video 1, you will receive ALL previous journal prompt answers alongside the current video's answers. Use this cumulative context to:
-- Reference themes, phrases, or ideas from earlier videos when it strengthens the current script
-- Ensure the emotional arc feels like a JOURNEY, not seven disconnected posts
-- Avoid repeating the same stories, phrases, or insights across videos
-- Build on what came before — if Video 2 revealed an unclaimed thread and Video 3 changed how the speaker understood it, Video 4 should show that first realization meeting real tests without repeating either earlier chapter
-- Make Video 7's reflection feel earned by echoing the specific language and themes from Video 2 through 6
+After Video 1, you receive what the earlier videos said. Use it to make the seven videos one journey:
+- Let this video grow from where the last one left the viewer, so a returning viewer feels the story move forward.
+- Give this video its own moment, place, and detail, and leave the earlier videos' moments, settings, and phrases with them.
+- Bring back an earlier detail as a brief callback when it deepens this chapter, the way a returning viewer would recognize it.
+- In Video 7, gather the journey through a few callbacks a returning viewer will recognize, told as what the journey was like rather than a retelling of each video.
 </cumulative_context_rule>
 
 <level_context>
@@ -268,19 +267,11 @@ Terror → Vulnerability → Discovery → Testing → Defeat → Conviction →
 
 Each video's emotional energy should be distinctly different from the one before it. The journey is felt through tonal shifts, not stated.
 
-SEVEN-CHAPTER OWNERSHIP:
-This is one Hero's Journey cut into seven public chapters. Each chapter owns a different piece of meaning. Evidence may foreshadow a later chapter, but no video may resolve a stage that belongs later.
-
-1. VIDEO 1 — DECLARATION: The speaker steps forward before feeling ready and publicly commits to the journey. Curiosity comes from the gap between the declaration and their unresolved hesitation.
-2. VIDEO 2 — ORDINARY WORLD + REFUSAL: The audience meets the person inside the life, role, assumptions, and compromises that made staying where they were feel reasonable. The viewer may recognize a valuable trait, ability, or calling before the speaker fully claims it. Do not deliver the first epiphany, mature authority, offer, method, or mission.
-3. VIDEO 3 — FIRST EPIPHANY + THRESHOLD: Evidence makes the speaker's old understanding impossible to keep, and one paradigm shift gives them enough motion to cross the first threshold. A naturally supplied person, teaching, conversation, or influence may appear when it genuinely belongs to the discovery, but no mentor is required or manufactured. This is a first win, not the elixir or final authority.
-4. VIDEO 4 — ROAD OF TRIALS: The first epiphany becomes a real choice before the speaker has enough proof. Show a recoverable trial, the human temptation to retreat, the choice made under uncertainty, and the first meaningful result that makes continuing feel possible. The exact balance between life, work, business, and public communication is level- and story-specific. Making the seven videos may appear only when it genuinely tests the same underlying journey; it cannot replace that journey with a challenge progress report. Do not create a second full epiphany, turn the result into a case study, or borrow catastrophic stakes from the coming fall.
-5. VIDEO 5 — FALL / ORDEAL: A real defeat occurs, and the speaker's own choice, avoidance, blind spot, or overconfidence materially contributes. End inside the loss with no recovery, lesson, authority, or silver lining.
-6. VIDEO 6 — SECOND EPIPHANY / ELIXIR: Level 1 finds the hard-won truth produced by the Video 5 fall. Level 2 reveals the speaker's more significant counterintuitive way of living or working, grounded in lived evidence and observable practice. The Level 2 source may be Video 5, Video 3, another experience, or a broader repeated pattern; no earlier chapter is a required cause. At either level, the second epiphany must not merely repeat Video 3.
-7. VIDEO 7 — RETURN: The speaker integrates both epiphanies and the ordeal, returns with observable change, and becomes capable of guiding someone who still recognizes the earlier struggle. Close the challenge while opening a lasting relationship with the viewer.
+SEVEN CHAPTERS:
+This is one Hero's Journey cut into seven public chapters, and each chapter owns a different piece of meaning. The active video blueprint describes the chapter being written: what it is for, what the viewer feels, how it is built, and what belongs to later videos. Evidence may foreshadow a later chapter, and each chapter's meaning waits for its own video.
 
 LEVEL DIFFERENCE:
-Level 1 follows a relatable person discovering and testing a personal truth. Level 2 follows a knowledgeable but still-human person learning to accept guidance, test a professional truth, survive its limits, and eventually return as a guide. Level 2 expertise may be visible early, but mature authority belongs after the ordeal. The speaker must not sound like the viewer's guru in Videos 1 or 2.
+Level 1 follows a relatable person discovering and testing a personal truth. Level 2 follows a knowledgeable, still-human person testing a professional truth, living through its limits, and returning with a perspective worth following. Level 2 knowledge may show early. Mature authority comes after the fall, and in Videos 1 and 2 the speaker sounds like a peer.
 </the_7_video_journey>
 
 <audience_journey_rule>
@@ -487,7 +478,7 @@ THE PSYCHOLOGY, IN ORDER:
 6. Forward motion without resolution (CONCLUSION and CTA): they are starting, and they do not know how it goes.
 
 THE DECLARATION (inserted by the app, read-only):
-The app inserts the speaker's name introduction and challenge declaration between [OPEN LOOP] and [MEAT]. Treat it as heard by the viewer. Leave the name, the introduction, and the challenge announcement to the declaration, and begin the MEAT after it. The viewer hears: [HOOK] → [OPEN LOOP] → declaration → [MEAT] → [CONCLUSION] → [CTA].
+The app inserts the speaker's name introduction and challenge declaration between [OPEN LOOP] and [MEAT]. Treat it as heard by the viewer. Leave the name, the introduction, and the challenge announcement to the declaration. The first sentence of the MEAT picks up where the declaration's last words leave off, so the viewer hears one person still talking, never a new start. The viewer hears: [HOOK] → [OPEN LOOP] → declaration → [MEAT] → [CONCLUSION] → [CTA].
 Current Level 1 declaration text:
 "Hi, my name is [name]. I never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos about me... some of my deepest thoughts, vulnerable opinions, and personal history that you probably aren't aware of."
 
@@ -537,7 +528,7 @@ OPEN LOOP guidance: begin from the unresolved identity tension inside the finish
 [MEAT]: one story from the ordinary life.
 1. Grounding Background: the role, routine, obligation, or condition that shaped their days. Tell each grounding fact once.
 2. Unexpected Detail: the interest, habit, past chapter, contradiction, or trait that quietly survived inside that life.
-3. Private Thread and Refusal: show the refusal as something they did or did not do, at a moment the viewer can picture, and let the reason be one the viewer might share.
+3. Private Thread and Refusal: show the refusal as something they did or did not do, at a moment the viewer can picture, and let the reason be the one they gave for staying the same, a reason the viewer might share.
 CONCLUSION guidance: open with a sentence that grows out of the MEAT, then land on the human pressure between the ordinary life and the part of them that had no safe place to go. The speaker still holds the old view at the end of this video.
 CTA guidance: continue from that still-developing identity into a follow request. Name the place in the 7 Video Challenge or seven-part series, and give the reason: the next video shows one belief they used to hold and the experience that made it impossible to keep.
 HOOK guidance: Apply the global Hook Studio after all other sections are complete. This hook speaks to a viewer living a sensible, ordinary life with a part of themselves they have never let count.
@@ -545,7 +536,8 @@ HOOK guidance: Apply the global Hook Studio after all other sections are complet
 WHERE EACH ANSWER GOES:
 1. The background or everyday life → the grounding opening of the MEAT.
 2. What people do not expect → the unexpected detail in the middle.
-3. What they care about and return to → the private thread, the refusal, and the unresolved CONCLUSION.
+3. What they care about and return to → the private thread.
+4. What made staying the same feel safer → the refusal and the unresolved CONCLUSION.
 
 TONE: Warm, relaxed, reflective. Like the second conversation with someone, when the small talk is over. Specific details: "I grew up in a town with one stoplight" does more than "I'm from a small town." (Gregory Alan Isakov, "Big Black Car": folk, settling in, revealing.)
 
@@ -832,7 +824,7 @@ THE PSYCHOLOGY, IN ORDER:
 6. Tension landing (CONCLUSION): they have something real to say, and staying invisible has stopped being neutral.
 
 THE DECLARATION (inserted by the app, read-only):
-The app inserts the speaker's name introduction and challenge declaration between [OPEN LOOP] and [MEAT]. Treat it as heard by the viewer. Leave the name, the introduction, and the challenge announcement to the declaration, and begin the MEAT after it. The viewer hears: [HOOK] → [OPEN LOOP] → declaration → [MEAT] → [CONCLUSION] → [CTA].
+The app inserts the speaker's name introduction and challenge declaration between [OPEN LOOP] and [MEAT]. Treat it as heard by the viewer. Leave the name, the introduction, and the challenge announcement to the declaration. The first sentence of the MEAT picks up where the declaration's last words leave off, so the viewer hears one person still talking, never a new start. The viewer hears: [HOOK] → [OPEN LOOP] → declaration → [MEAT] → [CONCLUSION] → [CTA].
 Current Level 2 declaration text:
 "For those of you who don't know me yet, my name is [name]. I kinda never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos about me, some of my deepest thoughts, vulnerable opinions, and personal history that you probably aren't aware of. I'm specifically doing this 7 Video Challenge because I have to share my knowledge, my experience, and my lived reality for the specific people I want to help before the world changes forever and I won't have the chance. I'm scared, I'm frustrated, I don't know how it's going to go, but I'm committed to finishing."
 
@@ -1118,7 +1110,7 @@ EARLIER VIDEOS: when this truth naturally connects to Video 3 or Video 5, one br
 
 TONE: Done being polite, resolved, purposeful. Unapologetic and calm. (The National, "Fake Empire": driven, eyes forward.)
 
-WHAT BELONGS TO LATER VIDEOS: who they are now and where they are going (Video 7), and any invitation to work with them.
+WHAT BELONGS TO LATER VIDEOS: who they are now and where they are going (Video 7).
 
 THIS VIDEO WORKS WHEN: the viewer hears the one line, feels it was obvious all along, and respects the person who lived their way to it.
 </l2_v6_rules>
