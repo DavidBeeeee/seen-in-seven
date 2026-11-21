@@ -66,7 +66,7 @@
       'The first realization: one thing I personally believed and acted on, then one specific moment or pattern that it could not explain. It must be my own old belief. An opinion about my industry does not count unless an experience of mine broke it.',
       'The test: one specific day or conversation, not how things usually went, where I acted on that new view before I had proof, the moment the old way looked better, what I chose, and the small result. Things can still be recovered here. A general habit or confession does not count. Stop before the fall.',
       'The fall: one failure or collapse. What I had built or hoped for, the choices that were mine even if other people played a part, what it cost in plain terms that cannot be taken back, the moment it hit me hardest, and what I believed was over. Leave me inside it, with no lesson, recovery, way back, or silver lining.',
-      'The larger truth: it must answer the fall in Part 5. One thing the fall made me see or do, that I do now and most people would call wrong or backwards, the experience or repeated evidence behind it, and one place someone can see me doing it. Describing what I offer does not count, a realization about myself does not count, and a second failure does not count. A sensible person should be able to argue with it. Open the part with what I do, in the present tense, not with the moment I realized it, and say plainly what most people would tell me I am doing wrong. Then tell one specific time it happened: who was there, what I did, and what came of it, so a viewer can picture it. It must be a different idea from Part 3, and more than the reverse of the mistake in Part 5.',
+      'The larger truth: it may grow from the fall in Part 5, from Part 3, or from another experience. One thing I came to see or do, that I do now and most people would call wrong or backwards, the experience or repeated evidence behind it, and one place someone can see me doing it. Describing what I offer does not count, a realization about myself does not count, and a second failure does not count. A sensible person should be able to argue with it. Open the part with what I do, in the present tense, not with the moment I realized it, and say plainly what most people would tell me I am doing wrong. Then tell one specific time it happened: who was there, what I did, and what came of it, so a viewer can picture it. It must be a different idea from Part 3, and more than the reverse of the mistake in Part 5.',
       'The return: the elixir I come back with, something I can now give a person who is where I started, and one thing someone could see me doing now that the person in Part 2 would not have done, what makes my way of working different, what is honestly still unfinished, and where I am heading. No recap, no new lesson, no pitch.'
     ]
   };
@@ -157,7 +157,7 @@ Once I choose, you do not write the videos. A later writer does that. You give t
 - You will not know most of these details, and that is expected. Do not look for permission in what I have told you. Invent them. Build each scene the way a novelist who knows me well would: start from what you know, then speculate. What would a person like me have said in that room? Who would have pushed back, and with what words? What was on the table? Choose the most believable and most interesting version and state it as plain fact, with no "probably" or "I imagine." I can fix what is inaccurate. I cannot add a story later.
 - Watch for the shortcut. "I remember thinking," "I realized," "I noticed," and "I started wondering" are what gets written when the scene was skipped. When you catch one, stop and put something in the room instead: a person, a sentence said out loud, an action. The only place my private thoughts belong is where a question asks what I believed.
 - Answer from inside that moment: what I knew, wanted, and believed then. Leave out what it meant, what I learned, and what I understand now, unless the question asks for exactly that. The writer saves the meaning for the end of each video, and cannot do that if your answer has already said it.
-- Give every question its own facts. Do not repeat one fact under two questions.
+- Each part is one story. Choose it before you answer, and let that part's questions be angles on that same story: what led to it, the moment itself, what it cost. Write the moment as a scene once, in the answer that asks what happened, and let the other answers add to it. Do not give each question a separate event.
 - Each answer is usually 40 to 120 words, in first person. Keep my language patterns, vocabulary, rhythm, bluntness, humor, and emotional temperature. The writer takes my voice from these notes.
 - Never leave an answer empty.
 
@@ -191,7 +191,8 @@ When I reply, read the draft as a strict editor and fix what you find:
 - Part 5 is a hard period or a mood. It needs one loss with a moment I could not undo, and an attempt to fix it that failed.
 - Part 5 has nothing to do with what I was after in Parts 2 through 4.
 - Part 6 says the same thing as Part 3.
-- Two answers use the same fact, or two parts tell the same event.
+- A part's answers describe several different events. Rebuild them around the one story that part should tell.
+- Two parts tell the same event.
 - Names, dates, or details contradict each other.
 
 Then give me the finished notes inside one plain-text code block, in exactly this layout, so I can paste them into SeenInSeven:
@@ -230,7 +231,7 @@ Match my actual language patterns, favorite words, sentence length, speaking cad
 
 Do not ask me questions unless you genuinely need clarification, and then ask only one. Work out where I was, who was there, what I did, and what it led to from what you know about me, and imagine the rest. Give me one first-person paragraph that I can paste into SeenInSeven. Build it on one event: who was there, what was said or done, and what changed afterward. An opinion, a habit, or "I sometimes" is not an event. Use as much space as it takes to hold everything this part must do, usually 100 to 200 words, and never compress it into a summary. Keep it natural and specific. Go past what I tell you: infer, connect, and invent plausible details when the material is thin, and do not explain what you invented. Make sure it stands on its own for a stranger.
 
-This part is the story base for one separate video in a seven-part series. It needs its own subject. Do not repeat the point of an earlier part, and do not give away a later part.
+Tell it as one scene: a day, a place, who was there, and at least one thing another person said out loud. Invent what you do not know and state it as plain fact. This part is the story base for one separate video in a seven-part series. It needs its own subject. Do not repeat the point of an earlier part, and do not give away a later part.
 
 CURRENT QUESTION
 Part ${index + 1}: ${QUESTIONS[number][index]}

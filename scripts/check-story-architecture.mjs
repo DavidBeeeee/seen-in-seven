@@ -99,40 +99,42 @@ const levelOneVideoSix = extractTaggedSection(published.prompt, 'l1_v6_rules');
 const levelTwoVideoSix = extractTaggedSection(published.prompt, 'l2_v6_rules');
 const levelOneVideoSeven = extractTaggedSection(published.prompt, 'l1_v7_rules');
 const levelTwoVideoSeven = extractTaggedSection(published.prompt, 'l2_v7_rules');
-assert(/Video 5|VIDEO 5/.test(levelOneVideoSix), 'Level 1 Video 6 lost its required Video 5 cause.');
-assert(/optional continuity|relationship is optional|does not have to/.test(levelOneVideoSix), 'Level 1 Video 6 still lacks an explicit optional Video 3 relationship.');
-assert(
-  /No earlier chapter is causally required|no earlier chapter is a required cause/i.test(levelTwoVideoSix),
-  'Level 2 Video 6 does not explicitly permit an independent elixir source.'
-);
-assert(
-  /Video 3, Video 5, another experience, or a broader pattern/i.test(levelTwoVideoSix),
-  'Level 2 Video 6 does not describe all supported elixir sources.'
-);
-assert(
-  !/Video 5 is causally necessary|truth caused by Video 5|must begin with the speaker's own defeat/i.test(levelTwoVideoSix),
-  'Level 2 Video 6 still forces Video 5 to cause the elixir.'
-);
-for (const [level, rules] of [[1, levelOneVideoSeven], [2, levelTwoVideoSeven]]) {
-  [
-    'home through one governing identity transformation.',
-    'Let a cold viewer understand',
-    'without hearing an episode-by-episode recap',
-    'FIRST SHIFT from Videos 3-4',
-    'governing meaning created by the Meat',
-    'brief homecoming statement, not another Return',
-    'Write entirely in I/me/my without you/your language',
-    'reserve direct viewer recognition for the CTA',
-    'Carry the relational horizon here',
-    'unfinished public test may add supporting tension'
-  ].forEach(requirement => {
-    assert(rules.includes(requirement), `Level ${level} Video 7 lost its complete Return requirement: ${requirement}`);
-  });
+// David, 2026-11-16: all fourteen sections were rebuilt line by line. Each now says what the
+// video is for, the viewer's shift, the psychology in order with the section that carries each
+// trigger, how it is built, where each answer goes, its tone, and how to tell it worked.
+for (const level of [1, 2]) {
+  for (let video = 1; video <= 7; video++) {
+    const rules = extractTaggedSection(published.prompt, 'l' + level + '_v' + video + '_rules');
+    for (const part of ['WHAT THIS VIDEO IS FOR:', 'THE VIEWER:', 'THE PSYCHOLOGY, IN ORDER', 'HOW IT IS BUILT:', 'TONE:', 'THIS VIDEO WORKS WHEN:']) {
+      assert(rules.includes(part), `Level ${level} Video ${video} lost: ${part}`);
+    }
+    assert(/^CONCLUSION guidance: .*open with a sentence that grows out of the MEAT/im.test(rules), `Level ${level} Video ${video} lost the Conclusion lead-in.`);
+    // Quoted lines (the declaration, things a viewer thinks) are speech, not instructions.
+    const bans = (rules.split('\n').filter(line => !/^["“]/.test(line.trim()) && !/^(?:Before|After|Still wondering): /.test(line.trim())).join('\n').match(/\b(?:do not|don't|never|must not|cannot)\b/gi) || []).length;
+    assert(bans <= 4, `Level ${level} Video ${video} has ${bans} prohibitions. Sections give directions; say what to do.`);
+  }
 }
-assert(
-  levelTwoVideoSeven.includes("Make the speaker's professional difference emerge from the selected lived behavior"),
-  'Level 2 Video 7 lost the earned professional difference.'
-);
+for (const level of [1, 2]) {
+  const first = extractTaggedSection(published.prompt, 'l' + level + '_v3_rules');
+  for (const beat of ['Pattern Break', 'Discovery Arc', 'Cognitive Reframe', 'Simplicity Signal', 'Aha Transfer', 'Cost Revelation', 'Authority Anchor']) {
+    assert(first.includes(beat), `Level ${level} Video 3 lost the Epiphany beat: ${beat}`);
+  }
+  const second = extractTaggedSection(published.prompt, 'l' + level + '_v6_rules');
+  for (const beat of ['Sacred Cow', 'Logic Re-stack', 'Emotional Safety', 'Paradigm Break', 'Status Shift', 'Future Pacing', 'Natural Invitation']) {
+    assert(second.includes(beat), `Level ${level} Video 6 lost the escalated beat: ${beat}`);
+  }
+  const fall = extractTaggedSection(published.prompt, 'l' + level + '_v5_rules');
+  assert(fall.includes('THE FALL STANDARD:') && fall.includes('The Admission') && fall.includes('one moment told fully'), `Level ${level} Video 5 lost the fall standard, the Admission, or the single moment.`);
+}
+assert(levelOneVideoSix.includes('living through the fall in Video 5') && levelOneVideoSix.includes('naturally connect'), 'Level 1 Video 6 must be earned by the Video 5 fall, with Video 3 as an optional connection.');
+assert(levelTwoVideoSix.includes('from the fall in Video 5, from Video 3, from another experience, or from a pattern seen over time'), 'Level 2 Video 6 must keep all of its supported sources.');
+assert(extractTaggedSection(published.prompt, 'l2_v5_rules').includes('THE ONE-WAY DOOR:') && extractTaggedSection(published.prompt, 'l2_v4_rules').includes('THE RECOVERABLE TRIAL:'), 'Level 2 must keep the recoverable trial and the one-way door.');
+for (const [level, rules] of [[1, levelOneVideoSeven], [2, levelTwoVideoSeven]]) {
+  for (const requirement of ['The six finished scripts are what the viewer has heard', 'four anchors', 'feel of the whole journey', 'A viewer who saw none of it should follow it', 'New Normal', 'one to three sentences in I, me, and my', 'video 7 of 7', 'go back to Video 1', 'Reciprocity']) {
+    assert(rules.includes(requirement), `Level ${level} Video 7 lost: ${requirement}`);
+  }
+}
+assert(levelTwoVideoSeven.includes('Let their professional difference show in what they now do'), 'Level 2 Video 7 lost the earned professional difference.');
 const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const appHtml = readFileSync(new URL('../seeninseven.html', import.meta.url), 'utf8');
 const testerHtml = readFileSync(new URL('../admin-prompt-tester.html', import.meta.url), 'utf8');
@@ -182,7 +184,7 @@ const sectionCoreSource = generationSource.slice(
   generationSource.indexOf('async function generateSection(', generationSource.indexOf('async function generateSectionCore'))
 );
 assert(
-  generationCoreSource.includes('prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video)') &&
+  generationCoreSource.includes("prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, '', prompt.prompt)") &&
     !/prepareLevelTwo(?:VideoOne|Epiphany|VideoFour|VideoFive)Material/.test(generationCoreSource),
   'Production full generation does not use the shared episode architect exclusively.'
 );
@@ -211,7 +213,7 @@ assert(
   'Video 7 can still collapse into a local scene or disconnected recap.'
 );
 assert(
-  sectionCoreSource.includes('prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, input.existingScript)') &&
+  sectionCoreSource.includes('prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, input.existingScript, prompt.prompt)') &&
     sectionCoreSource.indexOf("if (input.section === 'HOOK')") <
       sectionCoreSource.indexOf('prepareEpisodeArchitectureMaterial') &&
     sectionCoreSource.indexOf("if (input.section === 'OPEN LOOP')") <
@@ -219,7 +221,7 @@ assert(
   'Section regeneration lost shared planning or incorrectly routed Hook/Open Loop through it.'
 );
 assert(
-  promptTestSource.includes('prepareEpisodeArchitectureMaterial(userMessage, level, video)') &&
+  promptTestSource.includes("prepareEpisodeArchitectureMaterial(userMessage, level, video, '', prompt)") &&
     !/prepareLevelTwo(?:VideoOne|Epiphany|VideoFour|VideoFive)Material/.test(promptTestSource),
   'Admin Prompt Tester does not mirror the shared production episode architect.'
 );
@@ -399,9 +401,11 @@ assert(
 
 const levelTwoVideoFour = extractTaggedSection(published.prompt, 'l2_v4_rules');
 [
-  'A market trend, industry argument, technology shift, competitor outcome, or later professional philosophy cannot serve as the result.',
-  'An ideal-audience description is context, not a character, event, result, or conclusion.',
-  'infer one plausible, non-quantified occurrence that follows directly from the current action and choice'
+  // The July 26 protections, kept as directions: the result is human-sized, heard first in
+  // the Conclusion, and built from the action when the answer is only an abstraction.
+  'Then the result, human-sized: a response, a conversation, an opportunity, a reason to continue.',
+  'The viewer hears the result for the first time in the CONCLUSION.',
+  'When this answer gives only an abstraction, build one believable human-sized result that follows from the action and the choice.'
 ].forEach(requirement => {
   assert(
     levelTwoVideoFour.includes(requirement),
@@ -551,7 +555,7 @@ for (const source of [generationSource, promptTestSource]) {
 
 // Each video is told the next part's event, and the writer points the CTA at it.
 const nextMarked = 'CURRENT VIDEO 4 PROMPTS:\n1. Q: A\n\nNEXT PART OF THE SERIES (private; it is not part of this chapter, so never plan, tell, or hint at it here): The day a guest asked when her episode was coming out.';
-assert(nextPartLine(nextMarked).includes('The day a guest asked when her episode was coming out.') && nextPartLine(nextMarked).includes('for the CTA only'), 'The writer must be told the next part for the CTA.');
+assert(nextPartLine(nextMarked).includes('The day a guest asked when her episode was coming out.') && nextPartLine(nextMarked).includes('private context'), 'The writer must be told the next part for the CTA.');
 assert(nextPartLine('CURRENT VIDEO 4 PROMPTS:\n1. Q: A') === '', 'No next part means no CTA line.');
 assert(generationSource.includes('nextPartLine(userContext)'), 'The planner packet must carry the next part line.');
 {
@@ -568,7 +572,7 @@ assert(generationSource.includes('never by naming it as an assumption or somethi
 // David, 2026-11-07: Video 3 opened on a belief the viewer had no situation for. The
 // writer must get the setup right the first time, from the plan and its final contract.
 assert(generationSource.includes('MEAT opens by telling them the situation in plain words') && generationSource.includes('Never open on a belief, an assumption'), 'The final writing contract must require the setup.');
-assert(generationSource.includes('It begins with the situation a stranger needs in plain words'), 'The architect plan must begin with the situation.');
+assert(generationSource.includes('Open with the situation a stranger needs in plain words'), 'The architect plan must begin with the situation.');
 assert(generationSource.includes('A starting belief alone does not orient a viewer.') && !generationSource.includes('Translate only the starting belief, situation, action'), 'The premise source must not allow a belief alone.');
 assert((generationSource.match(/Open on the situation in plain words/g) || []).length === 2, 'The Video 3 and 6 stage plans must open on the situation.');
 // The later deleting passes must not undo it.
@@ -585,7 +589,7 @@ const storyEdited = await tightenMeat(storyScript, 2, async () => 'kept '.repeat
 assert((storyEdited.match(/kept/g) || []).length === 280, 'Video 2 must be held to its whole-script range.');
 const storyFitting = '[HOOK]\nA hook.\n\n[MEAT]\n' + 'word '.repeat(250).trim();
 assert(await tightenMeat(storyFitting, 5, async () => { throw new Error('must not be called'); }) === storyFitting, 'A Meat inside the range must not be edited.');
-assert(generationSource.includes("Number(input.video) === 7\n        ? finalContent"), 'Video 7 must not be cut by the Meat edit.');
+assert(generationSource.includes('const deliveredContent = finalContent;') && !generationSource.includes("measureStage(timings, 'meat-edit'"), 'David, 2026-11-16: no length trim runs for now.');
 
 const preservedPremise = preserveViewerPremiseSource(
   [
@@ -806,4 +810,45 @@ console.log('Story architecture checks passed for all 14 video paths and both qu
   const flagged = (text, video) => validateThought('[HOOK]\nA hook here.\n\n[OPEN LOOP]\nWhy did one video take two weeks?\n\n[MEAT]\n' + (video === 1 ? text : 'I recorded for two weeks.') + '\n\n[CONCLUSION]\n' + (video === 1 ? 'I am doing it.' : text) + '\n\n[CTA]\nFollow along because the next part of my 7 Video Challenge is next.', video, 1, '', '').issues.some(issue => /false-balance/i.test(issue));
   assert(flagged('The skill I thought I had was explaining, but the camera showed me it was actually responding.', 3), 'The detector must catch "I thought it was X, but it was actually Y."');
   assert(!flagged("I never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos.", 1), 'A legitimate Video 1 line must not be flagged.');
+}
+
+// David, 2026-11-16. Built against a hand-written target set he approved on its second pass.
+{
+  const gen = await import('../api/generate.js');
+  const engine = await import('../api/_lib/prompt-engine.js');
+  // Each video's planner reads that video's own blueprint section, for either level.
+  const fall = gen.episodeArchitectSystem(5, 2);
+  assert(fall.includes('ACTIVE VIDEO BLUEPRINT') && fall.includes('THE ONE-WAY DOOR:') && fall.includes('WHERE EACH ANSWER GOES:'), 'The Level 2 Video 5 planner must read its own blueprint section.');
+  assert(gen.episodeArchitectSystem(4, 1).includes('Midpoint Orientation') && !gen.episodeArchitectSystem(4, 1).includes('Ordeal Cliff'), 'Level 1 Video 4 must be planned from the Level 1 section, not Level 2\'s.');
+  assert(gen.episodeArchitectSystem(4, 2, 'x <l2_v4_rules>DRAFT SENTINEL</l2_v4_rules> y').includes('DRAFT SENTINEL'), 'The Prompt Tester\'s draft blueprint must reach the planner.');
+  assert(gen.EPISODE_ARCHITECT_SYSTEM.includes('the single moment the video lives in') && gen.EPISODE_ARCHITECT_SYSTEM.includes('build the scene yourself'), 'The planner must choose one moment and build the scene when notes are thin.');
+  // The writer is told what to do: one story, connected Meat, a lead-in to the Conclusion, the video's tone.
+  for (const part of ['ONE STORY', 'CONNECTED MEAT', 'CONCLUSION LEAD-IN', 'TONE', 'MODEL OF FORM']) {
+    assert(gen.SCRIPT_FORM_CONTRACT.includes(part), 'The writer\'s form contract lost: ' + part);
+  }
+  assert(engine.validateOutput('[HOOK]\nA hook for you.\n\n[OPEN LOOP]\nWhy did it happen that way for me then?\n\n' + gen.SCRIPT_FORM_CONTRACT.slice(gen.SCRIPT_FORM_CONTRACT.indexOf('[MEAT]')) + '\n\n[CTA]\nIf you know that feeling, follow my 7 Video Challenge because the next part is where it broke.', 2, 1, '', engine.publishedPrompt().prompt).issues.filter(i => /banned|false-balance/i.test(i)).length === 0, 'The model of form must itself obey the banned list.');
+  // The next part is context. The blueprint decides what a CTA reveals.
+  const next = gen.nextPartLine('NEXT PART OF THE SERIES (private; it is not part of this chapter, so never plan, tell, or hint at it here): The day it ended.');
+  assert(next.includes('The active video blueprint decides what this CTA may reveal') && !next.includes('give that coming event in plain words'), 'The next-part line must not tell the CTA to announce the event.');
+  // Hooks speak to the viewer and carry no story details.
+  assert(engine.HOOK_STUDIO_SYSTEM.includes('speaks straight to the viewer') && engine.HOOK_STUDIO_SYSTEM.includes('Use no names, dates, places, objects, quotations, or events from the script') && engine.HOOK_STUDIO_SYSTEM.includes('this is going to feel uncomfortably familiar'), 'The hook step must use the 2026 direct-to-viewer patterns.');
+  assert(engine.HOOK_JUDGE_SYSTEM.includes('Fail a Hook that depends on a story detail'), 'The hook judge must reject story-detail hooks.');
+  // Invented story detail is allowed; made-up numbers and results are not.
+  const v4 = text => engine.validateOutput('[HOOK]\nA hook for you.\n\n[OPEN LOOP]\nWould one person treat my story like it mattered then?\n\n[MEAT]\n' + text + '\n\n[CONCLUSION]\nA man asked me about it.\n\n[CTA]\nIf you know that feeling, follow me because this is video 4 of 7 in my 7 Video Challenge and the next part is where I lose it.', 4, 2, '', engine.publishedPrompt().prompt).issues.filter(i => /unsupported precise detail/.test(i)).length;
+  assert(v4('Mine had already eaten two weeks, and a few weeks later it was done.') === 0, 'Invented time details must be allowed in Level 2 Video 4.');
+  assert(v4('It got ten thousand views and fifty comments overnight.') > 0, 'Made-up audience numbers must still be rejected.');
+}
+
+// The draft writer is sent what it writes, and ends on the banned list.
+{
+  const gen = await import('../api/generate.js');
+  const engine = await import('../api/_lib/prompt-engine.js');
+  const full = engine.buildSystemPrompt(engine.publishedPrompt().prompt, 2, 5);
+  const draft = gen.draftWriterSystem(full);
+  assert(!draft.includes('<hook_rule>') && !draft.includes('<open_loop_rule>') && draft.includes('<banned_script_terms>') && draft.includes('THE FALL STANDARD:') && draft.trim().endsWith('it was standing in for.'), 'The draft writer must get its video, the style guide and the banned list, without the later stages\' rules.');
+  assert(full.includes('<hook_rule>') && full.includes('<open_loop_rule>'), 'The Hook and Open Loop stages must still receive their rules.');
+  for (const source of [readFileSync(new URL('../api/generate.js', import.meta.url), 'utf8'), readFileSync(new URL('../api/prompt-test.js', import.meta.url), 'utf8')]) {
+    assert(source.includes('callModel(draftWriterSystem(systemPrompt)'), 'Live generation and the Prompt Tester must both use the trimmed writer prompt.');
+  }
+  console.log('Draft writer prompt for Level 2 Video 5: ' + draft.split(/\s+/).length + ' words (was ' + full.split(/\s+/).length + ' before trimming, about 11,500 before the rebuild).');
 }

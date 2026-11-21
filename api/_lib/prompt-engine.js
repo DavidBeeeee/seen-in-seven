@@ -122,7 +122,9 @@ function recoverableGenerationError(message, code) {
       'Internally treat it as the Zeigarnik Retention Gap:',
       'Build a Payoff Firewall around every reveal-only person or role, event, action, delivery method, quotation, evidence, result, and distinctive phrase',
       'It may pivot abruptly away from the Hook.',
-      'Apply the Hook-and-Eye Seamless Rule ONLY inside [MEAT].',
+      'Apply the Hook-and-Eye Seamless Rule inside [MEAT].',
+      'The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT',
+      'It is a social media hook: it speaks straight to the viewer about the viewer, and it carries no story details.',
       'Treat it as the VIEWER PREMISE SOURCE:',
       '[HOOK] receives no premise-writing responsibility.',
       'The private CURATED EPISODE ARCHITECTURE selects one governing story before visible prose composition.',
@@ -638,8 +640,11 @@ function recoverableGenerationError(message, code) {
     }
     if (Number(level) === 2 && Number(video) === 4) {
       const evidenceSource = String(userContext || '').toLowerCase().replace(/[’‘]/g, "'");
-      const preciseDetail = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|ninety|\d+)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|dollars?|views?|comments?|messages?|clients?|customers?|projects?|pages?|tools?|tutorials?|sales?)\b/gi;
-      const sharpenedApproximation = /\b(?:(?:a\s+)?few|several|(?:a\s+)?couple\s+of|(?:an?\s+|the\s+)?entire|(?:an?\s+|the\s+)?whole|all)\s+(?:seconds?|minutes?|hours?|mornings?|afternoons?|evenings?|days?|weeks?|months?|years?)\b/gi;
+      // David, 2026-11-16: invented story detail is wanted. Time details such as "two weeks"
+      // are story texture and were rejecting a script he approved. What stays is the guard
+      // against made-up money, audience numbers, and client counts.
+      const preciseDetail = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|ninety|\d+)\s+(?:dollars?|views?|comments?|messages?|clients?|customers?|sales?)\b/gi;
+      const sharpenedApproximation = /(?!)/g;
       Object.keys(sections).forEach(section => {
         const sectionText = String(sections[section] || '');
         const matches = [
@@ -764,10 +769,12 @@ function recoverableGenerationError(message, code) {
     'For Level 2 Video 6, ground the Epiphany in the strongest source experience or repeated pattern supplied by the current answers. Require an explicit meaning chain: a common-sense model meets contradicting lived evidence; the unresolved collision makes a deeper interpretation necessary; observable practice supports the truth; and the CONCLUSION resolves the exact Open Loop with one complete carryable counterintuitive elixir. Video 5, Video 3, another experience, or a broader pattern may supply the evidence, but none is mandatory. Preserve earlier-video continuity only when the story genuinely supports it. Reject forced causality, a repetition of Video 3, a shallow or unsupported hot take, generic wisdom without lived evidence, a method list, service description, pricing structure, or pitch.',
     'For Video 7 at either level, require one connected Return organized around a single governing identity transformation. A cold viewer should understand the earlier person and refusal from Videos 1-2, the actual first realization and trial from Videos 3-4, the fall and human cost from Video 5, and the elixir and returned but unfinished self from Video 6 plus current Video 7 evidence; a returning viewer should recognize the defining callbacks. Treat those four private anchors as the complete canon evidence budget. MEAT owns the complete Return. Each Meat anchor must remain a lived event, choice, consequence, or observable behavior rather than a lesson, identity declaration, positioning claim, service description, or superiority comparison. Let the earned identity or professional difference emerge from the behavior and require MEAT to end with the honest unresolved human element. Reject any unselected Meat evidence, archive summary, paragraph-per-video recap, overloaded chronology, movable retrospective declarations, a Return reduced to one present-day scene, or compressed prose that drops causal connection. Preserve independent epiphanies as independent sources when the canon requires it. CONCLUSION is only a brief homecoming statement of one to three sentences that answers the Open Loop with the governing meaning in RESERVED RETURN. Require the Conclusion to remain entirely in I/me/my, reject second-person you/your language or any attempt to address, interpret, diagnose, or advise the viewer there, and reserve direct viewer recognition for CTA. Reject any Conclusion that replays an anchor event, names or summarizes the four movements, restates the earned difference, includes the honest remainder, adds evidence, introduces another lesson, or performs a second miniature Return. CTA alone carries the relational horizon.',
     'For Level 2 Video 7, leave the HOOK to the global Hook Studio with no required return beat. Require the professional difference to emerge from the complete lived journey: the specific perspective, practice, or way of seeing this speaker can now carry that a more ordinary route would not. Earn that difference through selected canon evidence instead of generic superiority, positioning, a market manifesto, or a pitch. Carry the gift as recognition between equals while the unfinished flaw keeps the authority human and the continuing direction relational rather than commercial.',
-    'Judge meaning, not just formatting. The Hook is an independent attention event outside the journey and chronological story; it does not need to transition into the Open Loop or communicate a story beat. It may use rhetorical exaggeration or provocative framing that is defensible in the speaker\'s voice, but it cannot invent a personal event, credential, measurable result, or quotation, and it cannot perform the Open Loop, Meat, Conclusion, or CTA\'s job. The Open Loop must independently create one concrete unanswered relationship from the completed story and must not explain the Hook or reveal or paraphrase the Conclusion. The Meat must tell the local story in connected spoken logic without repeating the Open Loop or Conclusion. The Conclusion must create an earned turn rather than recap. The CTA must carry a concrete element from that turn through a natural grammatical hinge into the follow request without a full stop, make follow the primary action, use because once for a specific reason, and orient a cold viewer inside the seven-part journey. Conditional bridges are valid only when they name a precise situation, consequence, or emotion from this story; reject generic approval tests.',
+    'Scene details in the plan and the notes, such as places, people, words said out loud, and small physical details, are the speaker\'s own facts even when they were built for the story. Keep them. The only invented material to remove is credentials, numbers, results, and audience reactions.',
+    'For Video 7 at either level, the Return carries the feel of one journey. Do not require or add a sentence taken from each earlier video.',
+    'Judge meaning, not just formatting. The Hook speaks to the viewer about the viewer and carries no story details; the Hook Studio writes it after the story is settled, and it does not need to transition into the Open Loop. It may use rhetorical exaggeration or provocative framing that is defensible in the speaker\'s voice, but it cannot invent a personal event, credential, measurable result, or quotation, and it cannot perform the Open Loop, Meat, Conclusion, or CTA\'s job. The Open Loop must independently create one concrete unanswered relationship from the completed story and must not explain the Hook or reveal or paraphrase the Conclusion. The Meat must tell the local story in connected spoken logic without repeating the Open Loop or Conclusion. The Conclusion must create an earned turn rather than recap. The CTA must carry a concrete element from that turn through a natural grammatical hinge into the follow request without a full stop, make follow the primary action, use because once for a specific reason, and orient a cold viewer inside the seven-part journey. Conditional bridges are valid only when they name a precise situation, consequence, or emotion from this story; reject generic approval tests.',
     'Inside MEAT, logical ordering alone does not satisfy Hook-and-Eye. Each sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Reject a chain of movable declarations that merely share a topic or follow the architecture beats in order. Do not apply this prose-flow test to HOOK or OPEN LOOP.',
     'Treat the conclusion central meaning as reserved. Earlier sections may contain evidence for it but cannot explain, summarize, or paraphrase it. Reject scripts that spend the conclusion repeating a meaning already given away.',
-    'Honor the focused composition rule. Apply sentence-level continuity only inside MEAT. Treat OPEN LOOP as an independent retention device, CONCLUSION and CTA as one closing unit, and HOOK as a final independent attention layer outside story-fact ownership. Every retained story fact has one primary section among OPEN LOOP, MEAT, CONCLUSION, and CTA. If a later story section repeats or paraphrases an earlier fact instead of adding a consequence, escalation, contradiction, interpretation, decision, or relational progression, replace only that later duplicate. Do not force the Hook into this information sequence, mistake necessary subject clarity for repetition, or solve repetition by merely changing repeated nouns.',
+    'Honor the focused composition rule. Apply sentence-level continuity inside MEAT, and require the CONCLUSION to open with one sentence that grows out of the MEAT. Treat OPEN LOOP as an independent retention device, CONCLUSION and CTA as one closing unit, and HOOK as the final direct-to-viewer layer outside story-fact ownership. Every retained story fact has one primary section among OPEN LOOP, MEAT, CONCLUSION, and CTA. If a later story section repeats or paraphrases an earlier fact instead of adding a consequence, escalation, contradiction, interpretation, decision, or relational progression, replace only that later duplicate. Do not force the Hook into this information sequence, mistake necessary subject clarity for repetition, or solve repetition by merely changing repeated nouns.',
     'Allow only one governing metaphor family per script and normally no more than two meaningful uses of it. Reject competing image systems such as maps mixed with floors, bridges, mountains, roads, or ladders. Preserve literal details even when they happen to name a physical object.',
     'Epiphany conclusions may be absolute, controversial, and sharply opinionated when the supplied story earns them. Do not add hedges, disclaimers, reminders that the claim is only the speaker\'s opinion, or language that softens conviction merely to sound balanced.',
     'Reject generic motivational language, every form of false balance, vague suspense, progress-report hooks, recap-heavy endings, and stock AI phrasing even when the banned phrase is not an exact textual match.',
@@ -1015,30 +1022,49 @@ function recoverableGenerationError(message, code) {
     return applySectionReplacements(config.script, { 'OPEN LOOP': openLoop });
   }
 
+  // David, 2026-11-16: "AI doesn't really know what a social media hook is." A hook that
+  // takes a story detail and makes it witty gives a stranger no context. These patterns are
+  // adapted from his "Hooks and CTA Scripts for 2026" file: they speak to the viewer.
+  const HOOK_PATTERNS_2026 = [
+    'If you [the viewer\'s exact situation], this is going to feel uncomfortably familiar.',
+    'If you keep [the common mistake], I can tell you exactly how that ends.',
+    'I\'m probably going to annoy a few [people in this field] by saying this, but [the popular belief] is a terrible plan for [what the viewer wants].',
+    'You\'ve been told [the common advice], and it is costing you [what the viewer wants].',
+    'Stop [the common habit], at least until you have done this first.',
+    'Why [the popular belief] is complete BS.',
+    '[The common mistake] is quietly wrecking your [what the viewer wants].',
+    'If your [the viewer\'s own situation] feels [the doubt they carry], watch what happened when I [did the opposite].',
+    'Have you ever [a specific experience the viewer has had]? Then you need to hear this.',
+    'Take it from a person who learned this the slow way: [a blunt claim about the viewer\'s problem].',
+    'If I had known at the start what I am about to tell you, [what it would have saved].',
+    'This might be the most important minute you spend today if you [the viewer\'s situation].'
+  ].join('\n');
+
   const HOOK_STUDIO_SYSTEM = [
     'You are the final Hook Studio for SeenInSeven.',
-    'The story has already been written. Your only job is to create the independent attention interrupt that will be placed before it.',
-    'The Hook sits outside the Hero\'s Journey, chronology, and story-beat ownership. It does not need to introduce the scene, communicate a Meat fact, establish the Open Loop, or transition smoothly into the Open Loop.',
-    'Generate exactly six materially different candidates using at least five different attention mechanisms: provocative assertion, socially risky admission, unexpected contradiction, direct challenge, jarring specificity, playful absurdity, emotional accusation, surprising consequence, taboo observation, or another voice-appropriate interruption.',
-    'Every candidate must be capable of stopping a cold viewer before they know or care who the speaker is.',
-    'Reject chronological scene setup, biography, progress reports, chapter summaries, section headings, soft observations, generic curiosity, and sentences whose main job is explaining where the speaker was or what happened first.',
+    'The story has already been written. Your only job is to write the social media hook that goes in front of it.',
+    'A hook speaks straight to the viewer about the viewer: their situation, a belief they hold, a mistake they are making, or a result they want. A stranger with no context must understand it instantly and feel it is about them.',
+    'Work out what this video means for a viewer in the speaker\'s audience, then say that to them. Do not take a detail from the story and make it clever. Use no names, dates, places, objects, quotations, or events from the script. The story supplies those after the viewer has stopped.',
+    'These patterns work in 2026. Use them as shapes and fill the brackets from what this video means for the viewer:',
+    HOOK_PATTERNS_2026,
+    'Generate exactly six materially different candidates built on at least five different patterns or other direct-to-viewer openings.',
+    'For Video 7 only, a candidate may reach back to who the speaker was at the start of the seven videos, in a sentence that still makes sense to a stranger.',
     'Reject any candidate that asks the Open Loop\'s question, summarizes the Meat, states the Conclusion, announces the CTA, or gives away the result.',
-    'The Hook may use rhetorical exaggeration, compression, provocative framing, playful comparison, hypothesis, or a broad opinion when it is defensible in the speaker\'s voice. It cannot invent a personal event, credential, measurable result, quotation, or audience reaction.',
-    'It may draw from any available user context and does not have to reuse language from the visible story.',
+    'The Hook may use rhetorical exaggeration, provocative framing, or a blunt opinion when it is defensible in the speaker\'s voice. It cannot claim a credential, measurable result, or audience reaction the speaker does not have.',
     'Create fresh Hook language. Never copy a complete sentence or an eight-word sequence from the Open Loop, Meat, Conclusion, or CTA.',
-    'Follow the canonical banned terms and voice rules in the supplied blueprint. Do not sanitize intentional bluntness, controversy, profanity, or unusual phrasing.',
-    'Usually write one sentence and never more than two short sentences. Prefer immediate force over explanation.',
+    'Follow the canonical banned terms and voice rules in the supplied blueprint, which outrank the wording of any pattern above. Do not sanitize intentional bluntness, controversy, profanity, or unusual phrasing.',
+    'Usually write one sentence and never more than two short sentences.',
     'Return JSON only in this exact shape: {"candidates":["spoken hook 1","spoken hook 2","spoken hook 3","spoken hook 4","spoken hook 5","spoken hook 6"]}'
   ].join('\n');
 
   const HOOK_JUDGE_SYSTEM = [
     'You are the final independent judge for a slate of SeenInSeven Hooks.',
-    'Select the one supplied candidate that functions as the strongest modern attention interrupt for a cold viewer.',
-    'Pass a Hook that shocks, provokes, challenges, confesses, creates a jarring contradiction, uses playful absurdity, or interrupts attention through another forceful voice-appropriate mechanism.',
-    'The Hook does not need to introduce the story, represent a story beat, contain a Meat fact, connect to the Open Loop, or be literally documentary when it uses defensible rhetoric.',
-    'Fail chronological scene setup, biography, chapter headings, progress reports, soft observations, story summaries, generic curiosity, Open Loop questions, explanations, lessons, results, and lines that require prior interest in the speaker.',
-    'Fail invented personal events, credentials, measurable results, quotations, or audience reactions. Do not fail forceful opinions, rhetorical exaggeration, colloquial language, controversy, profanity, or an abrupt pivot into the Open Loop.',
-    'Fail a candidate that copies a complete sentence or an eight-word sequence from the visible story. Judge its attention mechanism independently, but require fresh language.',
+    'Select the one supplied candidate most likely to stop a stranger who has no context and make them feel the video is about them.',
+    'Pass a Hook that speaks directly to the viewer about their situation, a belief they hold, a mistake they are making, or a result they want, and that a stranger understands instantly.',
+    'Fail a Hook that depends on a story detail: a name, date, place, object, quotation, or event from the script. Fail scene setup, biography, progress reports, story summaries, Open Loop questions, explanations, lessons, and results.',
+    'Fail claimed credentials, measurable results, or audience reactions the speaker does not have. Do not fail forceful opinions, rhetorical exaggeration, colloquial language, controversy, profanity, or an abrupt pivot into the Open Loop.',
+    'For Video 7 only, a Hook may reach back to who the speaker was at the start of the seven videos.',
+    'Fail a candidate that copies a complete sentence or an eight-word sequence from the visible story.',
     'Return JSON only as {"pass":true,"hook":"exact selected candidate","reason":""} or {"pass":false,"hook":"","reason":"one precise reason why every candidate failed"}'
   ].join('\n');
 
@@ -1167,7 +1193,7 @@ function recoverableGenerationError(message, code) {
       );
       const judgment = parseHookJudgeResult(judgmentRaw);
       if (judgment.pass && validCandidates.includes(judgment.hook)) return judgment.hook;
-      failures = [judgment.reason || 'The previous line did not function as an immediate attention interrupt.'];
+      failures = [judgment.reason || 'The previous line did not speak directly to the viewer.'];
     }
     throw recoverableGenerationError(
       'The final Hook did not pass the Hook Studio checks. Please try regenerating the Hook.',

@@ -5,6 +5,7 @@ import {
   finalizeScriptHook,
   generateFinalOpenLoop,
   generateFinalHook,
+  extractTaggedSection,
   parseSections,
   publishedPrompt,
   reviewAndRepairScript,
@@ -80,13 +81,13 @@ VOICE SIGNALS:
 GENERAL REQUIREMENTS:
 - EPISODE NUCLEUS is one private planning sentence that states the single story this episode tells. It is not a hook, thesis, summary, or spoken opening.
 - HUMAN CONTRADICTION identifies the value, desire, identity, or hope pulling the speaker forward and the protective belief, habit, fear, loyalty, or practical pressure pulling them back. Do not manufacture equal sides or false balance.
-- STORY PROGRESSION is one connected causal or transformational paragraph. It begins with the situation a stranger needs in plain words: what the speaker was doing, and the project, person, place, or event this story is about. Select only the events, decisions, evidence, pressures, consequences, and changes needed for this chapter. Do not return a checklist, montage, collection of examples, or several adjacent arguments.
+- STORY PROGRESSION is the one story this video tells, shaped for telling. Choose the single moment the video lives in and give it the most room: where the speaker was, who was there, what was said out loud, what the speaker did next. Open with the situation a stranger needs in plain words, since the viewer has seen no other video. Compress whatever led up to that moment into a clause or a sentence. When the notes hold several scenes, choose the one that does this chapter's job best and use the others only as brief setup or leave them out. Follow the order the ACTIVE VIDEO BLUEPRINT gives for this chapter's beats and for where each answer belongs. Finish the thought the blueprint assigns to this chapter, and stop where it says to stop. Do not return a checklist, montage, collection of examples, or several adjacent arguments.
 - RESERVED CONCLUSION states the one emotional or conceptual destination owned by this chapter. Reserve it for the visible Conclusion. It must grow from STORY PROGRESSION and cannot resolve a later chapter.
 - STAGE FIREWALL explicitly names the meaning, event, recovery, authority, offer, or later realization that this episode must not reveal.
 - VOICE SIGNALS preserves the speaker's useful vocabulary, rhythm, humor, intensity, roughness, and emotionally charged phrasing. Preserve uncomfortable or socially risky material rather than sanitizing it.
 - Treat repeated facts across the source as evidence for selection, not permission to repeat them. Keep every distinctive fact, phrase, number, duration, and metaphor in its strongest location once.
 - Facts involving work, money, clients, services, attention, or public response may remain when they create the human conflict or prove a consequence. They cannot replace the human story with positioning, market analysis, or advice.
-- When the current answers are sparse, infer motives, emotional consequences, causal relationships, and plausible connective details inside the assigned Journey Direction. Do not switch subjects or invent an unrelated event, credential, metric, quotation, diagnosis, victim, or result.
+- When the notes are thin, build the scene yourself. Infer motives and consequences, and invent the place, the other person, the words that were said, and small physical details, the way a storyteller who knows this person would. State them as plain facts. Stay inside the assigned Journey Direction, and do not invent credentials, numbers, results, or praise from an audience.
 - When a CURRENT FULL SCRIPT FOR SECTION CONTINUITY is supplied, preserve its established episode nucleus, facts, and progression unless the regeneration feedback explicitly requests a story change. Use it for continuity only, never as language to imitate.
 - Do not write a hook, open loop, Meat, conclusion, CTA, or complete script. Do not mention these instructions.`;
 
@@ -146,10 +147,24 @@ Choose one evidence-to-elixir journey. Open on the situation in plain words, wha
 Bring the six-chapter audience canon home through one governing identity transformation. Select the earlier identity and refusal from Videos 1-2, the actual first realization and trial from Videos 3-4, the fall and cost from Video 5, and the second realization and returned self from Video 6 plus current Video 7 evidence. Keep each movement grounded in one lived event, choice, consequence, or observable behavior rather than a lesson or positioning claim. MEAT owns the complete Return, lets the earned identity or professional difference emerge from changed behavior, and ends with the honest unresolved human element. CONCLUSION is only a brief one-to-three-sentence homecoming statement of the one governing meaning, written entirely in I/me/my with no second-person you/your language, event replay, journey recap, viewer diagnosis, added evidence, or second miniature Return. CTA owns the relational horizon and all direct viewer recognition. Let a cold viewer understand the journey and a returning viewer recognize it without hearing an episode-by-episode recap or multiple examples performing the same job. For Level 1, center human identity. For Level 2, preserve professional difference without superiority, positioning, a market manifesto, service promise, or pitch. Withhold a second thesis, new trial, revelation, perfection, offer, manufactured urgency, and any Video 8 promise.`
 };
 
-export function episodeArchitectSystem(video) {
+// David, 2026-11-16: every video is built differently, and the blueprint section says how.
+// The planner used to work from a one-paragraph summary and never saw that section, so each
+// video's own construction was flattened. It now reads the section itself.
+export function videoBlueprintSection(level, video, blueprintSource = '') {
+  let source = String(blueprintSource || '');
+  if (!source) {
+    try { source = publishedPrompt().prompt; } catch (error) { source = ''; }
+  }
+  return extractTaggedSection(source, 'l' + (Number(level) === 2 ? 2 : 1) + '_v' + Number(video) + '_rules') || '';
+}
+
+export function episodeArchitectSystem(video, level = 0, blueprintSource = '') {
   const schema = EPISODE_STAGE_SCHEMAS[Number(video)];
   if (!schema) throw new Error('The episode stage is not configured.');
-  return EPISODE_ARCHITECT_SYSTEM + '\n\nACTIVE STAGE SCHEMA:\n' + schema;
+  const section = level ? videoBlueprintSection(level, video, blueprintSource) : '';
+  return EPISODE_ARCHITECT_SYSTEM + '\n\nACTIVE STAGE SCHEMA:\n' + schema + (section
+    ? '\n\nACTIVE VIDEO BLUEPRINT (the full design of this chapter; where it differs from the stage schema above, the blueprint wins). Plan from its structural beats, its answer routing, and what it reserves for the Conclusion. Its rules about the Hook and Open Loop are for later stages:\n' + section
+    : '');
 }
 
 export function episodeContinuityVideos(video) {
@@ -628,6 +643,16 @@ An Epiphany is a paradigm-shifting realization that reframes a universal experie
 - SIMPLICITY SIGNAL: the reframe is one short sentence someone would screenshot, and it feels obvious once heard.
 - AUTHORITY ANCHOR: never claim authority. The viewer should think, "what else does this person see that I don't?"`;
 
+// David, 2026-11-16: the draft writer was reading about 11,500 words to write 300, including
+// the full rules for the Hook and Open Loop, which separate stages write afterward and replace.
+// It now gets everything except those two blocks, and ends on the rule it broke most.
+export function draftWriterSystem(systemPrompt) {
+  const trimmed = String(systemPrompt || '')
+    .replace(/<open_loop_rule>[\s\S]*?<\/open_loop_rule>\s*/, '')
+    .replace(/<hook_rule>[\s\S]*?<\/hook_rule>\s*/, '');
+  return trimmed + '\n\nBEFORE YOU FINISH: write a short placeholder for [HOOK] and [OPEN LOOP], since later stages write the real ones. Then read your MEAT, CONCLUSION, and CTA once against the banned_script_terms list and replace each listed word with the specific person, action, or detail it was standing in for.';
+}
+
 // Requirements the writer needs that the planning notes do not carry. Video 7 has
 // its own canon-based context, and Video 1 declares rather than tells a story.
 export function addWriterContract(preparedContext, video) {
@@ -972,7 +997,7 @@ export async function prepareVideoSevenReturnMaterial(userContext, level, existi
   ].join('\n');
 }
 
-export async function prepareEpisodeArchitectureMaterial(userContext, level, video, existingScript = '') {
+export async function prepareEpisodeArchitectureMaterial(userContext, level, video, existingScript = '', blueprintSource = '') {
   const number = Number(video);
   if (number === 7) {
     return prepareVideoSevenReturnMaterial(userContext, level, existingScript);
@@ -998,7 +1023,7 @@ export async function prepareEpisodeArchitectureMaterial(userContext, level, vid
         : ''
     ].filter(Boolean).join('\n');
     const routed = await callModel(
-      episodeArchitectSystem(number),
+      episodeArchitectSystem(number, level, blueprintSource),
       request,
       attempt ? 0.05 : 0.15,
       number === 7 ? 1600 : 1400
@@ -1040,9 +1065,26 @@ export async function prepareEpisodeArchitectureMaterial(userContext, level, vid
     'FINAL WRITING CONTRACT: Reserve RESERVED CONCLUSION before drafting. The viewer has seen nothing else, so MEAT opens by telling them the situation in plain words: what the speaker was doing, and the project, person, place, or event the story is about, as in "I started writing a book." Never open on a belief, an assumption, or anything the viewer has not been told. Build MEAT as one seamless story through STORY PROGRESSION, using HUMAN CONTRADICTION as emotional pressure rather than a second topic. Stop at the boundary named by STAGE FIREWALL. Design OPEN LOOP afterward from the exact unfinished relationship the reserved conclusion will transform, without revealing the answer or explaining the Hook. Supply a provisional HOOK only for formatting; the global Hook Studio replaces it after the complete story is settled. Let the active video blueprint control the final section jobs and CTA.',
     '',
     'MEAT COMPOSITION CONTRACT: ' + MEAT_COMPOSITION_CONTRACT,
+    '',
+    SCRIPT_FORM_CONTRACT,
     nextPartLine(userContext)
   ].filter(Boolean).join('\n');
 }
+
+// David, 2026-11-16, from his corrections to a hand-written target set. These say what to
+// do. The model shows sentence form with a story that belongs to no member.
+export const SCRIPT_FORM_CONTRACT = `HOW THIS SCRIPT IS WRITTEN:
+- ONE STORY. This video tells one story and finishes its thought. Tell the moment the plan chose, with what was said out loud, and keep anything else to a clause of setup.
+- CONNECTED MEAT. Write the MEAT in full sentences that each grow out of the one before through time, cause, consequence, or contrast, joined naturally with words such as which, while, since, so, until, and although. A row of short fragments does not make a story a person can tell.
+- CONCLUSION LEAD-IN. Open the CONCLUSION with one sentence that grows out of the last sentence of the MEAT, then deliver the turn this chapter owns.
+- TONE. Use the tone the active video blueprint names for this video. Each of the seven videos sounds different from the others.
+- THE SPEAKER'S FACTS. Scene details in the plan, including ones built for the story, are the speaker's own facts. Tell them plainly.
+
+MODEL OF FORM (sentence shape only; never reuse its people, places, or events):
+[MEAT]
+I taught fourth grade for eleven years, which meant my evenings belonged to a stack of spelling tests and a red pen, and I had stopped noticing how quiet my own house had become. One Thursday a parent stayed after pickup and said, "You're the only teacher my son talks about at dinner," and I thanked her while I kept stacking chairs, since the building locked at five and I still had copies to make.
+[CONCLUSION]
+I drove home that evening still thinking about the copier. As far as I could tell, being good with children was simply the job, and the job ended at the parking lot.`;
 
 // WBR-472, 2026-11-13. Each writer saw only its own part of the story, so every CTA
 // guessed at the next video. The app now sends the next part's event, and the writer
@@ -1050,8 +1092,8 @@ export async function prepareEpisodeArchitectureMaterial(userContext, level, vid
 export function nextPartLine(userContext) {
   const match = String(userContext || '').match(/NEXT PART OF THE SERIES \(private[^)]*\): (.+)/);
   if (!match) return '';
-  return '\nNEXT PART (private, for the CTA only): The next video in this series is about: ' + match[1].trim() +
-    ' In the CTA, give that coming event in plain words as the reason to follow, without telling how it turns out or what it meant. Do not tell or hint at that event anywhere else in this script.';
+  return '\nNEXT PART (private context): The next video in this series is about: ' + match[1].trim() +
+    ' Use this only so the CTA never promises a next video that does not exist. The active video blueprint decides what this CTA may reveal. Where it says to foreshadow and withhold the event, withhold it. Do not tell or hint at that event anywhere else in this script.';
 }
 
 function epiphanyRouterSource(userContext, video) {
@@ -1309,7 +1351,7 @@ Regenerate ONLY the [${input.section}] section, applying the feedback above whil
 async function generateScriptCore(input, prompt, timings) {
   const systemPrompt = buildSystemPrompt(prompt.prompt, input.level, input.video);
   let preparedContext = await measureStage(timings, 'story-preparation', () =>
-    prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video)
+    prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, '', prompt.prompt)
   );
   preparedContext = addWriterContract(preserveViewerPremiseSource(input.userContext, preparedContext, input.video), input.video);
   const userMessage = regenerationMessage({ ...input, userContext: preparedContext });
@@ -1326,7 +1368,7 @@ async function generateScriptCore(input, prompt, timings) {
     try {
       const stageSuffix = '-' + (attempt + 1);
       const draft = await measureStage(timings, 'draft' + stageSuffix, () =>
-        callModel(systemPrompt, userMessage + retryNote, attempt ? 0.45 : 0.8)
+        callModel(draftWriterSystem(systemPrompt), userMessage + retryNote, attempt ? 0.45 : 0.8)
       );
       const content = await measureStage(timings, 'story-review' + stageSuffix, () => reviewAndRepairScript({
         script: draft,
@@ -1355,9 +1397,8 @@ async function generateScriptCore(input, prompt, timings) {
         video: input.video,
         callModel
       }));
-      const deliveredContent = Number(input.video) === 7
-        ? finalContent
-        : await measureStage(timings, 'meat-edit' + stageSuffix, () => tightenMeat(finalContent, input.video, callModel));
+      // David, 2026-11-16: no length trim for now. He would rather a script run long than lose its connections.
+      const deliveredContent = finalContent;
       return { content: deliveredContent, promptVersion: prompt.version, generationAttempts: attempt + 1 };
     } catch (error) {
       lastError = error;
@@ -1411,7 +1452,7 @@ async function generateSectionCore(input, prompt, timings) {
   }
 
   let preparedContext = await measureStage(timings, 'story-preparation', () =>
-    prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, input.existingScript)
+    prepareEpisodeArchitectureMaterial(input.userContext, input.level, input.video, input.existingScript, prompt.prompt)
   );
   preparedContext = addWriterContract(preserveViewerPremiseSource(input.userContext, preparedContext, input.video), input.video);
   const userMessage = sectionMessage({ ...input, userContext: preparedContext });

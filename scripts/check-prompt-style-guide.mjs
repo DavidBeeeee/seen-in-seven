@@ -33,7 +33,7 @@ assert(focusedPrompt.includes('<style_guide>'), 'Focused prompt lost the canonic
 assert(focusedPrompt.includes('VIDEO 5 — THE FALL — THE ORDEAL'), 'Focused prompt lost the active video rules.');
 assert(!focusedPrompt.includes('VIDEO 4 — THE CHOICE BEFORE PROOF'), 'Focused prompt leaked Video 4 rules.');
 assert(!focusedPrompt.includes('VIDEO 6 — EPIPHANY #2'), 'Focused prompt leaked Video 6 rules.');
-assert(focusedPrompt.includes('Apply the Hook-and-Eye Seamless Rule ONLY inside [MEAT].'), 'Focused prompt lost the Meat-only continuity rule.');
+assert(focusedPrompt.includes('Apply the Hook-and-Eye Seamless Rule inside [MEAT].') && focusedPrompt.includes('The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT'), 'Focused prompt lost the connected Meat or the Conclusion lead-in.');
 assert(
   !focusedPrompt.includes('LEXICAL AND CONCEPT ECONOMY:') &&
     !QUALITY_REVIEW_SYSTEM.includes('EDITORIAL REPETITION SIGNALS') &&

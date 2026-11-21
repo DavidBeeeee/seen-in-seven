@@ -2,7 +2,8 @@ import {
   callModel,
   prepareEpisodeArchitectureMaterial,
   preserveViewerPremiseSource,
-  addWriterContract
+  addWriterContract,
+  draftWriterSystem
 } from './generate.js';
 import {
   buildSystemPrompt,
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
     const systemPrompt = buildSystemPrompt(prompt, level, video);
     const temperature = body.generationMode === 'production' ? 0.8 : 0.25;
     let preparedUserMessage = await measureStage(timings, 'story-preparation', () =>
-      prepareEpisodeArchitectureMaterial(userMessage, level, video)
+      prepareEpisodeArchitectureMaterial(userMessage, level, video, '', prompt)
     );
     preparedUserMessage = addWriterContract(preserveViewerPremiseSource(userMessage, preparedUserMessage, video), video);
     let rawContent = '';
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
       try {
         const stageSuffix = '-' + (attempt + 1);
         rawContent = await measureStage(timings, 'draft' + stageSuffix, () =>
-          callModel(systemPrompt, preparedUserMessage + retryNote, attempt ? 0.45 : temperature)
+          callModel(draftWriterSystem(systemPrompt), preparedUserMessage + retryNote, attempt ? 0.45 : temperature)
         );
         const reviewedContent = await measureStage(timings, 'story-review' + stageSuffix, () => reviewAndRepairScript({
           script: rawContent,
