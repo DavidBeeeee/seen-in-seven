@@ -20,6 +20,15 @@ import {
 } from '../api/_lib/prompt-engine.js';
 import { regenerationMessage } from '../api/generate.js';
 
+// Phase 3, 2026-11-21: the sentence repair runs after the editor. These
+// offline tests answer them with a no-change reply so each test still checks what it was written to.
+function isSideStage(system) {
+  return /You are a stranger scrolling short videos|You fix single (?:sentences|passages)/.test(String(system || ''));
+}
+function sideStageReply(system) {
+  return /stranger scrolling/.test(String(system)) ? '{"lost":[]}' : '{"replacements":{}}';
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -274,6 +283,7 @@ const provisionalStudioReviewResult = await reviewAndRepairScript({
   provisionalHook: true,
   provisionalOpenLoop: true,
   callModel: async (system, user) => {
+    if (isSideStage(system)) return sideStageReply(system);
     provisionalStudioReviewCalls.push({ system, user });
     assert(user.includes('[HOOK] and [OPEN LOOP] are temporary placeholders'), 'Story review was not told to ignore both Studio-owned sections.');
     assert(!user.includes('Anybody could call this'), 'The disposable draft Open Loop reached story review.');
@@ -300,6 +310,7 @@ const rereadResult = await reviewAndRepairScript({
   provisionalHook: true,
   provisionalOpenLoop: true,
   callModel: async (system, user) => {
+    if (isSideStage(system)) return sideStageReply(system);
     rereadCalls.push({ system, user });
     if (rereadCalls.length === 1) {
       return JSON.stringify({
@@ -330,6 +341,7 @@ const wholeRewriteResult = await reviewAndRepairScript({
   wholeScriptRewrite: true,
   provisionalHook: true,
   callModel: async (system, user) => {
+    if (isSideStage(system)) return sideStageReply(system);
     wholeRewriteCalls.push({ system, user });
     if (wholeRewriteCalls.length === 1) {
       return JSON.stringify({
@@ -381,6 +393,7 @@ const openLoopStudioResult = await finalizeScriptOpenLoop({
   level: 1,
   video: 4,
   callModel: async (system, user) => {
+    if (isSideStage(system)) return sideStageReply(system);
     openLoopStudioCalls.push({ system, user });
     if (system === OPEN_LOOP_ARCHITECT_SYSTEM) {
       assert(!user.includes('I wondered whether a direct message'), 'Open Loop Architect received the draft Open Loop it was meant to replace.');
@@ -424,6 +437,7 @@ const imperfectOpenLoopResult = await finalizeScriptOpenLoop({
   level: 1,
   video: 4,
   callModel: async system => {
+    if (isSideStage(system)) return sideStageReply(system);
     if (system === OPEN_LOOP_ARCHITECT_SYSTEM) {
       return JSON.stringify({
         answer_kind: 'EVENT',
@@ -464,6 +478,7 @@ const hookStudioResult = await finalizeScriptHook({
   level: 1,
   video: 2,
   callModel: async (system, user) => {
+    if (isSideStage(system)) return sideStageReply(system);
     hookStudioCalls.push({ system, user });
     if (system === HOOK_STUDIO_SYSTEM) {
       const studioAttempt = hookStudioCalls.filter(call => call.system === HOOK_STUDIO_SYSTEM).length;
@@ -521,6 +536,7 @@ const levelTwoHookResult = await finalizeScriptHook({
   level: 2,
   video: 6,
   callModel: async (system, user) => {
+    if (isSideStage(system)) return sideStageReply(system);
     levelTwoHookCalls.push({ system, user });
     if (system === HOOK_STUDIO_SYSTEM) {
       assert(user.includes('LEVEL: 2'), 'Level 2 Hook Studio lost the active level.');

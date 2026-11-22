@@ -125,10 +125,10 @@ function recoverableGenerationError(message, code) {
       'Apply the Hook-and-Eye Seamless Rule inside [MEAT].',
       'The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT',
       'It is a social media hook: it speaks straight to the viewer about the viewer, and it carries no story details.',
-      'Treat it as the VIEWER PREMISE SOURCE:',
+      'using the build sheet\'s WHAT A STRANGER NEEDS.',
       '[HOOK] receives no premise-writing responsibility.',
-      'The private CURATED EPISODE ARCHITECTURE selects one governing story before visible prose composition.',
-      'Every chapter uses the same six-field contract but a different dramatic engine:'
+      'The private CURATED EPISODE ARCHITECTURE is the build sheet for this video\'s one story.',
+      'Every chapter uses the same build sheet with a different dramatic engine:'
     ];
     protectedRules.forEach(rule => {
       if (!source.includes(rule)) errors.push('Missing protected section architecture: ' + rule);
@@ -650,9 +650,8 @@ function recoverableGenerationError(message, code) {
     '1. A section before the CONCLUSION states or paraphrases the meaning the CONCLUSION owns, so the turn is given away.',
     '2. The script tells material the stage contract lists under WHAT BELONGS TO LATER VIDEOS.',
     '3. The script misses what WHAT THIS VIDEO IS FOR asks this video to do, so it is a different chapter.',
-    '4. A stranger who has seen no other video could not follow it: a person, event, object, or reference is used before the spoken script introduces it, or a sentence only makes sense with the private plan in view.',
-    '5. The CONCLUSION does not answer the question the OPEN LOOP leaves, or the CTA\'s reason does not grow out of the CONCLUSION.',
-    '6. The script invents a credential, a number, a result, or an audience reaction the speaker did not supply.',
+    '4. The CONCLUSION does not answer the question the OPEN LOOP leaves, or the CTA\'s reason does not grow out of the CONCLUSION.',
+    '5. The script invents a credential, a number, a result, or an audience reaction the speaker did not supply.',
     'Everything else in the blueprint describes how to build a script well. It is never a reason to fail one. Banned words, false balance, em dashes, framework terms, section labels, lengths, and CTA wording are checked and fixed separately, so leave them to that step.',
     'When you replace a section, keep the speaker\'s facts, scene details, voice, and roughness, change only what the failure requires, and write spoken words only, without a section label.',
     'Scene details in the plan and the notes, such as places, people, words said out loud, and small physical details, are the speaker\'s own facts even when they were built for the story. Keep them.',
@@ -1268,7 +1267,8 @@ function recoverableGenerationError(message, code) {
   const SENTENCE_REPAIR_SYSTEM = [
     'You fix single sentences in a spoken video script. Everything else in the script stays exactly as it is.',
     'For each numbered passage, return a replacement that keeps its meaning, its facts, its place in the story, its tense and person, and the speaker\'s voice, and fixes every problem listed for it.',
-    'When a banned word is listed, put the specific person, place, object, or action it stood for in its place, taken from the surrounding story: "my sister," "the guest," "the man across the table," "the receipt." A placeholder such as "a person," "a thing," or "a single act" is not a fix.',
+    'The whole script is supplied, read-only, so each replacement fits the story around it.',
+    'When a banned word is listed, put the specific person, place, object, or action it stood for in its place, taken from the story, or reword the sentence so the word is not needed at all. When the word stood for the speaker, say it in the first person or with what the story already says about the speaker, and never give the speaker a gender, age, job, or role the story has not given. Say the same thing in other words; never add a new idea or a stronger claim. A placeholder such as "a person," "a thing," or "a single act" is not a fix.',
     'When false balance is listed, say the real point directly, once, without first saying what it is not.',
     'Keep each replacement about the same length, one sentence or two. Use no em dashes and none of the banned terms supplied.',
     'Return JSON only, in this shape: {"replacements":{"1":"replacement passage","2":"replacement passage"}}'
@@ -1298,8 +1298,15 @@ function recoverableGenerationError(message, code) {
     return { sentences, units };
   }
 
-  function sentenceRepairMessage(jobs, bannedTerms) {
-    const lines = ['BANNED TERMS (case-insensitive):', bannedTerms.join(', '), '', 'PASSAGES TO FIX:'];
+  // Phase 4, second pass, 2026-11-21: the fixer saw only a sentence and its neighbors, so it
+  // turned "somebody like me" into "a man like me" for a woman, and "anything but" into "a single
+  // act but." It now reads the whole spoken script, read-only.
+  function sentenceRepairMessage(jobs, bannedTerms, script = '') {
+    const sections = parseSections(script);
+    const spoken = sections ? ['MEAT', 'CONCLUSION', 'CTA'].map(key => sections[key] ? '[' + key + ']\n' + sections[key] : '').filter(Boolean).join('\n\n') : '';
+    const lines = ['BANNED TERMS (case-insensitive):', bannedTerms.join(', '), ''];
+    if (spoken) lines.push('THE WHOLE SCRIPT (read-only, for context):', spoken, '');
+    lines.push('PASSAGES TO FIX:');
     jobs.forEach((job, index) => {
       lines.push(
         '',
@@ -1340,7 +1347,7 @@ function recoverableGenerationError(message, code) {
         }));
       });
       if (!jobs.length) return script;
-      const raw = await config.callModel(SENTENCE_REPAIR_SYSTEM, sentenceRepairMessage(jobs, bannedTerms), 0.3, 900);
+      const raw = await config.callModel(SENTENCE_REPAIR_SYSTEM, sentenceRepairMessage(jobs, bannedTerms, script), 0.3, 900);
       const parsed = cleanJsonObject(raw);
       const replacements = parsed && parsed.replacements && typeof parsed.replacements === 'object' ? parsed.replacements : {};
       const bySection = {};
@@ -1365,6 +1372,12 @@ function recoverableGenerationError(message, code) {
     }
     return script;
   }
+
+  // Phase 4, second pass, 2026-11-21: the stranger's read that ran here was removed after a
+  // side-by-side test on five members. With it on, it changed 97 passages: a few helped, most
+  // padded ("the axle plant where I worked"), and some invented facts ("the auto plant," "the
+  // welding class"). With it off, two bare names came back. A stranger is served by the build
+  // sheet's WHAT A STRANGER NEEDS and the writer, at the source.
 
   async function applyFinalMechanicalRepair(config) {
     let script = String(config.script || '').trim();

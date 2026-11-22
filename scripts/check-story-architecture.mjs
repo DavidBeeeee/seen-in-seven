@@ -23,6 +23,7 @@ import {
   extractCurrentJourneyDirection,
   extractCurrentVideoBrief,
   preserveViewerPremiseSource,
+  withoutMemberDirection,
   tightenVideoOneMeat,
   tightenMeat,
   addWriterContract,
@@ -84,14 +85,14 @@ for (const level of [1, 2]) {
     assert((localRules.match(/^CTA guidance:/gm) || []).length === 1, tag + ' does not have exactly one CTA guidance line.');
     assert(
       focused.includes('<standalone_video_context_rule>') &&
-        focused.includes('Treat it as the VIEWER PREMISE SOURCE:') &&
+        focused.includes("using the build sheet's WHAT A STRANGER NEEDS") &&
         focused.includes('[HOOK] receives no premise-writing responsibility.'),
       tag + ' does not receive the global standalone-video context contract.'
     );
     assert(
       focused.includes('<episode_architecture_rule>') &&
-        focused.includes('EPISODE NUCLEUS') &&
-        focused.includes('STAGE FIREWALL'),
+        focused.includes('WHAT A STRANGER NEEDS') &&
+        focused.includes('HELD BACK'),
       tag + ' does not receive the shared episode-architecture contract.'
     );
     assert(stageContract(level, video), 'Missing stage contract for Level ' + level + ', Video ' + video + '.');
@@ -201,9 +202,10 @@ assert(
 // Phase 3, 2026-11-21: the editor names story failures only; craft lives in the blueprint as building.
 assert(
   engineSource.includes('A story failure is one of these, and only these:') &&
+    !engineSource.includes('const COLD_READ_SYSTEM') &&
     engineSource.includes('Everything else in the blueprint describes how to build a script well. It is never a reason to fail one.') &&
     !engineSource.includes('Apply the complete STYLE GUIDE embedded in the focused blueprint.'),
-  'The story editor must be limited to the six story failures.'
+  'The story editor must be limited to its five story failures, and the removed stranger\'s read must stay removed.'
 );
 assert(
   EPISODE_STAGE_SCHEMAS[7].includes('as the Video 7 blueprint describes') &&
@@ -226,7 +228,7 @@ assert(
 );
 assert(
   EPISODE_ARCHITECT_HEADINGS.join('|') ===
-    'EPISODE NUCLEUS|HUMAN CONTRADICTION|STORY PROGRESSION|RESERVED CONCLUSION|STAGE FIREWALL|VOICE SIGNALS',
+    'THE MOMENT|THE TURN|WHAT A STRANGER NEEDS|DETAILS THAT CARRY IT|BEATS|RESERVED CONCLUSION|HELD BACK|VOICE SIGNALS',
   'The shared episode packet headings changed or multiplied.'
 );
 assert(
@@ -282,8 +284,8 @@ assert(
       'The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe.',
       'The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe while every earlier job, manager, coworker, customer, schedule, paycheck, promise, argument, disappointment, abandoned project, and private fear also competed for equal space inside the final story.'
     )
-  ).some(issue => /EARLIER SELF must not exceed 35 words/.test(issue)),
-  'An overloaded journey anchor passed the private evidence-budget validator.'
+  ).length === 0,
+  'David, 2026-11-21: a long journey anchor must no longer fail Video 7; only the packet shape is checked.'
 );
 assert(
   videoSevenReturnPacketIssues(validVideoSevenPacket.replace(/^FALL:.*$/m, '')).some(issue =>
@@ -379,7 +381,7 @@ assert(
 );
 assert(
   generationSource.includes("REGENERATION REQUIREMENT: Follow the active Video 7 blueprint\\'s guidance for this section") &&
-    generationSource.includes('MEAT REGENERATION REQUIREMENT: Preserve EPISODE NUCLEUS') &&
+    generationSource.includes('MEAT REGENERATION REQUIREMENT: Keep the moment, beats, introductions, and HELD BACK from the build sheet.') &&
     generationSource.includes('Rebuild the standalone viewer premise near the beginning of [MEAT]') &&
     generationSource.includes('preserveViewerPremiseSource(input.userContext, preparedContext, input.video)'),
   'Full generation or section regeneration can lose its level-specific architecture.'
@@ -568,7 +570,7 @@ assert(generationSource.includes('never by naming it as an assumption or somethi
 // writer must get the setup right the first time, from the plan and its final contract.
 assert(generationSource.includes('MEAT opens by telling them the situation in plain words') && generationSource.includes('Never open on a belief, an assumption'), 'The final writing contract must require the setup.');
 assert(generationSource.includes('Open with the situation a stranger needs in plain words'), 'The architect plan must begin with the situation.');
-assert(generationSource.includes('A starting belief alone does not orient a viewer.') && !generationSource.includes('Translate only the starting belief, situation, action'), 'The premise source must not allow a belief alone.');
+assert(published.prompt.includes('Open the MEAT by putting a stranger in the situation in plain words'), 'The standalone rule must open the Meat on the situation.');
 assert((generationSource.match(/Open on the situation in plain words/g) || []).length === 2, 'The Video 3 and 6 stage plans must open on the situation.');
 // The later deleting passes must not undo it.
 for (const video of [1, 3]) {
@@ -586,41 +588,17 @@ const storyFitting = '[HOOK]\nA hook.\n\n[MEAT]\n' + 'word '.repeat(250).trim();
 assert(await tightenMeat(storyFitting, 5, async () => { throw new Error('must not be called'); }) === storyFitting, 'A Meat inside the range must not be edited.');
 assert(generationSource.includes('const deliveredContent = finalContent;') && !generationSource.includes("measureStage(timings, 'meat-edit'"), 'David, 2026-11-16: no length trim runs for now.');
 
-const preservedPremise = preserveViewerPremiseSource(
-  [
-    'CURRENT VIDEO 4 JOURNEY DIRECTION (private planning context only):',
-    currentDirection,
-    'Use this as the intended subject and place in the seven-part journey.',
-    '',
-    'CURRENT VIDEO 4 PROMPTS:',
-    'Question 1: I acted on the belief.'
-  ].join('\n'),
-  'Generate Video 4 script.\n\nCURATED RECOVERABLE-TRIAL MATERIAL:\nA prepared story packet.',
-  4
-);
-assert(
-  preservedPremise.includes('CURRENT VIDEO VIEWER PREMISE SOURCE:') &&
-    preservedPremise.includes(currentDirection) &&
-    preservedPremise.includes('A prepared story packet.'),
-  'Specialized story preparation still discards the current Overview premise.'
-);
-const alreadyCompleteContext = [
-  'CURRENT VIDEO 4 JOURNEY DIRECTION (private planning context only):',
-  currentDirection,
-  'Use this as the intended subject and place in the seven-part journey.',
-  '',
-  'CURRENT VIDEO 4 PROMPTS:',
-  'Question 1: I acted on the belief.'
-].join('\n');
-assert(
-  preserveViewerPremiseSource(alreadyCompleteContext, alreadyCompleteContext, 4) === alreadyCompleteContext,
-  'Standard generation duplicates the Viewer Premise Source instead of using the existing Journey Direction.'
-);
-const preparedVideoSevenReturn = 'Generate Video 7 script.\n\nCURATED VIDEO 7 RETURN:\nA complete synthesis.';
-assert(
-  preserveViewerPremiseSource(alreadyCompleteContext, preparedVideoSevenReturn, 7) === preparedVideoSevenReturn,
-  'Video 7 still receives raw Journey Direction after its audience canon has been synthesized.'
-);
+// Phase 4, second pass, 2026-11-21: the member's direction reaches the writer as facts, since
+// removing it broke continuity across the series. The blind draft for Videos 3 and 6 removes it,
+// and the story writer never sees the next video's event; a separate step writes the CTA.
+{
+  const rawDirection = 'CURRENT VIDEO 4 JOURNEY DIRECTION (private planning context only):\n' + currentDirection + '\n\nCURRENT VIDEO 4 PROMPTS:\nQuestion 1: I acted on the belief.';
+  const sheet = 'Generate Video 4 script.\n\nCURATED EPISODE ARCHITECTURE:\nTHE MOMENT:\nA prepared build sheet.';
+  const writerContext = preserveViewerPremiseSource(rawDirection, sheet, 4);
+  assert(writerContext.includes(currentDirection) && writerContext.endsWith(sheet), 'The writer must get the member\'s direction as facts, then the build sheet.');
+  assert(preserveViewerPremiseSource(rawDirection, sheet, 7) === sheet, 'Video 7 keeps its own canon-based context.');
+  assert(!withoutMemberDirection(writerContext).includes(currentDirection), 'The Video 3 and 6 blind draft must not see the direction.');
+}
 
 [
   'I could not tell whether the signal meant the choice was working.',
@@ -815,7 +793,7 @@ console.log('Story architecture checks passed for all 14 video paths and both qu
   assert(fall.includes('ACTIVE VIDEO BLUEPRINT') && fall.includes('THE ONE-WAY DOOR:') && fall.includes('WHERE EACH ANSWER GOES:'), 'The Level 2 Video 5 planner must read its own blueprint section.');
   assert(gen.episodeArchitectSystem(4, 1).includes('Midpoint Orientation') && !gen.episodeArchitectSystem(4, 1).includes('Ordeal Cliff'), 'Level 1 Video 4 must be planned from the Level 1 section, not Level 2\'s.');
   assert(gen.episodeArchitectSystem(4, 2, 'x <l2_v4_rules>DRAFT SENTINEL</l2_v4_rules> y').includes('DRAFT SENTINEL'), 'The Prompt Tester\'s draft blueprint must reach the planner.');
-  assert(gen.EPISODE_ARCHITECT_SYSTEM.includes('the single moment the video lives in') && gen.EPISODE_ARCHITECT_SYSTEM.includes('build the scene yourself'), 'The planner must choose one moment and build the scene when notes are thin.');
+  assert(gen.EPISODE_ARCHITECT_SYSTEM.includes('THE MOMENT is the one scene this video lives in') && gen.EPISODE_ARCHITECT_SYSTEM.includes('build the scene yourself'), 'The planner must choose one moment and build the scene when notes are thin.');
   // The writer is told what to do: one story, connected Meat, a lead-in to the Conclusion, the video's tone.
   for (const part of ['ONE STORY', 'CONNECTED MEAT', 'CONCLUSION LEAD-IN', 'TONE', 'MODEL OF FORM']) {
     assert(gen.SCRIPT_FORM_CONTRACT.includes(part), 'The writer\'s form contract lost: ' + part);
@@ -841,8 +819,30 @@ console.log('Story architecture checks passed for all 14 video paths and both qu
   const draft = gen.draftWriterSystem(full);
   assert(!draft.includes('<hook_rule>') && !draft.includes('<open_loop_rule>') && draft.includes('<banned_script_terms>') && draft.includes('THE FALL STANDARD:') && draft.trim().endsWith('it was standing in for.'), 'The draft writer must get its video, the style guide and the banned list, without the later stages\' rules.');
   assert(full.includes('<hook_rule>') && full.includes('<open_loop_rule>'), 'The Hook and Open Loop stages must still receive their rules.');
-  for (const source of [readFileSync(new URL('../api/generate.js', import.meta.url), 'utf8'), readFileSync(new URL('../api/prompt-test.js', import.meta.url), 'utf8')]) {
-    assert(source.includes('callModel(draftWriterSystem(systemPrompt)'), 'Live generation and the Prompt Tester must both use the trimmed writer prompt.');
+  // Phase 4: both go through draftScript, which uses the trimmed writer prompt in one step or two.
+  const generationText = readFileSync(new URL('../api/generate.js', import.meta.url), 'utf8');
+  // Phase 4, second pass: tested by behavior. The story writer gets the trimmed prompt and never
+  // the next video's event; the CTA step gets the event and the finished story.
+  {
+    const next = '\n\nNEXT PART OF THE SERIES (private; it is not part of this chapter, so never plan, tell, or hint at it here): The garage fire.';
+    const sheet = 'CURATED EPISODE ARCHITECTURE:\nTHE MOMENT:\nThe huddle.\nRESERVED CONCLUSION:\nAsking out loud keeps people safe.' + gen.nextPartLine(next);
+    const calls = [];
+    const fake = async (system, user) => { calls.push({ system, user }); return calls.length === 1 ? '[HOOK]\nh\n\n[OPEN LOOP]\no\n\n[MEAT]\nThe story.\n\n[CONCLUSION]\nThe turn.\n\n[CTA]\nOld CTA.' : '[CTA]\nFollow along, because next is a hard week.'; };
+    const result = await gen.draftScript({ systemPrompt: full, context: sheet, level: 2, video: 4, callModelFn: fake });
+    assert(calls.length === 2 && calls[0].system === draft, 'Video 4 drafts the story with the trimmed writer prompt, then writes the CTA.');
+    assert(!/garage fire/.test(calls[0].user) && /garage fire/.test(calls[1].user) && calls[1].user.includes('The story.'), 'Only the CTA step may see the next video, and it sees the finished story.');
+    assert(calls[1].user.includes(gen.ctaFormLine(4)) && gen.ctaFormLine(4).includes('THIS IS VIDEO 4 OF 7.') && gen.ctaFormLine(4).includes('"because" exactly once'), 'The CTA step must be told which video it is, to name the next one without a number, and to use "because" once.');
+    assert(result.includes('next is a hard week') && !result.includes('Old CTA') && result.includes('The story.'), 'The CTA step replaces only the CTA.');
+    const plannerSource = readFileSync(new URL('../api/generate.js', import.meta.url), 'utf8');
+    assert(plannerSource.includes('const source = withoutNextPart(buildEpisodeArchitectSource(userContext, level, number, existingScript));'), 'The planner must not see the next video\'s event.');
+    calls.length = 0;
+    const threeFake = async (system, user) => { calls.push({ system, user }); return calls.length === 1 ? '[HOOK]\nh\n\n[OPEN LOOP]\no\n\n[MEAT]\nThe story.\n\n[CONCLUSION]\nx\n\n[CTA]\nx' : '[CONCLUSION]\nThe turn.\n\n[CTA]\nFollow along.'; };
+    await gen.draftScript({ systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 2, 3), context: sheet, level: 2, video: 3, callModelFn: threeFake });
+    assert(calls.length === 2 && !/garage fire/.test(calls[0].user) && !/Asking out loud/.test(calls[0].user) && /garage fire/.test(calls[1].user), 'The Video 3 blind draft sees neither the next video nor the realization; its closing step sees the next video.');
+    assert(calls[1].user.includes(gen.ctaFormLine(3)), 'The Video 3 closing step gets the same CTA rules.');
+  }
+  for (const source of [generationText, readFileSync(new URL('../api/prompt-test.js', import.meta.url), 'utf8')]) {
+    assert(source.includes('draftScript({ systemPrompt, context:'), 'Live generation and the Prompt Tester must both draft through draftScript.');
   }
   console.log('Draft writer prompt for Level 2 Video 5: ' + draft.split(/\s+/).length + ' words (was ' + full.split(/\s+/).length + ' before trimming, about 11,500 before the rebuild).');
 }
@@ -887,7 +887,10 @@ console.log('Phase 2 checks: one description per chapter, Video 1 parity, and th
   };
   const repaired = await repairVoiceSentences({ script, systemPrompt, callModel: fakeModel, provisionalHook: true, provisionalOpenLoop: true, level: 1, video: 4 });
   const repairedMeat = /\[MEAT\]\n([\s\S]*?)\n\n\[CONCLUSION\]/.exec(repaired)[1];
-  assert(sent.length === 1 && sent[0].includes('There was something about the room that scared me.') && !sent[0].includes('Walt laughed'), 'Only the flagged sentence is sent for repair.');
+  // Phase 4, second pass: the whole script goes along read-only, so the fixer knows the speaker;
+  // only the flagged sentence is offered for replacement.
+  const toFix = sent[0].slice(sent[0].indexOf('PASSAGES TO FIX:'));
+  assert(sent.length === 1 && toFix.includes('Passage: There was something about the room that scared me.') && !/Passage: [^\n]*Walt laughed/.test(toFix) && sent[0].includes('THE WHOLE SCRIPT (read-only, for context):') && sent[0].includes('Walt laughed'), 'Only the flagged sentence is offered for repair, with the whole script as read-only context.');
   assert(repairedMeat === 'I signed up for the open mic at the library in January. The folding chairs and the coffee urn scared me. I went in anyway and read a poem about my worst perm. Walt laughed so hard he took his glasses off.', 'Every other sentence keeps its exact words.');
   // A repair that keeps the banned word is retried, and a script that cannot be cleaned is refused.
   let refused = false;
@@ -903,3 +906,27 @@ console.log('Phase 2 checks: one description per chapter, Video 1 parity, and th
   assert(validateOutput(repaired, 4, 1, '', '').sectionIssues.MEAT === undefined || !validateOutput(repaired, 4, 1, '', '').sectionIssues.MEAT.some(issue => /banned/.test(issue)), 'The repaired Meat is clean.');
 }
 console.log('Phase 3 checks: sentence-level repair touches only flagged sentences, and an uncleanable script is refused.');
+
+// Phase 4, 2026-11-21: the build sheet and the two-step epiphany.
+{
+  const gen = await import('../api/generate.js');
+  const engine = (await import('../api/_lib/prompt-engine.js'));
+  const { buildSystemPrompt: focus4, publishedPrompt: pub4 } = engine.default || engine;
+  // Two-step: the Meat writer never sees the realization; the Conclusion is written from the finished Meat.
+  const sheet = ['Generate Video 3 script.', '', 'CURATED EPISODE ARCHITECTURE:', 'THE MOMENT:', 'The wedding toast.', 'THE TURN:', 'TURN SENTINEL', 'WHAT A STRANGER NEEDS:', '- my niece', 'DETAILS THAT CARRY IT:', '- the napkin', 'BEATS:', '1. The toast.', 'RESERVED CONCLUSION:', 'ANSWER SENTINEL', 'HELD BACK:', 'HELD SENTINEL', 'VOICE SIGNALS:', 'plain', '', 'The story has already been built. Use this sheet as the plan.'].join('\n');
+  const calls = [];
+  const drafted = await gen.draftScript({ systemPrompt: focus4(pub4().prompt, 1, 3), context: sheet, level: 1, video: 3, callModelFn: async (system, user) => {
+    calls.push(user);
+    return calls.length === 1
+      ? '[HOOK]\nh\n\n[OPEN LOOP]\no\n\n[MEAT]\nI read the napkin poem at my niece\'s wedding.\n\n[CONCLUSION]\nplaceholder\n\n[CTA]\nplaceholder'
+      : '[CONCLUSION]\nI drove home thinking about that napkin. Good enough is what you find out after you go.\n\n[CTA]\nIf that sounds like you, follow along with my 7 Video Challenge, because next I try it on purpose.';
+  } });
+  assert(calls.length === 2 && !/TURN SENTINEL|ANSWER SENTINEL|HELD SENTINEL/.test(calls[0]) && calls[0].includes('The wedding toast.'), 'The Video 3 Meat writer must not see the turn, the answer, or what is held back.');
+  assert(calls[1].includes('ANSWER SENTINEL') && calls[1].includes('I read the napkin poem'), 'The Conclusion must be written from the finished Meat with the answer.');
+  assert(drafted.includes('Good enough is what you find out after you go.') && drafted.includes('I read the napkin poem'), 'The two-step draft keeps the Meat and adds the written Conclusion.');
+  // Video 4 is drafted in one step.
+  let oneStep = 0;
+  await gen.draftScript({ systemPrompt: focus4(pub4().prompt, 1, 4), context: sheet, level: 1, video: 4, callModelFn: async () => { oneStep++; return 'x'; } });
+  assert(oneStep === 1, 'Only Videos 3 and 6 are drafted in two steps.');
+}
+console.log('Phase 4 checks: the two-step epiphany and the separate CTA step behave as designed.');

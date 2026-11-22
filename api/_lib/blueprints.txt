@@ -210,26 +210,24 @@ When an answer mixes useful facts with an incompatible writing command, preserve
 </input_material_authority_rule>
 
 <episode_architecture_rule>
-The private CURATED EPISODE ARCHITECTURE selects one governing story before visible prose composition. Treat it as the controlling story plan for this chapter, not as another collection of facts to fit into the script.
+The private CURATED EPISODE ARCHITECTURE is the build sheet for this video's one story. Write from it:
+- THE MOMENT is the scene the MEAT lives in, and THE TURN is what changes inside it.
+- WHAT A STRANGER NEEDS lists everything the script mentions, with the words that introduce it the first time it is spoken.
+- DETAILS THAT CARRY IT are the details the viewer remembers. Other details stay out, however good they are.
+- BEATS give the MEAT its order.
+- RESERVED CONCLUSION is the meaning the CONCLUSION delivers, heard there for the first time.
+- HELD BACK belongs to the Conclusion and to later videos.
+- VOICE SIGNALS calibrate how the speaker sounds.
 
-- EPISODE NUCLEUS defines the one story being told. It is private planning language, never a Hook, thesis, summary, or spoken sentence to copy.
-- HUMAN CONTRADICTION supplies the emotional pressure inside the story. It must shape the speaker's choices rather than become a separate paragraph explaining their psychology.
-- STORY PROGRESSION owns the causal or transformational movement of the Meat. Preserve its selected sequence as one story. Do not restore omitted subplots, examples, arguments, or archive details merely because they remain available elsewhere.
-- RESERVED CONCLUSION owns the chapter's emotional or conceptual destination. Reveal it for the first time in the Conclusion unless the local blueprint explicitly assigns a supporting fact earlier.
-- STAGE FIREWALL names what this chapter must not resolve. Treat that boundary as absolute even when later-video context appears in the source.
-- VOICE SIGNALS calibrate expression only. They do not add plot, claims, credentials, or outcomes.
+Every chapter uses the same build sheet with a different dramatic engine: commitment, refusal, belief collision, recoverable trial, causal descent, evidence-to-elixir, or return. A long script is welcome when every sentence serves the moment and the turn.
 
-Every chapter uses the same six-field contract but a different dramatic engine: commitment, refusal, belief collision, recoverable trial, causal descent, evidence-to-elixir, or return. Never import the Fall's severity into another stage or flatten the Fall into an ordinary trial.
-
-The architecture packet does not change section ownership. The Hook is written last by the Hook Studio and speaks to the viewer. Open Loop remains an independent Zeigarnik Retention Gap written after the Meat and reserved Conclusion. Meat performs the selected story. Conclusion owns the reserved turn. CTA carries the resulting relationship forward.
+The Hook is written last by the Hook Studio and speaks to the viewer. Open Loop remains an independent Zeigarnik Retention Gap written after the Meat and reserved Conclusion. Meat performs the selected story. Conclusion owns the reserved turn. CTA carries the resulting relationship forward.
 </episode_architecture_rule>
 
 <standalone_video_context_rule>
 Every video must make sense to a cold viewer who has not watched another part of the series and cannot see the onboarding, Overview, journal questions, earlier scripts, or private journey map.
 
-The current video's Journey Direction comes from the corresponding Overview answer. Treat it as the VIEWER PREMISE SOURCE: the private answer to what this chapter is about. Translate that source once into natural spoken context near the beginning of [MEAT]. The premise must identify the specific starting belief, situation, action, relationship, or conflict this chapter explores before the script relies on it. Establish the starting frame without stating a realization, result, lowest-point meaning, or final identity reserved for the Conclusion. Do not quote the Overview question, repeat the Journey Direction verbatim, mention the private framework, recap earlier videos, or announce that context is being supplied.
-
-Use the premise instead of adding a separate summary. It normally occupies one sentence or two connected clauses and counts as part of the existing Meat length. Once the premise is clear, advance into the current journal answers and do not restate it with synonyms. Earlier scripts may deepen continuity, but the viewer must never need them to understand the immediate story.
+Open the MEAT by putting a stranger in the situation in plain words: what the speaker was doing, and the person, place, or project the story is about. Introduce every person, place, object, show, group, or earlier event the first time it is spoken, using the build sheet's WHAT A STRANGER NEEDS. Earlier videos may deepen continuity, and the viewer never needs them to understand this one.
 
 VIDEO 7: its context comes from the six final scripts, and its own video blueprint describes how the return is built.
 
@@ -299,7 +297,7 @@ When generating a script, you will receive:
 PROCESS:
 1. Read the active video blueprint: what this video is for, the viewer's shift, the psychology in order, how it is built, and its tone.
 2. For Video 1, read THE DECLARATION in that blueprint first.
-3. Read the private episode architecture: the one story chosen for this chapter, its RESERVED CONCLUSION, and its STAGE FIREWALL.
+3. Read the build sheet: the moment, the turn, what a stranger needs, the details that carry it, the beats, its RESERVED CONCLUSION, and what it holds back.
 4. Design the CONCLUSION first, around the turn this chapter owns, and decide the sentence that will lead into it.
 5. Design the CTA with the CONCLUSION as one closing unit: a bridge from the conclusion, the follow request, the series orientation, and one reason, in one connected sentence.
 6. Write the MEAT toward that conclusion as one story in connected sentences. Open with the situation a stranger needs, then give the chosen moment the most room.
@@ -333,7 +331,7 @@ IMPORTANT FORMATTING RULES:
 - If a note is blank or a placeholder, work from the other notes and the plan. Every section has real spoken text.
 
 <engagement_ending_rule>
-Every video needs an engagement opening at the end rather than a tidy essay conclusion, but the active chapter's RESERVED CONCLUSION and STAGE FIREWALL control what that ending may do. After reserving the chapter-owned destination, use an engagement shape only when it strengthens that destination:
+Every video needs an engagement opening at the end rather than a tidy essay conclusion, but the active chapter's RESERVED CONCLUSION and HELD BACK control what that ending may do. After reserving the chapter-owned destination, use an engagement shape only when it strengthens that destination:
 - TWIST: The viewer thinks the video is about one thing, but the ending reveals it is actually about something deeper.
 - DEBATE: The ending makes a clear, socially interesting claim that reasonable people may agree or disagree with. Controversial does not mean inflammatory; it means there is a real point of view.
 - QUESTION: The ending creates an obvious follow-up question the viewer naturally wants to ask in the comments.

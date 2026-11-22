@@ -3,7 +3,8 @@ import {
   prepareEpisodeArchitectureMaterial,
   preserveViewerPremiseSource,
   addWriterContract,
-  draftWriterSystem
+  draftWriterSystem,
+  draftScript
 } from './generate.js';
 import {
   buildSystemPrompt,
@@ -69,8 +70,9 @@ export default async function handler(req, res) {
         : '';
       try {
         const stageSuffix = '-' + (attempt + 1);
+        // Same draft path as the app, including the two-step build for Videos 3 and 6.
         rawContent = await measureStage(timings, 'draft' + stageSuffix, () =>
-          callModel(draftWriterSystem(systemPrompt), preparedUserMessage + retryNote, attempt ? 0.45 : temperature)
+          draftScript({ systemPrompt, context: preparedUserMessage, level, video, retryNote, temperature: attempt ? 0.45 : temperature })
         );
         const reviewedContent = await measureStage(timings, 'story-review' + stageSuffix, () => reviewAndRepairScript({
           script: rawContent,

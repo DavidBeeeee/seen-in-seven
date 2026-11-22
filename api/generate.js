@@ -1,4 +1,5 @@
 import {
+  activeVideoSection,
   buildSystemPrompt,
   composeSections,
   finalizeScriptOpenLoop,
@@ -44,13 +45,17 @@ function logGenerationTiming(input, timings, started, status) {
 
 const MODES = new Set(['mission', 'script', 'section', 'full-regeneration']);
 const SECTIONS = new Set(['HOOK', 'OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA']);
-const MEAT_COMPOSITION_CONTRACT = 'Transform STORY PROGRESSION into sentence-to-sentence movement inside MEAT rather than paraphrasing its planning beats as adjacent declarations. A shared topic or correct chronology does not create Hook-and-Eye flow: each sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Vary sentence length naturally, and never bolt on connectors merely to imitate continuity. This contract applies only to MEAT and must not pull the HOOK or OPEN LOOP into the same prose rhythm.';
+const MEAT_COMPOSITION_CONTRACT = 'Turn the BEATS into sentence-to-sentence movement inside MEAT rather than listing them as adjacent declarations. A shared topic or correct chronology does not create Hook-and-Eye flow: each sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Vary sentence length naturally, and never bolt on connectors merely to imitate continuity. This contract applies only to MEAT and must not pull the HOOK or OPEN LOOP into the same prose rhythm.';
+// Phase 4, 2026-11-21: the planner builds the story as a short sheet instead of writing it
+// as prose, so the writer has something to build from rather than something to retype.
 export const EPISODE_ARCHITECT_HEADINGS = [
-  'EPISODE NUCLEUS',
-  'HUMAN CONTRADICTION',
-  'STORY PROGRESSION',
+  'THE MOMENT',
+  'THE TURN',
+  'WHAT A STRANGER NEEDS',
+  'DETAILS THAT CARRY IT',
+  'BEATS',
   'RESERVED CONCLUSION',
-  'STAGE FIREWALL',
+  'HELD BACK',
   'VOICE SIGNALS'
 ];
 export const VIDEO_SEVEN_RETURN_HEADINGS = [
@@ -66,30 +71,35 @@ export const VIDEO_SEVEN_RETURN_ANCHORS = [
   'RETURN'
 ];
 
-export const EPISODE_ARCHITECT_SYSTEM = `You are the private episode architect for SeenInSeven.
+export const EPISODE_ARCHITECT_SYSTEM = `You are the story builder for SeenInSeven. You do not write the script. You build the one story this video tells, as a short build sheet that a writer turns into spoken words.
 
-This is not script writing. Select and organize one governing human story before another model writes the five visible sections. The current Journey Direction and current-video answers are authoritative. Earlier scripts preserve continuity only and must never replace the assigned chapter with an older, more dramatic, or more familiar story.
+The current Journey Direction and current-video answers are authoritative. Earlier scripts preserve continuity only, and this chapter's story comes from this chapter's material, never from an older or more dramatic story told earlier. Do not return a checklist, montage, collection of examples, or several adjacent arguments. Build one moment.
 
-Return exactly these six headings and plain text beneath each:
-EPISODE NUCLEUS:
-HUMAN CONTRADICTION:
-STORY PROGRESSION:
+Return exactly these eight headings, in this order, with plain text beneath each:
+THE MOMENT:
+THE TURN:
+WHAT A STRANGER NEEDS:
+DETAILS THAT CARRY IT:
+BEATS:
 RESERVED CONCLUSION:
-STAGE FIREWALL:
+HELD BACK:
 VOICE SIGNALS:
 
-GENERAL REQUIREMENTS:
-- EPISODE NUCLEUS is one private planning sentence that states the single story this episode tells. It is not a hook, thesis, summary, or spoken opening.
-- HUMAN CONTRADICTION identifies the value, desire, identity, or hope pulling the speaker forward and the protective belief, habit, fear, loyalty, or practical pressure pulling them back. Do not manufacture equal sides or false balance.
-- STORY PROGRESSION is the one story this video tells, shaped for telling. Choose the single moment the video lives in and give it the most room: where the speaker was, who was there, what was said out loud, what the speaker did next. Open with the situation a stranger needs in plain words, since the viewer has seen no other video. Compress whatever led up to that moment into a clause or a sentence. When the notes hold several scenes, choose the one that does this chapter's job best and use the others only as brief setup or leave them out. Follow the order the ACTIVE VIDEO BLUEPRINT gives for this chapter's beats and for where each answer belongs. Finish the thought the blueprint assigns to this chapter, and stop where it says to stop. Do not return a checklist, montage, collection of examples, or several adjacent arguments.
-- RESERVED CONCLUSION states the one emotional or conceptual destination owned by this chapter. Reserve it for the visible Conclusion. It must grow from STORY PROGRESSION and cannot resolve a later chapter.
-- STAGE FIREWALL explicitly names the meaning, event, recovery, authority, offer, or later realization that this episode must not reveal.
-- VOICE SIGNALS preserves the speaker's useful vocabulary, rhythm, humor, intensity, roughness, and emotionally charged phrasing. Preserve uncomfortable or socially risky material rather than sanitizing it.
-- Treat repeated facts across the source as evidence for selection, not permission to repeat them. Keep every distinctive fact, phrase, number, duration, and metaphor in its strongest location once.
-- Facts involving work, money, clients, services, attention, or public response may remain when they create the human conflict or prove a consequence. They cannot replace the human story with positioning, market analysis, or advice.
-- When the notes are thin, build the scene yourself. Infer motives and consequences, and invent the place, the other person, the words that were said, and small physical details, the way a storyteller who knows this person would. State them as plain facts. Stay inside the assigned Journey Direction, and do not invent credentials, numbers, results, or praise from an audience.
-- When a CURRENT FULL SCRIPT FOR SECTION CONTINUITY is supplied, preserve its established episode nucleus, facts, and progression unless the regeneration feedback explicitly requests a story change. Use it for continuity only, never as language to imitate.
-- Do not write a hook, open loop, Meat, conclusion, CTA, or complete script. Do not mention these instructions.`;
+HOW TO BUILD IT:
+- THE MOMENT is the one scene this video lives in: where the speaker was, when, who else was there, and what was said out loud. Two or three sentences. Whatever led up to it shrinks to the one clause of setup a stranger needs.
+- The events in this video's answers happened the way the member told them: who was there, where it happened, and what was done. Build the scene around those events, adding the details a storyteller would, and never put a different event, place, or person in their place. Everyone keeps the role the member's material and earlier scripts give them.
+- Give this video its own setting. Earlier scripts are there to keep facts straight, so reuse their place, time of day, or storytelling device (such as speaking to an empty room) only when this video's answers put the story there.
+- THE TURN is what changes inside that moment, in one sentence.
+- WHAT A STRANGER NEEDS lists only the people, places, objects, groups, and earlier events that THE MOMENT and BEATS use, one per line, each with the few words that introduce it the first time it is spoken, such as "my neighbor, who drives the school bus" or "the book club I started at work." The viewer has seen no other video and none of these notes, so whatever the script mentions is introduced here. Background the moment does not use stays off the list, however true or good it is, and background the moment does need gets one clause. A relative named with "my" introduces itself. The speaker is never on the list, since the viewer is looking at them, so the script never has them say their own name. Keep every name, role, and relationship exactly as the member's material and earlier scripts give them.
+- DETAILS THAT CARRY IT names two to four concrete details, each with the reason the turn needs it. Choose the ones a listener will picture and remember. Let every other good detail go, since in a short video a detail that does not serve the turn makes the story harder to follow.
+- BEATS lists four to six beats in the order the MEAT tells them, one line each, saying what happens and what it does for the viewer. Open with the situation a stranger needs in plain words: the first beat says what the speaker was doing and the person, place, or project the story is about. Every beat happens inside THE MOMENT or grows out of it. What came before is the one clause of setup in the first beat, and what this video's answers say came after it, such as months of going back, is told in a beat or two at the end. Follow the active video blueprint's order for this chapter.
+- RESERVED CONCLUSION states the one meaning this chapter's Conclusion delivers. It belongs to the Conclusion alone.
+- HELD BACK names what this video leaves for its Conclusion and for later videos, from the blueprint's WHAT BELONGS TO LATER VIDEOS.
+- VOICE SIGNALS keeps the speaker's own vocabulary, rhythm, humor, roughness, and emotionally charged phrasing, including what is uncomfortable.
+- When the notes are thin, build the scene yourself: the place, the other person, the words said out loud, and the small physical details, the way a storyteller who knows this person would, stated as plain facts. The speaker corrects them later. Credentials, numbers, results, and audience praise come only from the notes.
+- When several moments are available, choose the one that carries this chapter's turn and let the others go.
+- When a CURRENT FULL SCRIPT FOR SECTION CONTINUITY is supplied, keep its moment and facts unless the feedback asks for a different story.
+- Write the sheet only, with no hook, open loop, script, or prose paragraphs.`;
 
 export const VIDEO_SEVEN_RETURN_SYSTEM = `You are the private Video 7 journey synthesizer for SeenInSeven.
 
@@ -133,12 +143,12 @@ RETURN REQUIREMENTS:
 // Phase 2, 2026-11-21: the active video blueprint is the only description of each chapter.
 // Each line here names the chapter's dramatic engine and the planning technique learned for it.
 export const EPISODE_STAGE_SCHEMAS = {
-  1: `STAGE 1, DECLARATION: plan the commitment. The exact blocker in the speaker's own words, what it has protected or postponed, and why staying quiet stopped working now.`,
+  1: `STAGE 1, DECLARATION: plan the commitment. The exact blocker in the speaker's own words, what it has protected or postponed, and why staying quiet stopped working now. The first beat picks up where the declaration's last words leave off, so the viewer hears one person still talking.`,
   2: `STAGE 2, ORDINARY WORLD AND REFUSAL: plan one ordinary identity bind. The routine, the private thread that survived inside it, and one moment the speaker kept it contained, told from who they were then.`,
-  3: `STAGE 3, FIRST EPIPHANY: plan one belief collision. Open on the situation in plain words. Show the old belief only through what the speaker did or expected, never by naming it as an assumption or something they thought, then one moment it cannot explain. STORY PROGRESSION ends with both truths in conflict, and the answer stays in RESERVED CONCLUSION.`,
+  3: `STAGE 3, FIRST EPIPHANY: plan one belief collision. Open on the situation in plain words. Show the old belief only through what the speaker did or expected, never by naming it as an assumption or something they thought, then one moment it cannot explain. The BEATS end with both truths in conflict, and the answer stays in RESERVED CONCLUSION.`,
   4: `STAGE 4, ROAD OF TRIALS: plan one recoverable trial. One changed action, one moment the old way pulled hard, the choice made before proof, stopping before the result the Conclusion reveals.`,
   5: `STAGE 5, FALL OR ORDEAL: plan one causal descent. What was real enough to lose, the speaker's own choice, the collapse moment given the most room, and the way back that failed. The lowest-point belief stays in RESERVED CONCLUSION.`,
-  6: `STAGE 6, SECOND EPIPHANY OR ELIXIR: plan one evidence-to-truth thread. Open on the situation in plain words. Show the belief in play, one aftermath moment it cannot explain with who was there, and one visible change. STORY PROGRESSION ends with the contradiction open, and the truth stays in RESERVED CONCLUSION.`,
+  6: `STAGE 6, SECOND EPIPHANY OR ELIXIR: plan one evidence-to-truth thread. Open on the situation in plain words. Show the belief in play, one aftermath moment it cannot explain with who was there, and one visible change. The BEATS end with the contradiction open, and the truth stays in RESERVED CONCLUSION.`,
   7: `STAGE 7, RETURN: plan the return from the six final scripts, as the Video 7 blueprint describes.`
 };
 
@@ -648,6 +658,118 @@ export function draftWriterSystem(systemPrompt, { placeholders = true } = {}) {
   return trimmed + '\n\nBEFORE YOU FINISH: ' + (placeholders ? 'write a short placeholder for [HOOK] and [OPEN LOOP], since later stages write the real ones. Then ' : '') + 'read your MEAT, CONCLUSION, and CTA once against the banned_script_terms list and replace each listed word with the specific person, action, or detail it was standing in for.';
 }
 
+// Phase 4, 2026-11-21: Videos 3 and 6 are built in two steps, restoring the November 7 fix that
+// was removed on November 14. The Meat writer never sees the realization, so it cannot leak it;
+// the Conclusion and CTA are then written from the finished Meat.
+const TWO_STEP_VIDEOS = new Set([3, 6]);
+const SHEET_HEADING = /\n(?:THE MOMENT|THE TURN|WHAT A STRANGER NEEDS|DETAILS THAT CARRY IT|BEATS|RESERVED CONCLUSION|HELD BACK|VOICE SIGNALS):/;
+
+export function sheetPart(context, heading) {
+  const source = String(context || '');
+  const start = source.indexOf('\n' + heading + ':');
+  if (start === -1) return '';
+  const rest = source.slice(start + heading.length + 2);
+  const end = rest.search(new RegExp(SHEET_HEADING.source + '|\\n\\n(?:The story has already been built|FINAL WRITING CONTRACT|MEAT COMPOSITION CONTRACT|HOW THIS SCRIPT IS WRITTEN)'));
+  return (end === -1 ? rest : rest.slice(0, end)).trim();
+}
+
+export function withholdRealization(context) {
+  let source = String(context || '');
+  for (const heading of ['THE TURN', 'RESERVED CONCLUSION', 'HELD BACK']) {
+    const body = sheetPart(source, heading);
+    if (body) source = source.replace('\n' + heading + ':\n' + body, '\n' + heading + ':\n(withheld from this draft)').replace('\n' + heading + ': ' + body, '\n' + heading + ': (withheld from this draft)');
+  }
+  source = withoutMemberDirection(source);
+  return source + '\n\nTWO-STEP EPIPHANY: You have not been told what this video realizes, and you must not invent it. Write the MEAT so the viewer reaches the contradiction and it stays visible and unresolved at its end, without saying what it means or what the speaker came to understand. Write a one-line placeholder for [CONCLUSION] and [CTA]; they are written next, from your finished MEAT.';
+}
+
+// Phase 4, second pass: both CTA writers are told the two CTA rules that failed whole videos:
+// the place in the series is this video's number (they kept naming the next one), and "because"
+// appears once, for the reason to follow (an earlier "hidden because you thought" failed a Video 3).
+export function ctaFormLine(video) {
+  const number = Number(video);
+  return 'THIS IS VIDEO ' + number + ' OF 7. When the CTA names a place in the series, it names this video, ' + number + ' of 7, and it calls the one after it "the next video," never by its number. The CTA uses the word "because" exactly once, for the reason to follow, so anywhere else in the CTA it says the same thing another way.';
+}
+
+async function writeEpiphanyClose(draft, context, systemPrompt, level, video, callModelFn) {
+  const sections = parseSections(draft);
+  const answer = sheetPart(context, 'RESERVED CONCLUSION');
+  if (!sections || !sections.MEAT || !answer) return draft;
+  const section = activeVideoSection(systemPrompt);
+  const guidance = (section.match(/^(?:CONCLUSION|CTA) guidance:.*$/gm) || []).join('\n');
+  const request = [
+    'LEVEL: ' + level, 'VIDEO: ' + video, '',
+    ctaFormLine(video), '',
+    EPIPHANY_5E_CONTRACT, '',
+    'THIS VIDEO\'S CONCLUSION AND CTA GUIDANCE:', guidance, '',
+    'THE TURN (private):', sheetPart(context, 'THE TURN'), '',
+    'RESERVED CONCLUSION (private, the meaning the Conclusion delivers):', answer, '',
+    nextPartLine(context).trim(), '',
+    'FINISHED MEAT (read-only):', sections.MEAT, '',
+    'Write the [CONCLUSION] and the [CTA] for this MEAT. The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT, then delivers the RESERVED CONCLUSION once, in plain words, as the turn the story has earned. The CTA carries that turn into the follow request. Return exactly two labeled sections, [CONCLUSION] and [CTA], and nothing else.'
+  ].filter(line => line !== undefined).join('\n');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reply = String(await callModelFn(draftWriterSystem(systemPrompt, { placeholders:false }), request, attempt ? 0.3 : 0.6, 900) || '');
+    const closing = parseSections(reply);
+    if (closing && closing.CONCLUSION && closing.CTA) return composeSections({ ...sections, CONCLUSION: closing.CONCLUSION, CTA: closing.CTA });
+  }
+  return draft;
+}
+
+export function withoutMemberDirection(context) {
+  const source = String(context || '');
+  const start = source.indexOf(MEMBER_DIRECTION_HEADING);
+  if (start === -1) return source;
+  const end = source.indexOf('\n\n', start);
+  return (source.slice(0, start) + (end === -1 ? '' : source.slice(end + 2))).trim();
+}
+
+// Phase 4, second pass: the story writer never sees the next video's event. With it in view the
+// Video 4 writer wrote her mother's poem as "written the year she died" while she was alive,
+// although the line already said not to hint at it. The CTA is written next, from the finished
+// story, by a step that does see it.
+export function withoutNextPart(context) {
+  return String(context || '')
+    .replace(/\n?NEXT PART \(private context\):[^\n]*/g, '')
+    .replace(/\n?NEXT PART OF THE SERIES \(private[^)]*\):[^\n]*/g, '')
+    .trim();
+}
+
+async function writeCta(draft, context, systemPrompt, level, video, callModelFn) {
+  const next = nextPartLine(context).trim();
+  const sections = parseSections(draft);
+  if (!next || !sections || !sections.MEAT || !sections.CONCLUSION) return draft;
+  const guidance = (activeVideoSection(systemPrompt).match(/^CTA guidance:.*$/gm) || []).join('\n');
+  const request = [
+    'LEVEL: ' + level, 'VIDEO: ' + video, '',
+    ctaFormLine(video), '',
+    'THIS VIDEO\'S CTA GUIDANCE:', guidance || '(use the active video blueprint)', '',
+    next, '',
+    'FINISHED MEAT (read-only):', sections.MEAT, '',
+    'FINISHED CONCLUSION (read-only):', sections.CONCLUSION, '',
+    'DRAFT CTA (replace it):', sections.CTA || '(none)', '',
+    'Write the [CTA] for this finished story. It carries the Conclusion\'s turn into the follow request and points at the next video the way the CTA guidance says, withholding what it says to withhold. Return exactly one labeled section, [CTA], and nothing else.'
+  ].join('\n');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reply = String(await callModelFn(draftWriterSystem(systemPrompt, { placeholders:false }), request, attempt ? 0.3 : 0.6, 400) || '');
+    const match = reply.match(/\[CTA\]\s*([\s\S]+)/);
+    const cta = match && match[1].replace(/\n\s*\[[A-Z ]+\][\s\S]*$/, '').trim();
+    if (cta) return composeSections({ ...sections, CTA: cta });
+  }
+  return draft;
+}
+
+// The draft, in one step or, for Videos 3 and 6, in two, then the CTA. Shared by the app and the Prompt Tester.
+export async function draftScript({ systemPrompt, context, level, video, retryNote = '', temperature = 0.8, callModelFn = callModel }) {
+  const storyContext = withoutNextPart(context);
+  if (!TWO_STEP_VIDEOS.has(Number(video)) || !sheetPart(context, 'RESERVED CONCLUSION')) {
+    const draft = await callModelFn(draftWriterSystem(systemPrompt), storyContext + retryNote, temperature);
+    return writeCta(draft, context, systemPrompt, level, video, callModelFn);
+  }
+  const blindDraft = await callModelFn(draftWriterSystem(systemPrompt), withholdRealization(storyContext) + retryNote, temperature);
+  return writeEpiphanyClose(blindDraft, context, systemPrompt, level, video, callModelFn);
+}
+
 // Requirements the writer needs that the planning notes do not carry. Video 7 has
 // its own canon-based context, and Video 1 declares rather than tells a story.
 export function addWriterContract(preparedContext, video) {
@@ -659,21 +781,22 @@ export function addWriterContract(preparedContext, video) {
     .join('\n\n');
 }
 
+// Phase 4, 2026-11-21, second pass. Taking the member's direction away from the writer is what
+// broke continuity in the first Phase 4 run: Phase 3, which kept it, held "my niece's wedding"
+// across the series, and the Phase 4 writer, with only one video's sheet, invented "my wedding"
+// and "my cousin's wedding." It returns as the member's facts. For Videos 3 and 6 the blind
+// draft removes it again, since a direction can hold the realization (November 7).
+export const MEMBER_DIRECTION_HEADING = 'THE MEMBER\'S OWN DIRECTION FOR THIS VIDEO (private facts):';
 export function preserveViewerPremiseSource(originalContext, preparedContext, video) {
   const prepared = String(preparedContext || '').trim();
-  if (Number(video) === 7) return prepared;
-  const directionMarker = 'CURRENT VIDEO ' + Number(video) + ' JOURNEY DIRECTION (private planning context only):';
-  if (!prepared ||
-      prepared.includes('CURRENT VIDEO VIEWER PREMISE SOURCE:') ||
-      prepared.includes(directionMarker)) {
-    return prepared;
-  }
-  const direction = extractCurrentJourneyDirection(originalContext, video);
+  const number = Number(video);
+  if (!prepared || number === 1 || number === 7 || prepared.includes(MEMBER_DIRECTION_HEADING)) return prepared;
+  const direction = extractCurrentJourneyDirection(originalContext, number);
   if (!direction) return prepared;
   return [
-    'CURRENT VIDEO VIEWER PREMISE SOURCE:',
+    MEMBER_DIRECTION_HEADING,
     direction,
-    'Use it to tell a cold viewer the situation once at the start of MEAT: what the speaker was doing, and the project, person, place, or event the story is about. A starting belief alone does not orient a viewer. This is private source material, not finished copy. Do not quote it, assign it to the Hook, recap prior videos, or disclose a realization or result reserved for the Conclusion.',
+    'These are the speaker\'s own facts about who was there, where it happened, and what happened. Keep every person, place, and relationship true to them. The build sheet decides what the MEAT tells. This is source material, never quoted.',
     '',
     prepared
   ].join('\n');
@@ -877,22 +1000,16 @@ export function videoSevenReturnPacketIssues(packet) {
     'CONNECTED JOURNEY PROGRESSION',
     VIDEO_SEVEN_RETURN_HEADINGS
   );
-  let totalAnchorWords = 0;
+  // 2026-11-21, David: word caps here failed whole Video 7s over one or two words (a 36-word
+  // anchor against 35, twice). The prompt still asks for its lengths; only the shape is checked.
   VIDEO_SEVEN_RETURN_ANCHORS.forEach(anchor => {
     const matches = [...progression.matchAll(new RegExp('^' + anchor + ':\\s*(.+)$', 'gmi'))];
     if (matches.length !== 1) {
       issues.push(anchor + ' must appear exactly once as one labeled line.');
       return;
     }
-    const words = packetWordCount(matches[0][1]);
-    totalAnchorWords += words;
-    if (words > 35) {
-      issues.push(anchor + ' must not exceed 35 words; it currently contains ' + words + '.');
-    }
+    if (!packetWordCount(matches[0][1])) issues.push(anchor + ' cannot be empty.');
   });
-  if (totalAnchorWords > 140) {
-    issues.push('The four journey anchors exceed the 140-word private evidence budget.');
-  }
 
   const reservedWords = packetWordCount(packetHeadingBody(
     source,
@@ -901,8 +1018,6 @@ export function videoSevenReturnPacketIssues(packet) {
   ));
   if (!reservedWords) {
     issues.push('RESERVED RETURN cannot be empty.');
-  } else if (reservedWords > 65) {
-    issues.push('RESERVED RETURN must not exceed 65 words; it currently contains ' + reservedWords + '.');
   }
 
   const horizonWords = packetWordCount(packetHeadingBody(
@@ -912,8 +1027,6 @@ export function videoSevenReturnPacketIssues(packet) {
   ));
   if (!horizonWords) {
     issues.push('HONEST REMAINDER AND HORIZON cannot be empty.');
-  } else if (horizonWords > 45) {
-    issues.push('HONEST REMAINDER AND HORIZON must not exceed 45 words; it currently contains ' + horizonWords + '.');
   }
   return issues;
 }
@@ -998,7 +1111,10 @@ export async function prepareEpisodeArchitectureMaterial(userContext, level, vid
     return prepareVideoSevenReturnMaterial(userContext, level, existingScript);
   }
   const headings = EPISODE_ARCHITECT_HEADINGS;
-  const source = buildEpisodeArchitectSource(userContext, level, number, existingScript);
+  // Phase 4, second pass: the planner never sees the next video's event. With it in view, an Easy
+  // Video 5 was built around Video 6's reading, and Video 6 then retold the same scene. The CTA
+  // step has its own copy (nextPartLine below reads the untouched userContext).
+  const source = withoutNextPart(buildEpisodeArchitectSource(userContext, level, number, existingScript));
   let malformed = '';
   let packet = '';
 
@@ -1055,9 +1171,9 @@ export async function prepareEpisodeArchitectureMaterial(userContext, level, vid
     'CURATED EPISODE ARCHITECTURE:',
     packet,
     '',
-    'The current chapter has already been selected and organized. Use this packet as the controlling story plan. Do not reconstruct omitted subplots, combine it with a more dramatic archive story, or turn its headings into visible prose.',
+    'The story has already been built. Use this sheet as the plan, and write it as spoken story rather than turning its headings into sentences.',
     '',
-    'FINAL WRITING CONTRACT: Reserve RESERVED CONCLUSION before drafting. The viewer has seen nothing else, so MEAT opens by telling them the situation in plain words: what the speaker was doing, and the project, person, place, or event the story is about, as in "I started writing a book." Never open on a belief, an assumption, or anything the viewer has not been told. Build MEAT as one seamless story through STORY PROGRESSION, using HUMAN CONTRADICTION as emotional pressure rather than a second topic. Stop at the boundary named by STAGE FIREWALL. Design OPEN LOOP afterward from the exact unfinished relationship the reserved conclusion will transform, without revealing the answer or explaining the Hook. Supply a provisional HOOK only for formatting; the global Hook Studio replaces it after the complete story is settled. Let the active video blueprint control the final section jobs and CTA.',
+    'FINAL WRITING CONTRACT: Write the MEAT from the build sheet. The viewer has seen nothing else, so MEAT opens by telling them the situation in plain words: what the speaker was doing, and the project, person, place, or event the story is about, as in "I started writing a book." Never open on a belief, an assumption, or anything the viewer has not been told. Tell THE MOMENT through the BEATS in their order, introduce everything on WHAT A STRANGER NEEDS the first time it is spoken, using its introducing words, and make DETAILS THAT CARRY IT the details the viewer remembers. Other details stay out. When the story reaches back to an earlier time, use only the earlier events the build sheet or the direction from the speaker give, since the other videos own the rest of the past. Keep RESERVED CONCLUSION for the CONCLUSION and leave HELD BACK out of this script. Supply a provisional HOOK and OPEN LOOP only for formatting, since later stages write them. Let the active video blueprint control each section and the CTA.',
     '',
     'MEAT COMPOSITION CONTRACT: ' + MEAT_COMPOSITION_CONTRACT,
     '',
@@ -1085,7 +1201,11 @@ I drove home that evening still thinking about the copier. As far as I could tel
 // guessed at the next video. The app now sends the next part's event, and the writer
 // is told to point the CTA at it.
 export function nextPartLine(userContext) {
-  const match = String(userContext || '').match(/NEXT PART OF THE SERIES \(private[^)]*\): (.+)/);
+  // Phase 4, second pass: the writer's context carries this line's own rewritten form, so both
+  // are read. Reading only the raw form left the Video 3 and 6 closing step without the next part.
+  const source = String(userContext || '');
+  const match = source.match(/NEXT PART OF THE SERIES \(private[^)]*\): (.+)/) ||
+    source.match(/NEXT PART \(private context\): The next video in this series is about: (.+?) Use this only so the CTA/);
   if (!match) return '';
   return '\nNEXT PART (private context): The next video in this series is about: ' + match[1].trim() +
     ' Use this only so the CTA never promises a next video that does not exist. The active video blueprint decides what this CTA may reveal. Where it says to foreshadow and withhold the event, withhold it. Do not tell or hint at that event anywhere else in this script.';
@@ -1311,7 +1431,7 @@ FEEDBACK FOR THIS REGENERATION: ${input.feedback}
 
 This is a FRESH FULL REGENERATION. The previous script has been intentionally withheld. Rebuild Video ${input.video}, Level ${input.level} from the curated episode architecture, active blueprint, and feedback. Do not restore source material omitted by the episode architect, and do not attempt to preserve, reconstruct, or imitate wording from an earlier draft.
 
-Use the same focused composition process as first-time generation. Preserve EPISODE NUCLEUS, HUMAN CONTRADICTION, STORY PROGRESSION, RESERVED CONCLUSION, and STAGE FIREWALL while creating completely new visible language. Apply sentence-level Hook-and-Eye only inside [MEAT]. ${MEAT_COMPOSITION_CONTRACT} Rebuild the standalone viewer premise near the beginning of [MEAT] from the current Journey Direction or Viewer Premise Source; do not assume the viewer watched an earlier video. Build [OPEN LOOP] independently after [MEAT] and [CONCLUSION] are settled, while making its unanswered question intelligible before the Meat is heard. Supply a provisional [HOOK] for the required format; the global Hook Studio will replace it after the story is finished. Return exactly [HOOK], [OPEN LOOP], [MEAT], [CONCLUSION], and [CTA] with no commentary.`;
+Use the same focused composition process as first-time generation. Keep the build sheet's moment, beats, introductions, RESERVED CONCLUSION, and HELD BACK while creating completely new visible language. Apply sentence-level Hook-and-Eye only inside [MEAT]. ${MEAT_COMPOSITION_CONTRACT} Rebuild the standalone viewer premise near the beginning of [MEAT] from the current Journey Direction or Viewer Premise Source; do not assume the viewer watched an earlier video. Build [OPEN LOOP] independently after [MEAT] and [CONCLUSION] are settled, while making its unanswered question intelligible before the Meat is heard. Supply a provisional [HOOK] for the required format; the global Hook Studio will replace it after the story is finished. Return exactly [HOOK], [OPEN LOOP], [MEAT], [CONCLUSION], and [CTA] with no commentary.`;
   }
   return input.userContext;
 }
@@ -1321,11 +1441,11 @@ function sectionMessage(input) {
   const sectionInstruction = isVideoSeven && ['MEAT', 'CONCLUSION', 'CTA'].includes(input.section)
     ? '\n\nVIDEO 7 ' + input.section + ' REGENERATION REQUIREMENT: Follow the active Video 7 blueprint\'s guidance for this section and the curated Video 7 Return material, in fresh language.'
     : input.section === 'MEAT'
-    ? '\n\nMEAT REGENERATION REQUIREMENT: Preserve EPISODE NUCLEUS, HUMAN CONTRADICTION, STORY PROGRESSION, and STAGE FIREWALL from the curated episode architecture. ' + MEAT_COMPOSITION_CONTRACT + ' Rebuild the standalone viewer premise near the beginning from the current video Journey Direction or Viewer Premise Source. A cold viewer must understand the specific belief, situation, action, relationship, or conflict before the Meat relies on it. Do not restore omitted subplots, quote the Overview, recap prior videos, reveal the reserved Conclusion, or assign this context job to the Hook or Open Loop.'
+    ? '\n\nMEAT REGENERATION REQUIREMENT: Keep the moment, beats, introductions, and HELD BACK from the build sheet. ' + MEAT_COMPOSITION_CONTRACT + ' Introduce everything on WHAT A STRANGER NEEDS the first time it is spoken. A cold viewer must understand the specific belief, situation, action, relationship, or conflict before the Meat relies on it. Do not restore omitted subplots, quote the Overview, recap prior videos, reveal the reserved Conclusion, or assign this context job to the Hook or Open Loop.'
     : input.section === 'CONCLUSION'
-      ? '\n\nCONCLUSION REGENERATION REQUIREMENT: Preserve RESERVED CONCLUSION and STAGE FIREWALL from the curated episode architecture. Create a fresh supported turn without resolving a later chapter or restoring omitted source material.'
+      ? '\n\nCONCLUSION REGENERATION REQUIREMENT: Keep RESERVED CONCLUSION and HELD BACK from the build sheet. Create a fresh supported turn without resolving a later chapter or restoring omitted source material.'
       : input.section === 'CTA'
-        ? '\n\nCTA REGENERATION REQUIREMENT: Continue the exact emotional state created by RESERVED CONCLUSION while respecting STAGE FIREWALL. Do not introduce an omitted subplot, later revelation, offer, or unrelated reason to follow.'
+        ? '\n\nCTA REGENERATION REQUIREMENT: Continue the exact emotional state created by RESERVED CONCLUSION while leaving HELD BACK out. Do not introduce an omitted subplot, later revelation, offer, or unrelated reason to follow.'
     : '';
   return `${input.userContext}
 
@@ -1357,7 +1477,7 @@ async function generateScriptCore(input, prompt, timings) {
     try {
       const stageSuffix = '-' + (attempt + 1);
       const draft = await measureStage(timings, 'draft' + stageSuffix, () =>
-        callModel(draftWriterSystem(systemPrompt), userMessage + retryNote, attempt ? 0.45 : 0.8)
+        draftScript({ systemPrompt, context: userMessage, level: input.level, video: input.video, retryNote, temperature: attempt ? 0.45 : 0.8 })
       );
       const content = await measureStage(timings, 'story-review' + stageSuffix, () => reviewAndRepairScript({
         script: draft,
