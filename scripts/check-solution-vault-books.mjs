@@ -72,8 +72,17 @@ assert.ok(!tracked.some(f => /(^|\/)books\/|5e[-_ ]?framework.*\.pdf$/i.test(f))
 const coverBytes = readFileSync(join(root, 'assets', 'vault', 'the-5e-framework-cover.png'));
 assert.equal(createHash('sha256').update(coverBytes).digest('hex'), 'dbdb465cae0c6256d522491f3b12e0729e99a2d688e1d180fbe68ee7e8187646', 'cover matches the supplied file');
 const pdfPath = '/Users/flutemusik/Library/CloudStorage/GoogleDrive-davidkamau.t@gmail.com/My Drive/GPT\'s/Social Media GPT/5E Framework Ebook v.2026.03.06.pdf';
+// Optional: the source lives on the Google Drive mount, which can list a file
+// and then time out reading it (seen 2026-11-28). Unreadable counts as absent.
+let sourcePdf = null;
 if (existsSync(pdfPath)) {
-  assert.equal(createHash('sha256').update(readFileSync(pdfPath)).digest('hex'), '7392961c0f492eaa4fe8eab517870efc19a7548cf2ec74619dc82772adf3e386', 'source PDF matches the seeded checksum');
+  try { sourcePdf = readFileSync(pdfPath); } catch (err) {
+    if (!['ETIMEDOUT', 'EIO', 'EAGAIN', 'ENOENT'].includes(err.code)) throw err;
+    console.log('SKIP: source PDF on the Drive mount is not readable right now (' + err.code + ').');
+  }
+}
+if (sourcePdf) {
+  assert.equal(createHash('sha256').update(sourcePdf).digest('hex'), '7392961c0f492eaa4fe8eab517870efc19a7548cf2ec74619dc82772adf3e386', 'source PDF matches the seeded checksum');
 }
 console.log('PASS: assets verified.');
 
