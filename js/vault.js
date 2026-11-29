@@ -799,14 +799,11 @@ function showWebChapter(idx) {
   vaultEl('web-chapter-select').value = idx;
   vaultEl('web-chapter-heading').textContent = ch.title || ('Chapter ' + (idx + 1));
 
-  // Plain text only: paragraphs are text nodes, so no markup in content runs.
+  // Text nodes only (js/book-format.js): headings, lists and quotes, no markup runs.
   const bodyEl = vaultEl('web-body-text');
-  bodyEl.textContent = '';
-  for (const para of String(ch.content || ch.body || '').split(/\n\s*\n/).filter(Boolean)) {
-    const p = document.createElement('p');
-    p.textContent = para.trim();
-    bodyEl.appendChild(p);
-  }
+  window.BookFormat.renderBookText(bodyEl, window.BookFormat.chapterText(ch));
+  const wrap = bodyEl.closest('.web-content-wrap');
+  if (wrap) wrap.scrollTop = 0;
 
   vaultEl('web-prev-chapter').disabled = idx === 0;
   vaultEl('web-next-chapter').disabled = idx === chapters.length - 1;
