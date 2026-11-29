@@ -590,6 +590,10 @@ function renderPdfPage(num) {
   pdfRendering = true;
   const token = pdfLoadToken;
   vaultEl('pdf-page-num').value = num;
+  const prevBtn = vaultEl('pdf-prev');
+  const nextBtn = vaultEl('pdf-next');
+  if (prevBtn) prevBtn.disabled = num <= 1;
+  if (nextBtn) nextBtn.disabled = num >= pdfDoc.numPages;
 
   pdfDoc.getPage(num).then(page => {
     if (token !== pdfLoadToken) return;
@@ -1199,6 +1203,30 @@ function wireEvents() {
 
   const pdfNext = vaultEl('pdf-next');
   if (pdfNext) pdfNext.addEventListener('click', () => goToPdfPage(currentPdfPage + 1));
+
+  // Swipe to turn the page on a phone (WBR-500, David 2026-11-29: page by
+  // page, like a book). A clear sideways swipe turns; a vertical drag still
+  // scrolls, and when the page is zoomed wider than the screen a sideways
+  // drag pans the page instead of turning it.
+  const pdfWrap = vaultEl('pdf-canvas-wrap');
+  if (pdfWrap) {
+    let swipeStart = null;
+    pdfWrap.addEventListener('touchstart', event => {
+      swipeStart = event.touches.length === 1
+        ? { x: event.touches[0].clientX, y: event.touches[0].clientY, t: Date.now() }
+        : null;
+    }, { passive: true });
+    pdfWrap.addEventListener('touchend', event => {
+      if (!swipeStart || !pdfDoc || event.changedTouches.length !== 1) { swipeStart = null; return; }
+      const dx = event.changedTouches[0].clientX - swipeStart.x;
+      const dy = event.changedTouches[0].clientY - swipeStart.y;
+      const quick = Date.now() - swipeStart.t < 800;
+      swipeStart = null;
+      const pansSideways = pdfWrap.scrollWidth > pdfWrap.clientWidth + 2;
+      if (!quick || pansSideways || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      goToPdfPage(currentPdfPage + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  }
 
   const pdfPageInput = vaultEl('pdf-page-num');
   if (pdfPageInput) {
