@@ -78,7 +78,7 @@ let sourcePdf = null;
 if (existsSync(pdfPath)) {
   try { sourcePdf = readFileSync(pdfPath); } catch (err) {
     if (!['ETIMEDOUT', 'EIO', 'EAGAIN', 'ENOENT'].includes(err.code)) throw err;
-    console.log('SKIP: source PDF on the Drive mount is not readable right now (' + err.code + ').');
+    console.log('NOTE: optional source PDF on the Drive mount is not readable right now (' + err.code + ').');
   }
 }
 if (sourcePdf) {
