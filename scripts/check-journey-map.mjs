@@ -229,8 +229,35 @@ for (const level of [1, 2]) {
 // Without the app's questions (older callers), the prompt still works from the map questions.
 if (!map.buildHelperPrompt(1, '', '').includes('PART 5: THE FALL\n1. ')) throw new Error('The prompt must still build when no question list is passed.');
 
+// Phase 8: slim AI prompt (under 750 words of instructions around THE QUESTIONS), older maps as raw facts, and corrected moments.
+{
+  const slimGuide = map.buildHelperPrompt(1, '', '', noteQuestions);
+  const instructionText = slimGuide.slice(0, slimGuide.indexOf('THE QUESTIONS')) + '\n' + slimGuide.slice(slimGuide.indexOf('DRAFT FIRST, THEN ONE REVISION'), slimGuide.indexOf('MY CURRENT CONTEXT'));
+  const instructionWords = instructionText.trim().split(/\s+/).filter(Boolean).length;
+  if (instructionWords > 750) {
+    throw new Error(`Phase 8: expected slim AI instructions <= 750 words, got ${instructionWords}.`);
+  }
+  const olderMapMsg = engine.buildUserMessage({
+    level: 1,
+    video: 4,
+    onboardingLines: ['- Name: Test'],
+    previousVideos: [],
+    currentMode: 'easy',
+    currentEasyAnswer: '',
+    currentAnswers: [],
+    currentJourneyDirection: 'Going to the library open mic every month.',
+    correctedMoment: 'Every third Thursday I carried a folded paper into the back room of the library.'
+  });
+  if (!olderMapMsg.includes('CURRENT VIDEO 4 RAW STORY FACTS') || olderMapMsg.includes('(no answer provided)')) {
+    throw new Error('Phase 8: older map must pass in as RAW STORY FACTS rather than empty.');
+  }
+  if (!olderMapMsg.includes('MEMBER-CORRECTED SCENE MOMENT (authoritative scene facts')) {
+    throw new Error('Phase 8: corrected build-sheet moment was not forwarded.');
+  }
+}
+
 if (!/id="journey-import-error" role="alert"/.test(appSource) || !appSource.includes('function journeyImportProblem(') || /field\.placeholder = 'Please paste all seven/.test(appSource)) {
   throw new Error('An unreadable paste must show a visible error, not only change the placeholder.');
 }
 
-console.log('Journey Map checks passed for both levels, single review, notes import and edit, legacy maps, self-guided and skipped routes, Video 1 ownership, existing-script warnings, and Settings.');
+console.log('Journey Map checks passed for both levels, single review, notes import and edit, legacy maps, self-guided and skipped routes, Video 1 ownership, existing-script warnings, Settings, and Phase 8 intake.');

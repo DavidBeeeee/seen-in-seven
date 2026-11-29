@@ -84,16 +84,19 @@ export default async function handler(req, res) {
           provisionalHook: true,
           provisionalOpenLoop: true
         }));
-        const retentionContent = await measureStage(timings, 'open-loop' + stageSuffix, () => finalizeScriptOpenLoop({
+        // Phase 5, 2026-11-21: the hook is chosen first, and the open loop is written from it.
+        const hookedContent = await measureStage(timings, 'hook' + stageSuffix, () => finalizeScriptHook({
           script: reviewedContent,
           systemPrompt,
           userMessage: preparedUserMessage + retryNote,
+          seriesContext: userMessage,
           level,
           video,
-          callModel
+          callModel,
+          provisionalOpenLoop: true
         }));
-        content = await measureStage(timings, 'hook' + stageSuffix, () => finalizeScriptHook({
-          script: retentionContent,
+        content = await measureStage(timings, 'open-loop' + stageSuffix, () => finalizeScriptOpenLoop({
+          script: hookedContent,
           systemPrompt,
           userMessage: preparedUserMessage + retryNote,
           level,

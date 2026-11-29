@@ -1,10 +1,16 @@
 ---
 
-## **CURRENT ARCHITECTURE OVERRIDE — JULY 25, 2026**
+## **CURRENT ARCHITECTURE OVERRIDE — JULY 25, 2026 (RECONCILED NOVEMBER 2026, WBR-472)**
 
 This document contains the original deep story architecture and remains useful for its psychological, sociological, and storytelling analysis. Some of its video assignments are historical and must not be treated as the current production order.
 
-The live source of truth for generation is `api/_lib/blueprints.txt`. The current seven-chapter spine is:
+The live source of truth for generation is `api/_lib/blueprints.txt` (built from `sis-story-rig/blueprint/`), orchestrated by `api/generate.js` and `api/_lib/prompt-engine.js`. As of the November 2026 rebuild (WBR-472):
+- **Unified Planner & Journey Spine:** One shared planner (`EPISODE_ARCHITECT_SYSTEM`, 9 headings including `CALLBACK` + `SERIES SPINE`) builds every Video 1–6 episode from its active blueprint section; Videos 3 and 6 compose Meat before Conclusion/CTA (`writeEpiphanyClose` + `writeCta`); Hook Studio writes 4 job-matched hooks scored by a cold listener and judge, and Open Loop Studio writes the Zeigarnik gap right after the Hook.
+- **Expected-vs-Actual Video 7:** Replaces sequential chapter recaps with a 5-heading Expected-vs-Actual synthesis (`EXPECTED VERSUS ACTUAL | MOMENT THAT SHOWS IT NOW | RESERVED RETURN | HONEST REMAINDER AND HORIZON | VOICE SIGNALS`), slowest pacing of the seven, ending on a door-opening CTA back to Video 1.
+- **Voice & Length:** Pairs the banned list with David's Seamless Rule (`bold truth -> personal story -> natural connectors -> mid-paragraph I-to-you turn`), Elyse Myers tone description (Video 1), Pargin tone description (Videos 3 & 6) with zero example scripts, per-video `SCRIPT_FORM_MODELS` (`1–7`), zero em dashes in blueprint text, and `270–360` untrimmed words for Videos 2–7 (`220–300` for Video 1).
+- **Onboarding & Level Gating:** All new members start on Level 1 (`determineLevel()`, Oct 4 decision) until finishing their first 7 videos; slimmed AI discovery prompt, Easy/older-map `RAW STORY FACTS` scene building, and member-editable build-sheet `MOMENT`.
+
+The current seven-chapter spine is:
 
 1. **Video 1 — Declaration:** The speaker commits before feeling ready.
 2. **Video 2 — Ordinary World + Refusal:** The audience first recognizes an ordinary person inside a familiar life and understands why leaving that identity felt unreasonable. A future ability or calling appears only as a quiet clue. Identification comes before admiration, and Level 2 must not become a hidden-expert origin story.

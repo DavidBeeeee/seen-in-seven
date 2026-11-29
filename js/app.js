@@ -1200,7 +1200,14 @@ const COMMITMENT_REASONS = [
   "to build something real that I'm actually proud of"
 ];
 
+// David, Oct 4 decision (Phase 9): Level 2 stays out of onboarding until someone finishes their first Level 1 videos.
 function determineLevel() {
+  const hasFinishedLevelOne = journeyFilmingComplete(state.l1VideoStatus) ||
+    (Number(state.level) === 1 && journeyFilmingComplete(state.videoStatus));
+  if (!hasFinishedLevelOne) {
+    state.level = 1;
+    return;
+  }
   const p2 = ensurePhase2();
   state.level = ['teach', 'custom_teach'].includes(p2.contentIntent) ? 2 : 1;
 }
@@ -2930,6 +2937,7 @@ async function callGenerationAPI(payload) {
   }
   const data = await response.json();
   window._SIS_lastPromptVersion = data.promptVersion || '';
+  window._SIS_lastMoment = data.moment ? String(data.moment).trim() : '';
   return data.content ? String(data.content).trim() : null;
 }
 
@@ -3242,6 +3250,10 @@ async function regenerateFullScript(videoIdx, btnEl) {
     if (parsedSections) state.videos[sectionsKey] = parsedSections;
     else delete state.videos[sectionsKey];
     state.videos['prompt_version_v' + videoIdx] = promptVersion;
+    if (window._SIS_lastMoment) {
+      state.videos['moment_v' + videoIdx] = window._SIS_lastMoment;
+      delete state.videos['momentEdited_v' + videoIdx];
+    }
     saveProgress();
 
     // Inserting a new script preserves the earlier version and lets the database mark this one current.
@@ -3395,7 +3407,8 @@ function buildAPIUserMessage(videoIdx) {
     currentEasyAnswer: state.videos['videoExtra_v' + videoIdx] || (currentEasy ? state.videos[currentEasy.key] || '' : ''),
     currentAnswers: videoIdx === 0 ? videoOnePromptAnswers(level) : extendedPromptAnswers(currentDefinition),
     currentJourneyDirection: videoIdx === 0 ? '' : journeyDirectionFor(videoIdx, level),
-    nextPartEvent: videoIdx < 6 ? journeyDirectionFor(videoIdx + 1, level) : ''
+    nextPartEvent: videoIdx < 6 ? journeyDirectionFor(videoIdx + 1, level) : '',
+    correctedMoment: state.videos['momentEdited_v' + videoIdx] ? (state.videos['moment_v' + videoIdx] || '') : ''
   });
 }
 
@@ -4196,6 +4209,10 @@ async function showScriptView(idx, skipLoading) {
       window._SIS_log && _SIS_log('gen:got-response', {len: script ? script.length : 0});
       state.videos[editKey] = script;
       state.videos['prompt_version_v' + idx] = promptVersion;
+      if (window._SIS_lastMoment) {
+        state.videos['moment_v' + idx] = window._SIS_lastMoment;
+        delete state.videos['momentEdited_v' + idx];
+      }
       saveProgress();
       trackSession();
       queueScriptSave(video, level, script, finalContent, promptVersion);
@@ -4297,6 +4314,13 @@ const VIDEO_RATIONALE = {
   ]
 };
 
+function setVideoMoment(idx, value) {
+  if (!state.videos) state.videos = {};
+  state.videos['moment_v' + idx] = String(value || '').slice(0, 2000);
+  state.videos['momentEdited_v' + idx] = true;
+  saveProgress();
+}
+
 function _doShowScriptView(idx) {
   window._SIS_log && _SIS_log('_doShowScriptView', {idx, hasScript: !!(state.videos && state.videos['script_v'+idx])});
   try {
@@ -4374,6 +4398,14 @@ function _doShowScriptViewInner(idx) {
         { key: 'CONCLUSION', label: 'CONCLUSION',  desc: 'Closes the thought with a turn, sharper meaning, or emotional landing.' },
         { key: 'CTA',        label: 'CTA',         desc: 'The direct next action. Gives the viewer a clear, story-specific reason to follow.' },
       ];
+      const momentText = String(state.videos['moment_v' + idx] || '').trim();
+      const momentHtml = momentText
+        ? `<details class="sv-moment-box" style="margin-top:16px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;">` +
+          `<summary style="cursor:pointer;color:var(--teal);font-size:13px;font-weight:600;">Scene we built from your notes (click to check or fix)</summary>` +
+          `<p style="font-size:12px;color:var(--muted);margin:8px 0;">If any place, person, or detail is inaccurate, fix it here before regenerating your script.</p>` +
+          `<textarea id="sv-moment-input" class="journey-answer-input" rows="4" maxlength="2000" ${scriptIsLocked ? 'disabled' : ''} oninput="setVideoMoment(${idx}, this.value)">${escapeHTML(momentText)}</textarea>` +
+          `</details>`
+        : '';
       beatsEl.innerHTML = sectionDefs.map(s => {
         const safeKey = s.key.replace(' ', '-');
         if (s.fixed) {
@@ -4400,7 +4432,7 @@ function _doShowScriptViewInner(idx) {
           beatsHtml +
           `<p class="sv-beat-text" id="sv-section-text-${safeKey}">${text || '<em style="color:var(--muted);font-style:italic;">Section not yet generated</em>'}</p>` +
           `</div>`;
-      }).join('');
+      }).join('') + momentHtml;
     } else if (v.beats) {
       // V1 template fallback (compileMvoBeats)
       const beatsData = v.beats();

@@ -141,4 +141,30 @@ assert(!app.includes('What The Hardest Part Taught Me'), 'Visible L2V6 guidance 
 assert(!app.includes('Screenshot-worthy.'), 'Visible L2V3 guidance still teaches guru-style output.');
 assert(!app.includes('what the hardest part proved was incomplete'), 'Visible L2V6 beats still force the fall as their source.');
 
-console.log('Cross-level state, retry routing, fallback, and visible journey guidance checks passed.');
+// Phase 9 (Oct 4 decision): Level 2 stays out of onboarding until all 7 Level 1 videos are finished.
+{
+  const detStart = app.indexOf('function determineLevel()');
+  const detEnd = app.indexOf('\nfunction renderContentIntentGrid', detStart);
+  assert(detStart !== -1 && detEnd !== -1, 'Could not locate determineLevel().');
+  const fnSlice = [
+    app.slice(app.indexOf('function journeyFilmingComplete'), app.indexOf('\nconst ONBOARDING_ORDER')),
+    app.slice(app.indexOf('function ensurePhase2()'), app.indexOf('\nfunction escapeHTML(')),
+    app.slice(detStart, detEnd)
+  ].join('\n');
+  const ctx = {
+    state: {
+      level: 1,
+      phase2: { contentIntent: 'teach' },
+      videoStatus: {},
+      l1VideoStatus: {}
+    }
+  };
+  runInNewContext(fnSlice, ctx);
+  ctx.determineLevel();
+  assert(ctx.state.level === 1, 'Phase 9: new teach-intent member must start on Level 1 during onboarding.');
+  ctx.state.l1VideoStatus = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i, 'filmed']));
+  ctx.determineLevel();
+  assert(ctx.state.level === 2, 'Phase 9: member with teach intent must unlock Level 2 after finishing Level 1 videos.');
+}
+
+console.log('Cross-level state, retry routing, fallback, visible journey guidance, and Phase 9 onboarding checks passed.');

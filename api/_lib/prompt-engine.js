@@ -90,7 +90,7 @@ function recoverableGenerationError(message, code) {
 
     const hookGuidanceCount = (source.match(/^HOOK guidance:/gm) || []).length;
     if (hookGuidanceCount !== 14) errors.push('Every one of the 14 video blueprints must contain one Hook Studio guidance line.');
-    const protectedHookGuidanceCount = (source.match(/^HOOK guidance: Apply the global Hook Studio after all other sections are complete\./gm) || []).length;
+    const protectedHookGuidanceCount = (source.match(/^HOOK guidance: Written by the Hook Studio once the story is settled\./gm) || []).length;
     if (protectedHookGuidanceCount !== 14) errors.push('Every video must leave Hook ownership with the global Hook Studio.');
 
     const forbiddenArchitecture = [
@@ -118,13 +118,13 @@ function recoverableGenerationError(message, code) {
 
     const protectedRules = [
       '[HOOK] sits outside the Hero\'s Journey and outside the chronological story architecture.',
-      '[OPEN LOOP] is an independent retention device.',
+      '[OPEN LOOP] is the retention device, written after the Hook is chosen.',
       'Internally treat it as the Zeigarnik Retention Gap:',
       'Build a Payoff Firewall around every reveal-only person or role, event, action, delivery method, quotation, evidence, result, and distinctive phrase',
-      'It may pivot abruptly away from the Hook.',
+      'It picks up from the Hook and turns it into the one question the Conclusion answers, in new words.',
       'Apply the Hook-and-Eye Seamless Rule inside [MEAT].',
       'The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT',
-      'It is a social media hook: it speaks straight to the viewer about the viewer, and it carries no story details.',
+      'It is a social media hook written for a scrolling stranger, doing the exact Hook job this video\'s own section gives it',
       'using the build sheet\'s WHAT A STRANGER NEEDS.',
       '[HOOK] receives no premise-writing responsibility.',
       'The private CURATED EPISODE ARCHITECTURE is the build sheet for this video\'s one story.',
@@ -457,6 +457,9 @@ function recoverableGenerationError(message, code) {
     if (/\b(?:what happened next|something (?:changed|stopped me|was different)|there(?:'s| is| was) something|something I (?:couldn't|can't|didn't|don't) (?:see|know|understand|name))\b/i.test(openLoop)) {
       addIssue('OPEN LOOP', 'OPEN LOOP uses vague suspense instead of one named unanswered relationship, contradiction, cause, or question.');
     }
+    if (/\b(?:why (?:does|would|did)|what (?:is|was|makes)|what exactly is) (?:a|this) (?:woman|man|person|guy|girl)\b/i.test(openLoop)) {
+      addIssue('OPEN LOOP', 'OPEN LOOP refers to the speaker in the third person ("a woman" / "a man"). Keep the question in first person (I, me, my).');
+    }
     const cta = String(sections.CTA || '').trim();
     if (/^(?:this|that(?:'s| is)|video|part)\s+(?:is\s+)?(?:video\s+)?(?:\w+|\d+)\s+(?:of|in)\s+(?:seven|7)\b/i.test(cta)) {
       addIssue('CTA', 'CTA begins with a series label instead of bridging from the CONCLUSION.');
@@ -475,6 +478,8 @@ function recoverableGenerationError(message, code) {
     const becauseCount = (cta.match(/\bbecause\b/gi) || []).length;
     if (becauseCount !== 1) {
       addIssue('CTA', 'CTA must use "because" exactly once to connect following to its specific reason; it currently uses it ' + becauseCount + ' times.');
+    } else if (followMatch && cta.search(/\bbecause\b/i) < followMatch.index) {
+      addIssue('CTA', 'Place "because" after the follow request so it gives the reason to follow, not inside the opening "If..." clause.');
     }
     const ctaSentences = cta.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
     const seriesSentence = ctaSentences.find(sentence =>
@@ -568,7 +573,7 @@ function recoverableGenerationError(message, code) {
       const laterSection = sectionOrder[laterIndex];
       for (let earlierIndex = 0; earlierIndex < laterIndex; earlierIndex++) {
         const earlierSection = sectionOrder[earlierIndex];
-        const repeated = repeatedSectionPhrase(sections[earlierSection], sections[laterSection]);
+        const repeated = repeatedSectionPhrase(sections[earlierSection], sections[laterSection], earlierSection === 'OPEN LOOP' ? 6 : 8);
         if (repeated) {
           // Phase 3: the Open Loop is written after the story, so when it shares a phrase with
           // the story, the Open Loop is the one rewritten and the story keeps its words.
@@ -629,7 +634,7 @@ function recoverableGenerationError(message, code) {
   // The active video's own section, taken from the focused prompt (global rules + section).
   function activeVideoSection(systemPrompt) {
     const source = String(systemPrompt || '');
-    const headers = [...source.matchAll(/\nVIDEO \d+ — /g)];
+    const headers = [...source.matchAll(/\nVIDEO \d+(?:: [A-Z]{2,}| — )/g)];
     return headers.length ? source.slice(headers[headers.length - 1].index + 1).trim() : source;
   }
 
@@ -679,31 +684,37 @@ function recoverableGenerationError(message, code) {
 
   const OPEN_LOOP_ARCHITECT_SYSTEM = [
     'You are the SeenInSeven Open Loop Architect. Do not write visible script prose.',
-    'Read the completed MEAT and CONCLUSION, then define the exact Zeigarnik contract that the final OPEN LOOP must execute.',
-    'The contract must be driven by what the CONCLUSION uniquely answers, not by the most dramatic decision or tension inside the MEAT.',
-    'RETENTION QUESTION is the single question the viewer carries through the MEAT. The MEAT must not answer it. The CONCLUSION must answer, reverse, complicate, or reframe it.',
-    'CONCLUSION ANSWER states the exact new event, meaning, verdict, or consequence owned only by the CONCLUSION.',
-    'MEAT BOUNDARY states what the MEAT may establish and the precise answer it must stop before.',
-    'KNOWN BEFORE PAYOFF states the unresolved situation the speaker could honestly describe immediately before the CONCLUSION arrived.',
-    'QUARANTINED DETAILS lists only reveal-specific people, events, actions, delivery methods, quotations, evidence, results, and phrases that would disclose how the answer arrives.',
-    'For a result-driven Conclusion, the Retention Question must ask whether, why, or under what condition the action could matter. It must never collapse into what the speaker decided to do when the Meat already shows that decision.',
-    'Return JSON only in this exact shape: {"answer_kind":"EVENT|REFRAME|VERDICT|CONSEQUENCE","retention_question":"one exact question","conclusion_answer":"the answer owned only by the Conclusion","meat_boundary":"what the Meat establishes and must not resolve","known_before_payoff":"the unresolved situation available before the payoff","quarantined_details":["reveal-only detail"]}'
+    'Read the completed MEAT and CONCLUSION, plus the chosen HOOK, then define the exact Zeigarnik contract that the final OPEN LOOP must execute.',
+    'The contract must be driven by what the CONCLUSION uniquely answers, not by a mid-story detail.',
+    'RETENTION QUESTION is the single plain, spoken first-person question (using I, me, and my, never third-person "a woman," "a man," or "her/him" for the speaker) that carries the viewer through the MEAT and is answered only by the CONCLUSION. Ask about a concrete contradiction, choice, or cost that does not add up, never vague philosophical fog.',
+    'CONCLUSION ANSWER states the exact new event, meaning, reframe, or consequence owned only by the CONCLUSION.',
+    'MEAT BOUNDARY states what the opening of the MEAT establishes and what kind of turn it must stop before, referring to people strictly by role rather than proper name and never quoting climax lines.',
+    'KNOWN BEFORE PAYOFF states only the speaker\'s starting situation or habit before the climax and before the CONCLUSION, paraphrased in fresh plain words (never copying long phrases verbatim from MEAT), referring to other people strictly by role (such as a coworker, a customer, or my mother) and never by proper name unless that name is already in the HOOK.',
+    'QUARANTINED DETAILS lists strictly proper names not in the HOOK, reveal-only people, scene dialogue, the climax event, and the CONCLUSION\'s answer or phrasing. Never quarantine the ordinary everyday subject of the story (such as poems, a shoebox, a podcast, a garage, or a crew) that the Open Loop needs to sound real and concrete.',
+    'For a result-driven Conclusion, the Retention Question must ask whether, why, or under what condition the action could matter, never what the speaker decided when the Meat already shows that decision.',
+    'Return JSON only in this exact shape: {"answer_kind":"EVENT|REFRAME|VERDICT|CONSEQUENCE","retention_question":"one exact spoken question","conclusion_answer":"the answer owned only by the Conclusion","meat_boundary":"what the opening establishes and must stop before","known_before_payoff":"the starting situation available before the climax and payoff","quarantined_details":["reveal-only detail or proper name"]}'
   ].join('\n');
 
   // David, 2026-11-07: a too-short Open Loop was lengthened with lines from the Meat.
   const OPEN_LOOP_NO_BORROWING_RULE = 'When a length or wording fix is needed, add tension to the unanswered question itself: what is at stake, what does not add up, or what the speaker could lose. Never restate an event, detail, feeling, or phrase the MEAT already tells.';
 
+  // Phase 5, 2026-11-21: the open loop is written after the hook, from it. July 27 made it
+  // "independent from the HOOK" because open loops kept explaining their hooks; David's example
+  // table and StorySculpt both continue from the hook without repeating it. The Zeigarnik
+  // contract stays as it was. The writer's prohibitions are now said as what to do.
   const OPEN_LOOP_WRITER_SYSTEM = [
     'You write one final SeenInSeven OPEN LOOP from an approved Zeigarnik contract.',
-    'Write 25 to 50 spoken words that make the RETENTION QUESTION urgent without answering it.',
-    'Use only KNOWN BEFORE PAYOFF and setup already present in the MEAT. Stop at the MEAT BOUNDARY.',
-    'Do not name, paraphrase, imply, or foreshadow the CONCLUSION ANSWER or any QUARANTINED DETAIL.',
-    'Do not ask what the speaker decided when the Meat already shows that decision. Do not summarize the Meat, repeat its opening, create generic suspense, announce cognition, or open the next video.',
-    'The viewer hears this before the Meat. Make it independently intelligible by introducing the minimum specific subject or conflict needed to understand the retention question. Never rely on an antecedent that appears only in private context or later Meat.',
-    'Use the minimum setup needed to make the retention question understandable. Do not turn that orientation into a Meat summary, and do not copy a complete sentence or distinctive phrase from the Meat or Conclusion.',
-    'Keep the speaker in the same first-person voice used by the visible story. Never refer to the speaker as he, she, or they, and never turn the retention gap into an editor describing the character from outside.',
-    'Create one unresolved mental relationship. Do not stack two separate questions or ask the viewer to wait for two different answers.',
-    'The OPEN LOOP is independent from the HOOK and does not need to transition from it.',
+    'The viewer has just heard the HOOK. Pick up from it in two plain moves (25 to 45 spoken words, two or three connected sentences): first step into one concrete, human fact from KNOWN BEFORE PAYOFF using everyday nouns rather than vague abstractions, then end on the unresolved RETENTION QUESTION or one crisp unresolved teaser naming what is at stake.',
+    'Use fresh words rather than repeating or explaining the HOOK.',
+    'Never replay or summarize the MEAT\'s turning action, exact dialogue, or mid-scene beats (for example, do not tell what the speaker did mid-scene or quote what they said out loud); step straight into the starting tension and stop before the scene plays out.',
+    'Do not repeat the same concrete noun or location phrase across the sentences of the Open Loop (for example, do not say "front desk" in the first sentence and "under a desk" in the second); use a fresh concrete image or pronoun instead.',
+    'Build strictly from KNOWN BEFORE PAYOFF and the opening premise, stopping at the MEAT BOUNDARY, so every word makes complete sense to a cold stranger before the story begins.',
+    'Give a stranger the minimum subject or conflict they need to feel the question, in plain words, since they hear this before the Meat.',
+    'Keep every QUARANTINED DETAIL completely out, never state or imply how the story resolves, and never hint at mid-story climax details the viewer has not heard yet.',
+    'When the story shows a decision, ask why it mattered or what it cost, not what was decided.',
+    'The viewer has met only the people in the HOOK, so refer to everyone else strictly by role (such as a regular customer, a coworker, or my supervisor), never by proper name.',
+    'Avoid fortune-cookie or abstract phrasing ("the answer I kept circling," "what was waiting in the room," "what that would make me"). State the real human tension plainly.',
+    'Speak in the speaker\'s first-person voice throughout, never describing the speaker in the third person, even inside a question, and leave the viewer with one question, not two (or one crisp unresolved teaser rather than two competing questions).',
     'Follow the supplied visible-script style packet, stage boundary, retention contract, and banned terms.',
     'Return JSON only as {"open_loop":"spoken Open Loop text"}.'
   ].join('\n');
@@ -745,9 +756,6 @@ function recoverableGenerationError(message, code) {
       'OPEN LOOP RULE:',
       extractTaggedSection(String(config.systemPrompt || ''), 'open_loop_rule'),
       '',
-      'VISIBLE SCRIPT STYLE PACKET:',
-      visibleWritingStylePacket(config.systemPrompt),
-      '',
       'STAGE OWNERSHIP CONTRACT:',
       stageContract(config.level, config.video, config.systemPrompt),
       '',
@@ -760,9 +768,12 @@ function recoverableGenerationError(message, code) {
       'READ-ONLY CTA:',
       String(sections.CTA || '').trim(),
       '',
+      'THE HOOK, CHOSEN FIRST (read-only):',
+      String(sections.HOOK || '').trim() || '(none)',
+      '',
       correction ? 'CORRECTION REQUIRED:\n' + correction : '',
       '',
-      'Build the Zeigarnik contract now. The draft Hook and Open Loop are intentionally withheld.'
+      'Build the Zeigarnik contract now. Choose a RETENTION QUESTION this hook makes the viewer want answered and the CONCLUSION answers.'
     ].filter(Boolean).join('\n');
   }
 
@@ -796,19 +807,15 @@ function recoverableGenerationError(message, code) {
       'STAGE OWNERSHIP CONTRACT:',
       stageContract(config.level, config.video, config.systemPrompt),
       '',
+      'THE HOOK THE VIEWER HAS JUST HEARD:',
+      String(sections.HOOK || '').trim() || '(none)',
+      '',
       'APPROVED ZEIGARNIK CONTRACT:',
       'ANSWER KIND: ' + contract.answerKind,
       'RETENTION QUESTION: ' + contract.retentionQuestion,
-      'CONCLUSION ANSWER: ' + contract.conclusionAnswer,
       'MEAT BOUNDARY: ' + contract.meatBoundary,
       'KNOWN BEFORE PAYOFF: ' + contract.knownBeforePayoff,
-      'QUARANTINED DETAILS: ' + (contract.quarantinedDetails.join(', ') || '(none supplied)'),
-      '',
-      'READ-ONLY MEAT:',
-      String(sections.MEAT || '').trim(),
-      '',
-      'READ-ONLY CONCLUSION:',
-      String(sections.CONCLUSION || '').trim(),
+      'QUARANTINED DETAILS (never mention): ' + (contract.quarantinedDetails.join(', ') || '(none supplied)'),
       '',
       correction ? 'MECHANICAL CORRECTION REQUIRED:\n' + correction : '',
       '',
@@ -856,6 +863,13 @@ function recoverableGenerationError(message, code) {
       'OPEN_LOOP_CONTRACT'
     );
 
+    const openLoopChecks = text => {
+      const list = openLoopValidationIssues(config, text);
+      const leaked = firstMentionedPhrase(text, contract.quarantinedDetails, sections.HOOK);
+      if (leaked) list.push('OPEN LOOP leaks the quarantined detail "' + leaked + '". Use only KNOWN BEFORE PAYOFF and call people by role rather than name.');
+      return list;
+    };
+
     let correction = '';
     let lastOpenLoop = '';
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -871,8 +885,25 @@ function recoverableGenerationError(message, code) {
         continue;
       }
       lastOpenLoop = openLoop;
-      const issues = openLoopValidationIssues(config, openLoop);
+      const issues = openLoopChecks(openLoop);
+      // 2026-11-23: the repeat check predates the hook coming first and never compared the two.
+      // It asks for one rewrite and never fails a video.
+      const saidInHook = attempt ? '' : repeatedSectionPhrase(sections.HOOK, openLoop, 6);
+      if (saidInHook) issues.push('OPEN LOOP repeats the HOOK: "' + saidInHook + '." The viewer just heard that, so begin with what comes next.');
       if (!issues.length) return openLoop;
+      if (issues.every(issue => /banned language|false-balance/i.test(issue))) {
+        const fixedScript = await repairVoiceSentences({
+          ...config,
+          script: composeSections({ ...sections, 'OPEN LOOP': openLoop }),
+          onlySection: 'OPEN LOOP'
+        });
+        const fixedOpenLoop = String(parseSections(fixedScript) && parseSections(fixedScript)['OPEN LOOP'] || '').trim();
+        if (fixedOpenLoop) {
+          const fixedIssues = openLoopChecks(fixedOpenLoop);
+          const fixedRepeat = repeatedSectionPhrase(sections.HOOK, fixedOpenLoop, 6);
+          if (!fixedIssues.length && !fixedRepeat) return fixedOpenLoop;
+        }
+      }
       correction = issues.join(' ') + ' ' + OPEN_LOOP_NO_BORROWING_RULE;
       console.warn('[SeenInSeven Open Loop cleanup]', JSON.stringify({
         level:Number(config.level || 1),
@@ -888,8 +919,15 @@ function recoverableGenerationError(message, code) {
         script:candidateScript,
         onlySection:'OPEN LOOP'
       });
-      const repairedOpenLoop = String(parseSections(repairedScript) && parseSections(repairedScript)['OPEN LOOP'] || '').trim();
-      const remaining = repairedOpenLoop ? openLoopValidationIssues(config, repairedOpenLoop) : ['OPEN LOOP repair returned no text.'];
+      let repairedOpenLoop = String(parseSections(repairedScript) && parseSections(repairedScript)['OPEN LOOP'] || '').trim();
+      let remaining = repairedOpenLoop ? openLoopChecks(repairedOpenLoop) : ['OPEN LOOP repair returned no text.'];
+      // Phase 5, 2026-11-21: a banned word or false balance left in the open loop goes to the
+      // sentence fixer, which handles them everywhere else, before the video is failed for it.
+      if (repairedOpenLoop && remaining.length && remaining.every(issue => /banned language|false-balance/i.test(issue))) {
+        const fixedScript = await repairVoiceSentences({ ...config, script: composeSections({ ...sections, 'OPEN LOOP': repairedOpenLoop }), onlySection: 'OPEN LOOP' });
+        repairedOpenLoop = String(parseSections(fixedScript) && parseSections(fixedScript)['OPEN LOOP'] || '').trim();
+        remaining = repairedOpenLoop ? openLoopChecks(repairedOpenLoop) : ['OPEN LOOP repair returned no text.'];
+      }
       if (repairedOpenLoop && !remaining.length) return repairedOpenLoop;
       throw recoverableGenerationError(
         'The Open Loop still needs correction: ' + remaining.join(' ') + ' Please try again.',
@@ -907,51 +945,153 @@ function recoverableGenerationError(message, code) {
     return applySectionReplacements(config.script, { 'OPEN LOOP': openLoop });
   }
 
-  // David, 2026-11-16: "AI doesn't really know what a social media hook is." A hook that
-  // takes a story detail and makes it witty gives a stranger no context. These patterns are
-  // adapted from his "Hooks and CTA Scripts for 2026" file: they speak to the viewer.
-  const HOOK_PATTERNS_2026 = [
-    'If you [the viewer\'s exact situation], this is going to feel uncomfortably familiar.',
-    'If you keep [the common mistake], I can tell you exactly how that ends.',
-    'I\'m probably going to annoy a few [people in this field] by saying this, but [the popular belief] is a terrible plan for [what the viewer wants].',
-    'You\'ve been told [the common advice], and it is costing you [what the viewer wants].',
-    'Stop [the common habit], at least until you have done this first.',
-    'Why [the popular belief] is complete BS.',
-    '[The common mistake] is quietly wrecking your [what the viewer wants].',
-    'If your [the viewer\'s own situation] feels [the doubt they carry], watch what happened when I [did the opposite].',
-    'Have you ever [a specific experience the viewer has had]? Then you need to hear this.',
-    'Take it from a person who learned this the slow way: [a blunt claim about the viewer\'s problem].',
-    'If I had known at the start what I am about to tell you, [what it would have saved].',
-    'This might be the most important minute you spend today if you [the viewer\'s situation].'
-  ].join('\n');
+  // David, 2026-11-16: "AI doesn't really know what a social media hook is," and hooks "don't have
+  function hookKindsForVideo(video) {
+    const v = Number(video) || 1;
+    const oneSentence = 'Each candidate is ONE complete, connected sentence (8 to 24 words). Start recognition questions with "Have you ever..." rather than "Do you ever..."';
+    if (v === 1) return [
+      'RECOGNITION (two): two different specific, slightly embarrassing physical acts of deleting, hiding, or stalling before speaking up, each starting with "Have you ever..." and stopping right at the act so a stranger feels caught.',
+      'CONTRADICTION (two): two one-sentence pulls putting what people already come to the speaker for next to how the speaker still vanishes, ending on the side that stings.',
+      oneSentence
+    ].join('\n');
+    if (v === 2) return [
+      'RECOGNITION (two): two specific "Have you ever..." acts of brushing off or hiding a real skill inside an ordinary routine, stopping right at the act.',
+      'CONTRADICTION (two): two one-sentence pulls between the ordinary label people saw and the quiet gift kept out of sight.',
+      oneSentence
+    ].join('\n');
+    if (v === 3) return [
+      'POSITION (two): two blunt challenges to the old rule or accepted belief THIS VIDEO\'S HOOK JOB breaks, naming the rule people follow in plain words and what it cost while keeping the replacement shut.',
+      'RECOGNITION (one): one specific "Have you ever..." act showing that old belief in motion.',
+      'CONTRADICTION (one): one sentence where the accepted rule collides with what happened in real life.',
+      oneSentence
+    ].join('\n');
+    if (v === 4) return [
+      'RECOGNITION (two): two specific "Have you ever..." acts of taking one brave step forward while reaching back for the safe familiar exit.',
+      'CONTRADICTION (two): two one-sentence pulls between outer progress and the private hesitation still running underneath.',
+      oneSentence
+    ].join('\n');
+    if (v === 5) return [
+      'RECOGNITION (two): two razor-sharp guilty everyday acts starting with "Have you ever..." where a listener immediately feels caught, ending right at the act with nothing explained.',
+      'CONTRADICTION (two): two blunt one-sentence pulls between what the speaker claimed to be protecting or proving and what that choice broke.',
+      oneSentence
+    ].join('\n');
+    if (v === 6) return [
+      'POSITION (two): two unapologetic challenges to the respected virtue or habit THIS VIDEO\'S HOOK JOB questions, naming the virtue people praise and its hidden damage in plain concrete words while keeping the answer shut.',
+      'RECOGNITION (one): one specific "Have you ever..." act of defending that respected habit.',
+      'CONTRADICTION (one): one sentence pitting that noble-sounding habit against its real cost.',
+      oneSentence
+    ].join('\n');
+    return [
+      'CONTRADICTION (two): two one-sentence contrasts between who the speaker was seven videos ago and how they move now, clear to a cold stranger.',
+      'RECOGNITION (one): one "Have you ever..." fear or avoidance that a stranger standing at Day 1 still recognizes.',
+      'WILD CARD (one): one blunt, honest sentence the speaker would blurt out to a friend looking back on these seven videos.',
+      oneSentence
+    ].join('\n');
+  }
 
   const HOOK_STUDIO_SYSTEM = [
-    'You are the final Hook Studio for SeenInSeven.',
-    'The story has already been written. Your only job is to write the social media hook that goes in front of it.',
-    'A hook speaks straight to the viewer about the viewer: their situation, a belief they hold, a mistake they are making, or a result they want. A stranger with no context must understand it instantly and feel it is about them.',
-    'Work out what this video means for a viewer in the speaker\'s audience, then say that to them. Do not take a detail from the story and make it clever. Use no names, dates, places, objects, quotations, or events from the script. The story supplies those after the viewer has stopped.',
-    'These patterns work in 2026. Use them as shapes and fill the brackets from what this video means for the viewer:',
-    HOOK_PATTERNS_2026,
-    'Generate exactly six materially different candidates built on at least five different patterns or other direct-to-viewer openings.',
-    'For Video 7 only, a candidate may reach back to who the speaker was at the start of the seven videos, in a sentence that still makes sense to a stranger.',
-    'Reject any candidate that asks the Open Loop\'s question, summarizes the Meat, states the Conclusion, announces the CTA, or gives away the result.',
-    'The Hook may use rhetorical exaggeration, provocative framing, or a blunt opinion when it is defensible in the speaker\'s voice. It cannot claim a credential, measurable result, or audience reaction the speaker does not have.',
-    'Create fresh Hook language. Never copy a complete sentence or an eight-word sequence from the Open Loop, Meat, Conclusion, or CTA.',
-    'Follow the canonical banned terms and voice rules in the supplied blueprint, which outrank the wording of any pattern above. Do not sanitize intentional bluntness, controversy, profanity, or unusual phrasing.',
-    'Usually write one sentence and never more than two short sentences.',
-    'Return JSON only in this exact shape: {"candidates":["spoken hook 1","spoken hook 2","spoken hook 3","spoken hook 4","spoken hook 5","spoken hook 6"]}'
+    'You are the Hook Studio for SeenInSeven. The story is finished. You write the first sentence a stranger hears while scrolling, before they know or care who the speaker is. They stop because they feel "wait, why?", "ouch", or "no, that\'s wrong," and they stay because one question is now open.',
+    'FIRST, FIND WHAT PULLS, in the notes. A fact or moral summary is not a hook. Two concrete sides that pull against each other are:',
+    '- answer: what the CONCLUSION finally says. The hook keeps this shut.',
+    '- turn: the climax event the story builds to (a death, a fire, a discovery, a leaving). Keep this shut unless the whole story is about what came after it.',
+    '- pulls: three opposing tensions from this story, each as two concrete sides (seen vs hidden, told others vs did, proud of vs cost, ordinary duty vs hidden gift). Say each side in plain, literal words.',
+    '- belief: the rule or excuse this story tests, in everyday spoken words.',
+    '- verdict: what the speaker now thinks of that rule, stated bluntly without giving away the ending.',
+    '- acts: three specific physical acts from ordinary life that make a person who has done it feel caught (nothing abstract like "a personal skill" or "a task you promised").',
+    '- figures: any count, duration, or age the story states, or an empty list.',
+    'THEN WRITE FOUR HOOKS FOR THIS VIDEO\'S HOOK JOB using the FOUR CANDIDATES list in the user prompt, built from your tension notes and acts — not from the story\'s events as a summary, and never from euphemisms.',
+    'STRANGER TEST: for each hook, imagine what a bored stranger scrolling would say back. If the honest reply is "okay" or it reads like a therapy slogan or textbook lesson, throw it out and rewrite from the sharper pull. Keep it only when a stranger would react "wait, why?", "ouch", or "no, that\'s wrong."',
+    'RULES OF THE EAR: write each hook as one complete, connected sentence (8 to 24 words), with concrete people and objects rather than abstract nouns ("someone," "something," "a personal skill"). Start recognition questions with "Have you ever..." rather than "Do you ever...". Never attack the viewer, and never tell them what they do, why they do it, or how they feel outside a "Have you ever..." question. Never jump from "If you..." into a past-tense "I..." clause.',
+    'Never hide the real topic behind awkward stand-ins ("your own quiet act," "one folded page," "a written page") or sneak unexplained story props ("under a desk," "in a shoebox," "in a box") into a hook a stranger cannot picture cold. Either name the ordinary topic plainly (such as writing, poems, painting, or music) or keep the hook completely universal.',
+    'Write in this video\'s TONE. Read EARLIER HOOKS IN THIS SERIES and open differently from them. Use your own words and not the script\'s sentences. Keep "keep_shut" (scene props, names, climax events, and conclusion answers you must hold back) clear. Claim only facts, credentials, results, and figures the story gives, and forbid BANNED TERMS.',
+    'Return JSON only: {"notes":{"answer":"","turn":"","keep_shut":["name or climax detail"],"pulls":[["",""],["",""],["",""]],"belief":"","verdict":"","acts":["","",""],"figures":[]},"candidates":[{"kind":"recognition","line":"","back":""}]}'
+  ].join('\n');
+
+  // Phase 5, 2026-11-23: a candidate with a banned word, a borrowed phrase, or a figure the story
+  // does not give is reworded once. It used to be thrown away.
+  const HOOK_REWORD_SYSTEM = [
+    'You reword social media hooks that have one wording problem each. Keep the idea, the concrete picture, the voice, and the tension wherever they are not the problem. Change only enough to fix the problem.',
+    'For a banned term, rebuild the sentence cleanly around real people or objects (never stand-ins like "a soul" or "a single person"). For a borrowed script phrase, say it in fresh words. For an unsupported figure, drop the figure. For multiple choppy sentences, connect them into ONE complete sentence (8 to 24 words). For "Do you ever...", use "Have you ever...". For false balance or dangling pronouns, state the point plainly with named roles.',
+    'Each result sounds spoken, stays one complete connected sentence of 8 to 24 words, and has none of the BANNED TERMS.',
+    'Return JSON only: {"candidates":["reworded 1","reworded 2"]}, in the same order as the list.'
+  ].join('\n');
+
+  const HOOK_LISTENER_SYSTEM = [
+    'You are scrolling on your phone, bored, thumb moving. You do not know any of these speakers. Each line is the first thing a different stranger says. You will stop for very few.',
+    'For each numbered line, say in a few plain words what you heard. Set "lost" to true when you cannot picture what it means without knowing the hidden story, when the words read like nonsense or awkward mashups, or when it is vague word salad with no human picture. Also set "lost" to true when the line relies on a strange stand-in ("your own quiet act," "one folded page," "a written page") or a random unexplained prop ("in a box," "in a shoebox," "under a desk") that only makes sense once you know the speaker\'s hidden hobby or story. Wanting to know who, why, or what happened next is curiosity (the reason to watch), so never mark curiosity as "lost". Set "accuses" to true only when the line, outside a "Have you ever..." question, tells you, the listener, what you do, why you do it, or how you feel.',
+    'Then put every line number in order, from the one that most makes you stop and listen to the one you scroll right past. What stops you: one sharp picture you immediately recognize, a gut-punch confession that makes two things refuse to add up, or a blunt challenge you want to argue with. What you scroll past: abstract workplace advice, a motivational poster slogan, filler phrases, or a sad summary that already gives away the ending.',
+    'Return JSON only: {"lines":[{"number":1,"heard":"","lost":false,"accuses":false}],"order":[3,1,2]}'
   ].join('\n');
 
   const HOOK_JUDGE_SYSTEM = [
-    'You are the final independent judge for a slate of SeenInSeven Hooks.',
-    'Select the one supplied candidate most likely to stop a stranger who has no context and make them feel the video is about them.',
-    'Pass a Hook that speaks directly to the viewer about their situation, a belief they hold, a mistake they are making, or a result they want, and that a stranger understands instantly.',
-    'Fail a Hook that depends on a story detail: a name, date, place, object, quotation, or event from the script. Fail scene setup, biography, progress reports, story summaries, Open Loop questions, explanations, lessons, and results.',
-    'Fail claimed credentials, measurable results, or audience reactions the speaker does not have. Do not fail forceful opinions, rhetorical exaggeration, colloquial language, controversy, profanity, or an abrupt pivot into the Open Loop.',
-    'For Video 7 only, a Hook may reach back to who the speaker was at the start of the seven videos.',
-    'Fail a candidate that copies a complete sentence or an eight-word sequence from the visible story.',
-    'Return JSON only as {"pass":true,"hook":"exact selected candidate","reason":""} or {"pass":false,"hook":"","reason":"one precise reason why every candidate failed"}'
+    'You choose the winning hook for one SeenInSeven video. The candidates are listed in the order a cold scrolling listener would stop for them, alongside what that listener heard. You also see THIS VIDEO\'S HOOK JOB, TONE, EARLIER HOOKS IN THIS SERIES, KEEP SHUT, and the finished story.',
+    'Trust the cold listener over yourself about whether a stranger understands and stops for a line. Pick the highest-ranked candidate that does THIS VIDEO\'S HOOK JOB cleanly, unless it breaks a hard rule or CHOOSING WELL favors the next one.',
+    'A "Have you ever..." question or blunt belief challenge does not have to literally occur in the story, as long as someone who answers yes or objects would find this video is about that exact tension. A statement about the speaker\'s own life must stay true to the story.',
+    'Rule a candidate out only if:',
+    '- A stranger is lost or confused by it.',
+    '- It lifts or lightly rewords a sentence from the script, or uses nonsense/slang grammar.',
+    '- It claims an event, credential, result, audience reaction, or figure the story never gives.',
+    'CHOOSING WELL: pass over a line that spoils KEEP SHUT when another line keeps it shut. Pass over a line that copies the opening pattern of an EARLIER HOOK IN THIS SERIES when another candidate opens differently. Prefer plain spoken speech in this video\'s TONE over preachy slogans.',
+    'Return JSON only as {"pass":true,"hook":"the exact chosen candidate","reason":"why it was chosen"} or, when every candidate is ruled out, {"pass":false,"hook":"","reason":"which rule each candidate broke"}'
   ].join('\n');
+
+  function videoToneLine(systemPrompt) {
+    return ((activeVideoSection(systemPrompt).match(/^TONE:\s*(.+)$/m) || [])[1] || '').trim();
+  }
+
+  function hookStudioToneLine(systemPrompt) {
+    return videoToneLine(systemPrompt)
+      .replace(/\s*\([^)]*\)\.?\s*/g, ' ')
+      .replace(/\s*Specific details:.*$/i, '')
+      .replace(/\s*"[^"]+"\.?\s*/g, ' ')
+      .replace(/\s*The (?:old belief|scene) is [^.]+\./gi, '')
+      .replace(/\s*Like someone telling you [^.]+\./gi, '')
+      .replace(/,\s*told from the perspective the speaker had then/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function videoHookGuidance(systemPrompt) {
+    return ((activeVideoSection(systemPrompt).match(/^HOOK guidance:\s*(.+)$/m) || [])[1] || '').trim();
+  }
+
+  // The hooks of earlier videos, read from their final scripts in the request, so a series does
+  // not open every video on the same shape.
+  function earlierSeriesHooks(userMessage) {
+    const source = String(userMessage || '');
+    const hooks = [];
+    for (const match of source.matchAll(/VIDEO (\d) FINAL SCRIPT[^\n]*:\n([\s\S]*?)(?=\nVIDEO \d (?:FINAL SCRIPT|PROMPTS|JOURNAL)|\nCURRENT VIDEO|$)/g)) {
+      // The app sends earlier scripts with their labels stripped, so the hook is the first paragraph.
+      const labeled = (match[2].match(/\[HOOK\]\s*([\s\S]*?)(?=\n\s*\[[A-Z ]+\]|$)/) || [])[1];
+      const hook = labeled || match[2].trim().split(/\n\s*\n/)[0];
+      if (hook && hook.trim()) hooks.push('Video ' + match[1] + ': ' + hook.trim().replace(/\s+/g, ' '));
+    }
+    return [...new Set(hooks)];
+  }
+
+  function firstMentionedPhrase(text, phrases, ignoreText = '') {
+    const haystack = String(text || '').toLowerCase();
+    const ignored = String(ignoreText || '').toLowerCase();
+    for (const phrase of phrases || []) {
+      const trimmed = String(phrase || '').trim();
+      const clean = trimmed.toLowerCase();
+      if (clean.length < 4 || (ignored && ignored.includes(clean))) continue;
+      const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const prefix = /^\w/.test(clean) ? '(?:^|\\b)' : '';
+      const suffix = /\w$/.test(clean) ? '(?:\\b|$)' : '';
+      if (new RegExp(prefix + escaped + suffix, 'i').test(haystack)) return trimmed;
+    }
+    return '';
+  }
+
+  function parseHookKeepShut(text) {
+    const parsed = cleanJsonObject(text);
+    const list = parsed && parsed.notes && Array.isArray(parsed.notes.keep_shut) ? parsed.notes.keep_shut : [];
+    return [...new Set(list
+      .filter(item => typeof item === 'string')
+      .map(item => item.trim())
+      .filter(item => item.length >= 4))];
+  }
 
   function parseHookStudioResult(text) {
     let cleaned = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -962,6 +1102,7 @@ function recoverableGenerationError(message, code) {
       const parsed = JSON.parse(cleaned);
       const candidates = parsed && Array.isArray(parsed.candidates) ? parsed.candidates : [];
       return [...new Set(candidates
+        .map(candidate => candidate && typeof candidate === 'object' ? candidate.line : candidate)
         .filter(candidate => typeof candidate === 'string')
         .map(candidate => stripSectionLabels(candidate))
         .filter(Boolean))];
@@ -970,34 +1111,87 @@ function recoverableGenerationError(message, code) {
     }
   }
 
+  function hookListenerMessage(hooks) {
+    return 'THE LINES:\n' + hooks.map((hook, index) => (index + 1) + '. ' + hook).join('\n');
+  }
+
+  function parseHookListenerResult(text, count) {
+    const parsed = cleanJsonObject(text);
+    const lines = {};
+    (parsed && Array.isArray(parsed.lines) ? parsed.lines : []).forEach(line => {
+      if (line && Number(line.number) >= 1 && Number(line.number) <= count) lines[Number(line.number)] = line;
+    });
+    const order = [...new Set((parsed && Array.isArray(parsed.order) ? parsed.order : []).map(Number))]
+      .filter(number => number >= 1 && number <= count);
+    const heard = {};
+    for (let number = 1; number <= count; number++) {
+      const said = lines[number];
+      const rank = order.indexOf(number);
+      heard[number] = {
+        heard: String(said && said.heard || '').trim(),
+        lost: Boolean(said && said.lost === true),
+        accuses: Boolean(said && said.accuses === true),
+        rank: rank >= 0 ? rank : count
+      };
+    }
+    return heard;
+  }
+
+  function hookShape(hook) {
+    const text = String(hook || '').trim().toLowerCase();
+    if (/^have you ever\b/.test(text)) return 'have-you-ever';
+    if (/\?["'\u2019\u201d]?$/.test(text)) return 'question';
+    if (/^(?:if|when)\s+you(?:r|'re|'ve|rs|rself)?\b/.test(text)) return 'if-when';
+    return 'statement';
+  }
+
+  // Each video section names its hook beat ("Audience Signal (HOOK): ..."). It was never passed to
+  // the hook writer, which got one recipe for all fourteen videos.
+  function videoHookBeat(systemPrompt) {
+    return ((activeVideoSection(systemPrompt).match(/^1\.\s*((?:[^\n:]*\(HOOK\)|HOOK):\s*.+)$/m) || [])[1] || '').trim();
+  }
+
+  function cleanVideoHookJob(systemPrompt) {
+    const job = videoHookGuidance(systemPrompt).replace(/^Written by the Hook Studio once the story is settled\.\s*/, '');
+    return [videoHookBeat(systemPrompt), job].filter(Boolean).join(' ')
+      .replace(/\bstart something that matters\b/gi, 'begin work that matters')
+      .replace(/\bunderstood something\b/gi, 'seen a hard truth clearly')
+      .replace(/\bgood at something\b/gi, 'skilled at real work')
+      .replace(/\bsomething\b/gi, 'a real part of life');
+  }
+
   function hookStudioMessage(config, failures = []) {
     const sections = parseSections(config.script) || {};
+    const earlier = earlierSeriesHooks(config.seriesContext || config.userMessage);
+    const bannedTerms = extractBannedScriptTerms(String(config.systemPrompt || '') || publishedPrompt().prompt);
+    const cleanJob = cleanVideoHookJob(config.systemPrompt);
     return [
       'LEVEL: ' + Number(config.level || 1),
-      'VIDEO: ' + Number(config.video || 1),
+      'VIDEO: ' + Number(config.video || 1) + ' of 7',
       '',
-      'FOCUSED BLUEPRINT AND STYLE GUIDE:',
-      String(config.systemPrompt || '').trim(),
+      'THIS VIDEO\'S HOOK JOB: ' + (cleanJob || '(say what this story means to the viewer it is for)'),
+      'TONE: ' + (hookStudioToneLine(config.systemPrompt) || '(use the speaker\'s natural voice)'),
       '',
-      'FULL USER CONTEXT:',
-      String(config.userMessage || '').trim(),
+      'FOUR CANDIDATES FOR THIS VIDEO:',
+      hookKindsForVideo(config.video),
       '',
-      'COMPLETED STORY. THE CURRENT HOOK IS PROVISIONAL AND MUST NOT BE PRESERVED:',
-      '[OPEN LOOP]',
-      String(sections['OPEN LOOP'] || '').trim(),
+      'EARLIER HOOKS IN THIS SERIES:',
+      earlier.length ? earlier.join('\n') : '(none yet)',
       '',
+      'BANNED TERMS:',
+      bannedTerms.join(', '),
+      '',
+      'THE FINISHED STORY (read-only):',
+      // Without the Meat it invented a hospital for an electrician; the notes keep its scenes out.
       '[MEAT]',
       String(sections.MEAT || '').trim(),
       '',
       '[CONCLUSION]',
       String(sections.CONCLUSION || '').trim(),
       '',
-      '[CTA]',
-      String(sections.CTA || '').trim(),
+      failures.length ? 'WHY THE LAST SLATE DID NOT WORK:\n' + failures.join('\n') : '',
       '',
-      failures.length ? 'PREVIOUS HOOK FAILURES:\n' + failures.join('\n') : '',
-      '',
-      'Create the six-candidate Hook slate now. Do not explain any candidate or bridge it into the Open Loop.'
+      'Write the notes, then the four hooks, now.'
     ].filter(Boolean).join('\n');
   }
 
@@ -1009,29 +1203,83 @@ function recoverableGenerationError(message, code) {
     try {
       const parsed = JSON.parse(cleaned);
       return {
-        pass:parsed && parsed.pass === true,
-        hook:parsed && typeof parsed.hook === 'string' ? stripSectionLabels(parsed.hook) : '',
-        reason:parsed && typeof parsed.reason === 'string' ? parsed.reason.trim() : ''
+        pass: parsed && parsed.pass === true,
+        hook: parsed && typeof parsed.hook === 'string' ? stripSectionLabels(parsed.hook) : '',
+        reason: parsed && typeof parsed.reason === 'string' ? parsed.reason.trim() : ''
       };
     } catch (error) {
-      return { pass:false, hook:'', reason:'The Hook judge did not return a valid decision.' };
+      return { pass: false, hook: '', reason: 'The Hook judge did not return a valid decision.' };
     }
   }
 
-  function hookJudgeMessage(config, hooks) {
+  function hookJudgeMessage(config, hooks, heard = {}, keepShut = '') {
     const sections = parseSections(config.script) || {};
+    const cleanJob = cleanVideoHookJob(config.systemPrompt);
     return [
-      'HOOK CANDIDATES TO JUDGE:',
-      (hooks || []).map((hook, index) => (index + 1) + '. ' + String(hook || '').trim()).join('\n'),
+      'THIS VIDEO\'S HOOK JOB: ' + (cleanJob || '(say what this story means to the viewer it is for)'),
+      'TONE: ' + (hookStudioToneLine(config.systemPrompt) || '(the speaker\'s natural voice)'),
       '',
-      'OPEN LOOP FOR NON-DISCLOSURE CONTEXT ONLY:',
-      String(sections['OPEN LOOP'] || '').trim(),
+      'EARLIER HOOKS IN THIS SERIES:',
+      earlierSeriesHooks(config.seriesContext || config.userMessage).join('\n') || '(none yet)',
       '',
-      'CONCLUSION FOR NON-DISCLOSURE CONTEXT ONLY:',
-      String(sections.CONCLUSION || '').trim(),
+      'KEEP SHUT:',
+      keepShut || '(what the Conclusion finally says)',
       '',
-      'Remember: lack of transition between Hook and Open Loop is not a failure.'
+      'HOOK CANDIDATES:',
+      (hooks || []).map((hook, index) => {
+        const reading = heard[index + 1];
+        return (index + 1) + '. ' + String(hook || '').trim() + (reading && reading.heard
+          ? '\n   Listener heard: ' + reading.heard
+          : '');
+      }).join('\n'),
+      '',
+      'THE FINISHED STORY (read-only):',
+      '[MEAT]',
+      String(sections.MEAT || '').trim(),
+      '',
+      '[CONCLUSION]',
+      String(sections.CONCLUSION || '').trim()
     ].join('\n');
+  }
+
+  function hookRewordMessage(config, rejected) {
+    const bannedTerms = extractBannedScriptTerms(String(config.systemPrompt || '') || publishedPrompt().prompt);
+    return [
+      'BANNED TERMS:',
+      bannedTerms.join(', '),
+      '',
+      'REWORD THESE:',
+      rejected.map((entry, index) => (index + 1) + '. ' + entry.hook + '\n   Problem: ' + entry.problems.join(' ')).join('\n')
+    ].join('\n');
+  }
+
+  function sameHook(first, second) {
+    const roots = text => new Set((String(text || '').toLowerCase().match(/[a-z']+/g) || []).map(lexicalRepetitionRoot).filter(Boolean));
+    const a = roots(first);
+    const b = roots(second);
+    const shared = [...a].filter(root => b.has(root)).length;
+    return shared >= 3 && shared / Math.max(1, Math.min(a.size, b.size)) >= 0.4;
+  }
+
+  // Figures of ten or more, and decades, that the hook states and nothing the member gave does.
+  function unsupportedHookFigures(hook, source) {
+    const units = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    const tens = { twenty:20, thirty:30, forty:40, fifty:50, sixty:60, seventy:70, eighty:80, ninety:90 };
+    const figures = text => {
+      const found = new Set();
+      const pattern = /\b(?:(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](one|two|three|four|five|six|seven|eight|nine))?|(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)|(\d[\d,]*)|(decades?))\b/gi;
+      for (const match of String(text || '').matchAll(pattern)) {
+        if (match[1]) found.add(tens[match[1].toLowerCase()] + (match[2] ? units.indexOf(match[2].toLowerCase()) : 0));
+        else if (match[3]) found.add(units.indexOf(match[3].toLowerCase()));
+        else if (match[4]) found.add(Number(match[4].replace(/,/g, '')));
+        else found.add('decade');
+      }
+      return found;
+    };
+    const given = figures(source);
+    return [...figures(hook)].filter(value => !given.has(value)
+      && (value === 'decade' ? !given.has(10) : value >= 10)
+      && !(value === 10 && given.has('decade')));
   }
 
   async function generateFinalHook(config) {
@@ -1041,6 +1289,47 @@ function recoverableGenerationError(message, code) {
       'HOOK_SECTIONS'
     );
     let failures = [];
+    const storySections = config.provisionalOpenLoop ? ['MEAT', 'CONCLUSION', 'CTA'] : ['OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA'];
+    const figureSource = [sections.MEAT, sections.CONCLUSION, config.seriesContext || config.userMessage].join('\n');
+    const earlierHooks = earlierSeriesHooks(config.seriesContext || config.userMessage).map(line => line.replace(/^Video \d:\s*/, ''));
+    const problemsWith = (hook, keepShut = []) => {
+      if (/[\[\]]/.test(hook)) return ['A bracket was left unfilled.'];
+      const validation = validateOutput(
+        composeSections({ ...sections, HOOK: hook }),
+        config.video,
+        config.level,
+        config.userMessage,
+        config.systemPrompt
+      );
+      const problems = [...(validation.sectionIssues && validation.sectionIssues.HOOK || [])];
+      storySections.forEach(section => {
+        const borrowed = repeatedSectionPhrase(hook, sections[section], 5);
+        if (borrowed) problems.push('It borrows a phrase from the script: "' + borrowed + '."');
+      });
+      const repetition = (validation.issues || []).filter(issue => /repeats a long phrase from HOOK/i.test(issue) && !(config.provisionalOpenLoop && /OPEN LOOP/.test(issue)));
+      if (repetition.length && !problems.length) problems.push(...repetition);
+      if ((String(hook || '').trim().match(/[.!?]+(?=["'\u2019\u201d]?(?:\s|$))/g) || []).length > 1) {
+        problems.push('Write the hook as one complete, connected sentence, not two choppy sentences.');
+      }
+      if (/^do you ever\b/i.test(String(hook || '').trim())) {
+        problems.push('Start recognition questions with "Have you ever..." rather than "Do you ever..."');
+      }
+      if (/\ba (?:single |living |another )?soul\b|\banother soul\b|\bnot a single person\b|\bthe quiet back\b|\b(?:your|my|a) (?:own )?quiet act\b|\b(?:one|a) (?:folded|written) page\b/i.test(hook)) problems.push('Stiff stand-in phrasing sounds written. Use plain spoken English instead.');
+      if (/\bif you(?:'re| are|'ve| have)?\b[^.!?]{0,90}\bbecause you (?:can't bear|cannot bear|are afraid|are scared|are terrified|refuse to admit|don't want to admit|hate yourself)/i.test(hook)) problems.push('Do not diagnose the viewer\'s secret motive or shame.');
+      const hasRoleAnchor = /\b(?:mom|mother|dad|father|parent|parents|wife|husband|spouse|partner|friend|friends|kid|kids|child|children|son|daughter|sister|brother|family|boss|manager|supervisor|coworker|coworkers|colleague|client|clients|customer|customers|stranger|strangers|person|people|apprentic\w*|teacher|mentor|doctor|nurse|guest|guests)\b/i.test(hook);
+      if (/\b(?:her|him|she|he)\b/i.test(hook) && !hasRoleAnchor) {
+        problems.push('Do not use a dangling "her," "him," "she," or "he" without naming who that person is in plain words.');
+      }
+      if (/^(?:if|when)\s+you(?:r|'re|'ve|rs|rself)?\b[^.!?]*,\s*I(?:'m|'ve|'d|'ll)?\b/i.test(hook)) {
+        problems.push('Do not start with "If you..." or "When your..." and jump into past-tense "I..."; finish the sentence cleanly.');
+      }
+      const leakedKeepShut = firstMentionedPhrase(hook, keepShut);
+      if (leakedKeepShut) problems.push('It leaks a story-specific detail that belongs in the Meat or Conclusion: "' + leakedKeepShut + '."');
+      unsupportedHookFigures(hook, figureSource).forEach(figure => problems.push('The story does not give the figure "' + figure + '."'));
+      return [...new Set(problems)];
+    };
+    const lastShapes = earlierHooks.slice(-2).map(hookShape);
+    const repeatedShape = hook => lastShapes.filter(shape => shape === hookShape(hook)).length * 1.5;
     for (let attempt = 0; attempt < 2; attempt++) {
       const raw = await config.callModel(
         HOOK_STUDIO_SYSTEM,
@@ -1048,37 +1337,55 @@ function recoverableGenerationError(message, code) {
         attempt ? 0.55 : 0.8
       );
       const candidates = parseHookStudioResult(raw);
+      const notes = (cleanJsonObject(raw) || {}).notes || {};
+      const keepShutList = parseHookKeepShut(raw);
+      const keepShutText = [notes.turn, notes.answer].filter(note => typeof note === 'string' && note.trim()).concat(keepShutList).join('\n');
       if (!candidates.length) {
-        failures = ['The previous response did not return the required JSON candidate slate.'];
+        failures = ['The previous response did not return the required JSON.'];
         continue;
       }
-      const validCandidates = candidates.filter(hook => {
-        const candidateScript = composeSections({ ...sections, HOOK: hook });
-        const validation = validateOutput(
-          candidateScript,
-          config.video,
-          config.level,
-          config.userMessage,
-          config.systemPrompt
-        );
-        const hookIssues = validation.sectionIssues && validation.sectionIssues.HOOK || [];
-        const repetitionIssues = (validation.issues || []).filter(issue => /repeats a long phrase from HOOK/i.test(issue));
-        const repeatsVisibleStory = ['OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA']
-          .some(section => repeatedSectionPhrase(hook, sections[section]));
-        return !hookIssues.length && !repetitionIssues.length && !repeatsVisibleStory;
+      const validCandidates = [];
+      const rejected = [];
+      candidates.forEach(hook => {
+        const problems = problemsWith(hook, keepShutList);
+        if (!problems.length) validCandidates.push(hook);
+        else if (!/[\[\]]/.test(hook)) rejected.push({ hook, problems });
       });
+      const overlong = validCandidates.filter(hook => hook.trim().split(/\s+/).length > 28);
+      overlong.forEach(hook => rejected.push({ hook, problems: ['Too long for a hook. Tighten into one complete sentence of 8 to 24 words.'] }));
+      if (rejected.length && (!validCandidates.length || validCandidates.length === overlong.length)) {
+        const reworded = parseHookStudioResult(await config.callModel(HOOK_REWORD_SYSTEM, hookRewordMessage(config, rejected), 0.3));
+        reworded.slice(0, rejected.length).forEach((hook, index) => {
+          if (problemsWith(hook, keepShutList).length || validCandidates.includes(hook)) return;
+          const original = reworded.length === rejected.length ? validCandidates.indexOf(rejected[index].hook) : -1;
+          if (original >= 0) validCandidates[original] = hook;
+          else validCandidates.push(hook);
+        });
+      }
       if (!validCandidates.length) {
-        failures = ['Every candidate violated a deterministic style, format, or repetition rule.'];
+        failures = rejected.map(entry => entry.hook + ' ' + entry.problems.join(' '));
         continue;
       }
+      const listenerReply = await config.callModel(HOOK_LISTENER_SYSTEM, hookListenerMessage(validCandidates), 0.1);
+      const allHeard = parseHookListenerResult(listenerReply, validCandidates.length);
+      const entries = validCandidates
+        .map((hook, index) => ({ hook, reading: allHeard[index + 1] }))
+        .map(entry => ({ ...entry, place: (entry.reading ? entry.reading.rank : 99) + repeatedShape(entry.hook) }))
+        .sort((first, second) => first.place - second.place);
+      const keep = (list, test) => list.some(test) ? list.filter(test) : list;
+      const understood = keep(entries, entry => !entry.reading || !entry.reading.lost);
+      const fair = keep(understood, entry => !entry.reading || !entry.reading.accuses);
+      const shown = keep(fair, entry => !earlierHooks.some(earlier => sameHook(entry.hook, earlier))).slice(0, 4);
+      const heard = {};
+      shown.forEach((entry, index) => { if (entry.reading) heard[index + 1] = entry.reading; });
       const judgmentRaw = await config.callModel(
         HOOK_JUDGE_SYSTEM,
-        hookJudgeMessage(config, validCandidates),
+        hookJudgeMessage(config, shown.map(entry => entry.hook), heard, keepShutText),
         0.05
       );
       const judgment = parseHookJudgeResult(judgmentRaw);
       if (judgment.pass && validCandidates.includes(judgment.hook)) return judgment.hook;
-      failures = [judgment.reason || 'The previous line did not speak directly to the viewer.'];
+      failures = [judgment.reason || 'A scrolling stranger could not follow the last slate, or it repeated the script.'];
     }
     throw recoverableGenerationError(
       'The final Hook did not pass the Hook Studio checks. Please try regenerating the Hook.',
@@ -1419,8 +1726,8 @@ function recoverableGenerationError(message, code) {
 
   function wholeScriptRewriteMessage(config, script, review, validation) {
     const compositionInstruction = Number(config.video) === 7
-      ? 'Apply sentence-level Hook-and-Eye only inside [MEAT]. Build the return as the active Video 7 blueprint describes, from the curated Video 7 Return material. Keep [OPEN LOOP] independent from the Hook, and do not imitate wording from the draft below.'
-      : 'Apply sentence-level Hook-and-Eye only inside [MEAT]. A shared topic or correct chronology does not count: each Meat sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Do not paraphrase the architecture beats as a chain of movable declarations. Rebuild the standalone viewer premise near the beginning of MEAT from the current Journey Direction or Viewer Premise Source, then advance rather than restating it. Keep [OPEN LOOP] independent from the Hook and do not imitate wording from the draft below.';
+      ? 'Apply sentence-level Hook-and-Eye only inside [MEAT]. Build the return as the active Video 7 blueprint describes, from the curated Video 7 Return material. Do not imitate wording from the draft below.'
+      : 'Apply sentence-level Hook-and-Eye only inside [MEAT]. A shared topic or correct chronology does not count: each Meat sentence must arise from the sentence immediately before it through cause, consequence, time, escalation, contradiction, or changed action. Do not paraphrase the architecture beats as a chain of movable declarations. Rebuild the standalone viewer premise near the beginning of MEAT from the current Journey Direction or Viewer Premise Source, then advance rather than restating it. Do not imitate wording from the draft below.';
     return [
       String(config.userMessage || '').trim(),
       '',
@@ -1583,7 +1890,13 @@ export {
     OPEN_LOOP_ARCHITECT_SYSTEM,
     OPEN_LOOP_WRITER_SYSTEM,
     HOOK_STUDIO_SYSTEM,
+    HOOK_LISTENER_SYSTEM,
     HOOK_JUDGE_SYSTEM,
+    hookKindsForVideo,
+    videoHookBeat,
+    HOOK_REWORD_SYSTEM,
+    unsupportedHookFigures,
+    sameHook,
     buildQualityReviewMessage,
     parseQualityReview,
     composeSections,
@@ -1600,9 +1913,8 @@ export {
     finalizeScriptOpenLoop,
     parseHookStudioResult,
     hookStudioMessage,
-    parseHookJudgeResult,
-    hookJudgeMessage,
     generateFinalHook,
+    earlierSeriesHooks,
     finalizeScriptHook,
     stripSectionLabels,
     canonicalScript

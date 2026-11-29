@@ -364,23 +364,23 @@ Trigger-only functions, `prevent_privilege_self_escalation` and `set_script_vers
 
 A seven-part Journey Map sits after the Overview and before Video 1 preparation. One shared question set per level, planned directions kept separate from detailed answers, and only the active video's direction goes into generation.
 
-`determineLevel()` runs after `screen-content-intent`:
-- L2 when `contentIntent === 'teach'` AND `business` is `yes` or `building`
-- L1 otherwise
+`determineLevel()` runs after `screen-content-intent` and reflects David's October 4 decision:
+- All new members start on L1 during onboarding, even when `contentIntent` is `'teach'` or `'custom_teach'`
+- L2 unlocks once all seven L1 videos in `l1VideoStatus` (or active `videoStatus` on L1) are marked `filmed` or `skipped`
 
 ---
 
-## Roadmap Position (August 2026)
+## Roadmap Position (November 2026 — WBR-472 Rebuild)
 
 Full detail lives in `SEENINSEVEN_ROADMAP.md`. Short version:
 
 | Phase | Status |
 |---|---|
 | 1. Admin Command Center | Complete |
-| 2. Onboarding Update | Story Discovery redesign in progress |
-| 3. Full UX Audit | Visual half done. The flow-by-flow walkthrough has not been formally run |
+| 2. Onboarding Update | Completed: Oct 4 L1-first rule, slim AI discovery prompt (`js/journey-map.js`), older-map `RAW STORY FACTS` fallback, inspectable build-sheet `MOMENT` box |
+| 3. Full UX Audit | Visual half done; headless click-through passes on rebuilt intake, level gating, and editable scene moment |
 | 4. Gamification | Built. Point values and thresholds are starting numbers awaiting real-behavior tuning |
-| 5. Script Output Update | Partially underway through the Prompt Tester. No blueprint rewrite without an explicit brief |
+| 5. Script Output Update | Rebuilt (WBR-472 Phases 1–12): unified `EPISODE_ARCHITECT_SYSTEM` (9 headings with `CALLBACK` + `SERIES SPINE`), 2-step epiphany (Videos 3 & 6), per-video Hook Studio + Open Loop from Hook, Expected-vs-Actual Video 7, David's Seamless Rule + Myers/Pargin tones + `SCRIPT_FORM_MODELS` (1–7) + zero em dashes + 270–360 untrimmed range; July L2 routers and unused trim editors removed. Awaiting final live proof runs & Phase 13 go-live |
 | 6. Paid Access and Checkout Bridge | **Built.** Real $7 payment and entitlement validated August 9; fresh-buyer login bridge repaired; manual link click-through, retry, and refund tests remain |
 | 7. Email and Follow-Up | Systeme handles the launch sequence. No in-app lifecycle email exists |
 | 8. Studio Foundation | Live. Studio is the root, SeenInSeven is intact at `/seeninseven`, Boardroom connected, EEE component apps present |

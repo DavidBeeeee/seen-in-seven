@@ -24,11 +24,9 @@ import {
   extractCurrentVideoBrief,
   preserveViewerPremiseSource,
   withoutMemberDirection,
-  tightenVideoOneMeat,
-  tightenMeat,
   addWriterContract,
   nextPartLine,
-  VIDEO_SEVEN_RETURN_ANCHORS,
+  extractSeriesSpine,
   VIDEO_SEVEN_RETURN_HEADINGS,
   VIDEO_SEVEN_RETURN_SYSTEM,
   normalizeVideoSevenReturnPacket,
@@ -134,7 +132,7 @@ assert(levelOneVideoSix.includes('living through the fall in Video 5') && levelO
 assert(levelTwoVideoSix.includes('from the fall in Video 5, from Video 3, from another experience, or from a pattern seen over time'), 'Level 2 Video 6 must keep all of its supported sources.');
 assert(extractTaggedSection(published.prompt, 'l2_v5_rules').includes('THE ONE-WAY DOOR:') && extractTaggedSection(published.prompt, 'l2_v4_rules').includes('THE RECOVERABLE TRIAL:'), 'Level 2 must keep the recoverable trial and the one-way door.');
 for (const [level, rules] of [[1, levelOneVideoSeven], [2, levelTwoVideoSeven]]) {
-  for (const requirement of ['The six finished scripts are what the viewer has heard', 'four anchors', 'feel of the whole journey', 'A viewer who saw none of it should follow it', 'New Normal', 'one to three sentences in I, me, and my', 'video 7 of 7', 'go back to Video 1', 'Reciprocity']) {
+  for (const requirement of ['The six finished scripts are what the viewer has heard', 'expected versus what actually happened', 'feel of the whole journey', 'A viewer who saw none of it should follow it', 'New Normal', 'one to three sentences in I, me, and my', 'video 7 of 7', 'go back to Video 1', 'Reciprocity', 'slowest pace', 'door opening']) {
     assert(rules.includes(requirement), `Level ${level} Video 7 lost: ${requirement}`);
   }
 }
@@ -210,7 +208,7 @@ assert(
 assert(
   EPISODE_STAGE_SCHEMAS[7].includes('as the Video 7 blueprint describes') &&
     generationSource.includes('CURATED VIDEO 7 RETURN:') &&
-    generationSource.includes('Build MEAT only from EARLIER SELF, FIRST SHIFT, FALL, and RETURN'),
+    generationSource.includes('Build MEAT around EXPECTED VERSUS ACTUAL and MOMENT THAT SHOWS IT NOW'),
   'Video 7 must be planned from its blueprint and built from the curated return.'
 );
 assert(
@@ -228,93 +226,91 @@ assert(
 );
 assert(
   EPISODE_ARCHITECT_HEADINGS.join('|') ===
-    'THE MOMENT|THE TURN|WHAT A STRANGER NEEDS|DETAILS THAT CARRY IT|BEATS|RESERVED CONCLUSION|HELD BACK|VOICE SIGNALS',
-  'The shared episode packet headings changed or multiplied.'
+    'THE MOMENT|THE TURN|WHAT A STRANGER NEEDS|DETAILS THAT CARRY IT|CALLBACK|BEATS|RESERVED CONCLUSION|HELD BACK|VOICE SIGNALS',
+  'The shared episode packet headings changed or lost CALLBACK.'
 );
 assert(
   VIDEO_SEVEN_RETURN_HEADINGS.join('|') ===
-    'CONNECTED JOURNEY PROGRESSION|RESERVED RETURN|HONEST REMAINDER AND HORIZON|VOICE SIGNALS',
-  'The dedicated Video 7 return packet changed or became a checklist.'
-);
-assert(
-  VIDEO_SEVEN_RETURN_ANCHORS.join('|') === 'EARLIER SELF|FIRST SHIFT|FALL|RETURN',
-  'The dedicated Video 7 evidence budget lost or multiplied a journey anchor.'
+    'EXPECTED VERSUS ACTUAL|MOMENT THAT SHOWS IT NOW|RESERVED RETURN|HONEST REMAINDER AND HORIZON|VOICE SIGNALS',
+  'The dedicated Video 7 return packet did not switch to Expected-versus-Actual.'
 );
 [
-  'Videos 1 through 6 final scripts are the audience canon.',
-  'one governing identity transformation',
-  'private evidence budget',
-  '18-35 words on each line',
-  'EARLIER SELF selects its evidence from Videos 1-2 only',
-  'FIRST SHIFT selects its evidence from Videos 3-4 only',
-  'Every anchor is lived evidence',
-  'Do not place omitted canon facts inside RESERVED RETURN',
-  'RESERVED RETURN states only the one governing meaning',
-  "speaker's I/me/my perspective",
-  'one governing meaning created by the four anchors',
-  'governing meaning returns as recognition shared between equals',
-  'HONEST REMAINDER AND HORIZON names the unresolved flaw',
-  'honest remainder at the end of MEAT',
-  'relational horizon for CTA',
-  'unfinished public test may add supporting tension',
-  'Make the progression independently understandable to a cold viewer',
-  'When the first and second epiphanies came from independent experiences, preserve that independence.',
-  'earned professional difference visible without stating a positioning claim'
+  'Videos 1 through 6 final scripts and SERIES SPINE are the audience canon.',
+  'expected versus what actually happened',
+  'slowest pace of the seven videos',
+  'EXPECTED VERSUS ACTUAL',
+  'MOMENT THAT SHOWS IT NOW',
+  'one or two natural callbacks',
+  'Never announce video numbers',
+  'RESERVED RETURN states only the one homecoming meaning in I/me/my perspective',
+  'one to three plain sentences',
+  'HONEST REMAINDER AND HORIZON',
+  'final line feels like a door opening',
+  'independently clear to a cold stranger',
+  'When the first and second epiphanies came from independent experiences, preserve that independence',
+  'earned professional difference show through action'
 ].forEach(requirement => {
   assert(VIDEO_SEVEN_RETURN_SYSTEM.includes(requirement), 'Video 7 synthesizer is missing: ' + requirement);
 });
-const validVideoSevenPacket = `CONNECTED JOURNEY PROGRESSION:
-EARLIER SELF: The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe.
-FIRST SHIFT: An expensive program delivered recycled information without support, forcing the speaker to question whether price represented depth and test a deliberately different approach.
-FALL: Years of generous work without a direct invitation left the audience shrinking, until usefulness itself began to feel like evidence that the speaker could not survive.
-RETURN: Recognizing hesitation as the repeated opponent now makes the speaker act before certainty, while preserving a human limit around the effort another person must choose.
+const validVideoSevenPacket = `EXPECTED VERSUS ACTUAL:
+I started out thinking getting good on camera was the real hurdle, when the real hurdle was trusting my own ordinary experience.
+MOMENT THAT SHOWS IT NOW:
+I used to hold every story back until it looked clean, and now I send a rough voice note the afternoon a client asks for help.
 RESERVED RETURN:
-The completed journey reveals that implementation matters more than information and that earned proximity makes the speaker capable of guiding a person still trapped in hesitation. The gift is a clearer distinction between carrying confusion beside someone and pretending to carry the final choice for them.
+I am the same practical person I started out as, except I no longer wait to look finished before stepping forward.
 HONEST REMAINDER AND HORIZON:
-The speaker still hesitates before being visible, yet continuing publicly offers the viewer an honest relationship with a guide who remains inside the work.
+I still catch myself editing twice before hitting record, yet I am keeping this notebook open for the next story.
 VOICE SIGNALS:
-Direct, conversational, blunt, and self-aware.`;
+Direct, conversational, warm, and self-aware.`;
 assert(
   videoSevenReturnPacketIssues(validVideoSevenPacket).length === 0,
-  'A valid four-anchor Video 7 evidence packet was rejected.'
+  'A valid Expected-vs-Actual Video 7 packet was rejected.'
 );
 assert(
-  videoSevenReturnPacketIssues(
-    validVideoSevenPacket.replace(
-      'The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe.',
-      'The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe while every earlier job, manager, coworker, customer, schedule, paycheck, promise, argument, disappointment, abandoned project, and private fear also competed for equal space inside the final story.'
-    )
-  ).length === 0,
-  'David, 2026-11-21: a long journey anchor must no longer fail Video 7; only the packet shape is checked.'
+  videoSevenReturnPacketIssues(validVideoSevenPacket.replace('I started out thinking', 'I expected a dramatic transformation with ten extra details, '.repeat(8) + 'I started out thinking')).length === 0,
+  'David, 2026-11-21: Video 7 must not fail over word-count caps.'
 );
 assert(
-  videoSevenReturnPacketIssues(validVideoSevenPacket.replace(/^FALL:.*$/m, '')).some(issue =>
-    /FALL must appear exactly once/.test(issue)
+  videoSevenReturnPacketIssues(validVideoSevenPacket.replace(/MOMENT THAT SHOWS IT NOW:[\s\S]*?(?=RESERVED RETURN:)/, '')).some(issue =>
+    /One or more required top-level headings are missing|cannot be empty/.test(issue)
   ),
-  'A Video 7 packet missing the Fall anchor passed validation.'
+  'A Video 7 packet missing MOMENT THAT SHOWS IT NOW passed validation.'
 );
 const looselyFormattedVideoSevenPacket = validVideoSevenPacket
-  .replace('CONNECTED JOURNEY PROGRESSION:', '**CONNECTED JOURNEY PROGRESSION:**')
-  .replace(
-    'EARLIER SELF: The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe.',
-    `**EARLIER SELF:**
-The speaker learned that being useful invited more demands without greater value, so accepting money for easy-looking work felt morally suspicious and unsafe while every earlier job, manager, customer, disappointment, private fear, and abandoned plan competed for equal space in the final story.`
-  );
+  .replace('EXPECTED VERSUS ACTUAL:', '**EXPECTED VERSUS ACTUAL:**')
+  .replace('MOMENT THAT SHOWS IT NOW:', '### MOMENT THAT SHOWS IT NOW:');
 const normalizedVideoSevenPacket = normalizeVideoSevenReturnPacket(looselyFormattedVideoSevenPacket);
 assert(
   normalizedVideoSevenPacket &&
     videoSevenReturnPacketIssues(normalizedVideoSevenPacket).length === 0 &&
-    normalizedVideoSevenPacket.includes('EARLIER SELF:') &&
-    !normalizedVideoSevenPacket.includes('**EARLIER SELF:**'),
-  'Harmless Video 7 packet formatting or excess private evidence still blocks generation.'
+    normalizedVideoSevenPacket.includes('EXPECTED VERSUS ACTUAL:') &&
+    !normalizedVideoSevenPacket.includes('**EXPECTED VERSUS ACTUAL:**'),
+  'Harmless Video 7 packet formatting still blocks generation.'
 );
 assert(
-  normalizeVideoSevenReturnPacket(validVideoSevenPacket.replace(/^FALL:.*$/m, '')) === '',
-  'Video 7 packet normalization fabricated a missing journey anchor.'
+  normalizeVideoSevenReturnPacket(validVideoSevenPacket.replace(/MOMENT THAT SHOWS IT NOW:[\s\S]*?(?=RESERVED RETURN:)/, '')) === '',
+  'Video 7 packet normalization fabricated a missing heading.'
 );
+{
+  const spineContext = [
+    'ONBOARDING DATA:',
+    '- Why I am here: Why I keep hiding good work behind other people.',
+    '',
+    'VIDEO 1 FINAL SCRIPT:',
+    '[HOOK]\nh\n\n[OPEN LOOP]\nol\n\n[MEAT]\nI sat at my kitchen table staring at the phone before deleting take three.\n\n[CONCLUSION]\nc\n\n[CTA]\nfollow',
+    '',
+    'CURRENT VIDEO 2 JOURNEY DIRECTION (private planning context only):',
+    'The years at the supplement counter.'
+  ].join('\n');
+  const spine = extractSeriesSpine(spineContext, 2, 2);
+  assert(spine.includes('Why I keep hiding good work') && spine.includes('kitchen table'), 'extractSeriesSpine must carry series theme and prior chapter moments.');
+  assert(buildEpisodeArchitectSource(spineContext, 2, 2).includes('SERIES SPINE:'), 'buildEpisodeArchitectSource must include SERIES SPINE.');
+}
 [
   'The current Journey Direction and current-video answers are authoritative.',
-  'Do not return a checklist, montage, collection of examples, or several adjacent arguments.'
+  'Do not return a checklist, montage, collection of examples, or several adjacent arguments.',
+  'CALLBACK:',
+  'distinct setting'
 ].forEach(requirement => {
   assert(EPISODE_ARCHITECT_SYSTEM.includes(requirement), 'Shared episode architect is missing: ' + requirement);
 });
@@ -375,9 +371,8 @@ assert(
   'The browser prompt engine is missing current-video source ownership.'
 );
 assert(
-  engineSource.includes('The viewer hears this before the Meat. Make it independently intelligible') &&
-    engineSource.includes('Never rely on an antecedent that appears only in private context or later Meat.'),
-  'The dedicated Open Loop Studio still permits private-context shorthand.'
+  engineSource.includes('Give a stranger the minimum subject or conflict they need to feel the question, in plain words, since they hear this before the Meat.'),
+  'The dedicated Open Loop Studio must make its question clear to a stranger.'
 );
 assert(
   generationSource.includes("REGENERATION REQUIREMENT: Follow the active Video 7 blueprint\\'s guidance for this section") &&
@@ -483,33 +478,6 @@ assert(
     (architectSource.match(new RegExp(currentDirection.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1,
   'The shared episode architect source loses continuity or duplicates the current Journey Direction inside a prior script.'
 );
-// Video 1 Meat is held to the blueprint's 110-140 words, and any failed edit keeps the script.
-const longMeatScript = '[HOOK]\nA hook.\n\n[OPEN LOOP]\nA loop.\n\n[MEAT]\n' + 'word '.repeat(200).trim() + '\n\n[CONCLUSION]\nA landing.\n\n[CTA]\nFollow along.';
-const editedMeat = await tightenVideoOneMeat(longMeatScript, async () => 'kept '.repeat(125).trim());
-assert(
-  editedMeat.includes('kept kept') && !editedMeat.includes('word word') &&
-    ['A hook.', 'A loop.', 'A landing.', 'Follow along.'].every(part => editedMeat.includes(part)),
-  'The Video 1 Meat edit must replace only the Meat.'
-);
-// A first cut that misses the range gets a second pass told the real number.
-const editorCalls = [];
-const secondPass = await tightenVideoOneMeat(longMeatScript, async (system, request) => {
-  editorCalls.push(request);
-  return 'kept '.repeat(editorCalls.length === 1 ? 165 : 130).trim();
-});
-assert(
-  editorCalls.length === 2 && editorCalls[1].includes('The MEAT is 165 words') &&
-    (secondPass.match(/kept/g) || []).length === 130,
-  'A Video 1 Meat edit that misses the range must get a second pass with the real word count.'
-);
-// A cut that improves but never reaches the range is still better than the original.
-const partialCut = await tightenVideoOneMeat(longMeatScript, async () => 'kept '.repeat(165).trim());
-assert((partialCut.match(/kept/g) || []).length === 165, 'A partial Video 1 Meat cut must be kept.');
-for (const badEdit of [async () => 'kept '.repeat(40).trim(), async () => 'kept '.repeat(205).trim(), async () => '[CTA] rewritten', async () => { throw new Error('model down'); }]) {
-  assert(await tightenVideoOneMeat(longMeatScript, badEdit) === longMeatScript, 'A failed Video 1 Meat edit must keep the finished script.');
-}
-const fittingMeatScript = '[HOOK]\nA hook.\n\n[MEAT]\n' + 'word '.repeat(130).trim();
-assert(await tightenVideoOneMeat(fittingMeatScript, async () => { throw new Error('must not be called'); }) === fittingMeatScript, 'A Meat already in range must not be edited.');
 
 // David, 2026-11-06: Video 1's brief is its onboarding answers alone, and Part 1 of the story
 // stays in the background once. Another session reversed this on 2026-11-14 and rewrote this
@@ -572,21 +540,26 @@ assert(generationSource.includes('MEAT opens by telling them the situation in pl
 assert(generationSource.includes('Open with the situation a stranger needs in plain words'), 'The architect plan must begin with the situation.');
 assert(published.prompt.includes('Open the MEAT by putting a stranger in the situation in plain words'), 'The standalone rule must open the Meat on the situation.');
 assert((generationSource.match(/Open on the situation in plain words/g) || []).length === 2, 'The Video 3 and 6 stage plans must open on the situation.');
-// The later deleting passes must not undo it.
-for (const video of [1, 3]) {
-  let trimSystem = '';
-  await tightenMeat('[HOOK]\nA hook.\n\n[MEAT]\n' + 'word '.repeat(400).trim(), video, async system => { trimSystem = system; return 'kept '.repeat(130).trim(); });
-  assert(trimSystem.includes('Never delete or blur the sentence that tells a stranger the situation'), 'The Video ' + video + ' Meat trim must keep the setup sentence.');
-}
 assert(addWriterContract('X', 3).includes('Near the start of the MEAT, tell a stranger the situation'), 'The writer must set up the situation near the start of the Meat.');
 
-// A thin idea cannot be padded to fill a video: Videos 2-6 are held to the blueprint's range.
-const storyScript = '[HOOK]\nA hook.\n\n[OPEN LOOP]\nA loop.\n\n[MEAT]\n' + 'word '.repeat(330).trim() + '\n\n[CONCLUSION]\nA landing.\n\n[CTA]\nFollow along.';
-const storyEdited = await tightenMeat(storyScript, 2, async () => 'kept '.repeat(280).trim());
-assert((storyEdited.match(/kept/g) || []).length === 280, 'Video 2 must be held to its whole-script range.');
-const storyFitting = '[HOOK]\nA hook.\n\n[MEAT]\n' + 'word '.repeat(250).trim();
-assert(await tightenMeat(storyFitting, 5, async () => { throw new Error('must not be called'); }) === storyFitting, 'A Meat inside the range must not be edited.');
-assert(generationSource.includes('const deliveredContent = finalContent;') && !generationSource.includes("measureStage(timings, 'meat-edit'"), 'David, 2026-11-16: no length trim runs for now.');
+// Phase 10 cleanup: July Level 2 routers and unused trim editors are removed from api/generate.js.
+for (const deadSymbol of [
+  'prepareLevelTwoVideoOneMaterial',
+  'prepareLevelTwoEpiphanyMaterial',
+  'prepareLevelTwoVideoFourMaterial',
+  'prepareLevelTwoVideoFiveMaterial',
+  'L2V1_MATERIAL_ROUTER_SYSTEM',
+  'L2V3_MATERIAL_ROUTER_SYSTEM',
+  'L2V4_MATERIAL_ROUTER_SYSTEM',
+  'L2V5_MATERIAL_ROUTER_SYSTEM',
+  'L2V6_MATERIAL_ROUTER_SYSTEM',
+  'tightenMeat',
+  'tightenVideoOneMeat',
+  'MEAT_EDITOR_RULES'
+]) {
+  assert(!generationSource.includes(deadSymbol), 'Phase 10 cleanup missed dead symbol in api/generate.js: ' + deadSymbol);
+}
+assert(generationSource.includes('const deliveredContent = finalContent;') && !generationSource.includes("measureStage(timings, 'meat-edit'"), 'No length trim runs.');
 
 // Phase 4, second pass, 2026-11-21: the member's direction reaches the writer as facts, since
 // removing it broke continuity across the series. The blind draft for Videos 3 and 6 removes it,
@@ -794,17 +767,64 @@ console.log('Story architecture checks passed for all 14 video paths and both qu
   assert(gen.episodeArchitectSystem(4, 1).includes('Midpoint Orientation') && !gen.episodeArchitectSystem(4, 1).includes('Ordeal Cliff'), 'Level 1 Video 4 must be planned from the Level 1 section, not Level 2\'s.');
   assert(gen.episodeArchitectSystem(4, 2, 'x <l2_v4_rules>DRAFT SENTINEL</l2_v4_rules> y').includes('DRAFT SENTINEL'), 'The Prompt Tester\'s draft blueprint must reach the planner.');
   assert(gen.EPISODE_ARCHITECT_SYSTEM.includes('THE MOMENT is the one scene this video lives in') && gen.EPISODE_ARCHITECT_SYSTEM.includes('build the scene yourself'), 'The planner must choose one moment and build the scene when notes are thin.');
-  // The writer is told what to do: one story, connected Meat, a lead-in to the Conclusion, the video's tone.
-  for (const part of ['ONE STORY', 'CONNECTED MEAT', 'CONCLUSION LEAD-IN', 'TONE', 'MODEL OF FORM']) {
+  // Phase 7: Seamless Rule, positive voice cues, Myers/Pargin tones, zero em dashes, 270-360 range, 7 models of form.
+  const promptText = engine.publishedPrompt().prompt;
+  assert(!promptText.includes('\u2014'), 'Phase 7: blueprints.txt must contain zero em dashes.');
+  assert(
+    promptText.includes('Follow David\'s Seamless Rule') &&
+      promptText.includes('270-360 words for Videos 2 through 7, untrimmed') &&
+      promptText.includes('Sound like David\'s own best voice'),
+    'Phase 7: global rules must carry Seamless Rule, David\'s positive voice cadence, and 270-360 untrimmed range.'
+  );
+  for (const level of [1, 2]) {
+    const v1 = engine.buildSystemPrompt(promptText, level, 1);
+    const v3 = engine.buildSystemPrompt(promptText, level, 3);
+    const v6 = engine.buildSystemPrompt(promptText, level, 6);
+    assert(v1.includes('Elyse Myers') && v1.includes('voice memo'), `Phase 7: Level ${level} V1 must use Elyse Myers voice-memo tone description.`);
+    assert(v3.includes('Pargin tone') && v3.includes('hidden'), `Phase 7: Level ${level} V3 must use Pargin tone description.`);
+    assert(v6.includes('Pargin tone') && v6.includes('quiet'), `Phase 7: Level ${level} V6 must use Pargin tone description.`);
+  }
+  // The writer is told what to do: one story, connected Meat, David's voice, a lead-in to the Conclusion, the video's tone, and a per-video model of form.
+  for (const part of ['ONE STORY', 'CONNECTED MEAT', 'DAVID\'S VOICE', 'CONCLUSION LEAD-IN', 'TONE', 'LENGTH', 'MODEL OF FORM']) {
     assert(gen.SCRIPT_FORM_CONTRACT.includes(part), 'The writer\'s form contract lost: ' + part);
   }
-  assert(engine.validateOutput('[HOOK]\nA hook for you.\n\n[OPEN LOOP]\nWhy did it happen that way for me then?\n\n' + gen.SCRIPT_FORM_CONTRACT.slice(gen.SCRIPT_FORM_CONTRACT.indexOf('[MEAT]')) + '\n\n[CTA]\nIf you know that feeling, follow my 7 Video Challenge because the next part is where it broke.', 2, 1, '', engine.publishedPrompt().prompt).issues.filter(i => /banned|false-balance/i.test(i)).length === 0, 'The model of form must itself obey the banned list.');
+  assert(typeof gen.scriptFormContract === 'function' && gen.SCRIPT_FORM_MODELS && Object.keys(gen.SCRIPT_FORM_MODELS).length === 7, 'Phase 7: must define 7 distinct models of form.');
+  const modelBodies = new Set();
+  assert(gen.SCRIPT_FORM_MODELS[1].includes('OPENING DECLARATION'), 'Phase 7: Video 1 model of form must include the mandatory opening declaration.');
+  for (let video = 1; video <= 7; video++) {
+    const contract = gen.scriptFormContract(video);
+    assert(contract.includes('MODEL OF FORM (Video ' + video + ':') && !contract.includes('\u2014'), 'Phase 7: video ' + video + ' model header or em-dash check failed.');
+    const modelBody = gen.SCRIPT_FORM_MODELS[video];
+    assert(modelBody && modelBody.includes('[MEAT]') && modelBody.includes('[CONCLUSION]') && modelBody.includes('[CTA]'), 'Phase 7: video ' + video + ' model must show [MEAT], [CONCLUSION], and [CTA].');
+    modelBodies.add(modelBody);
+    const spokenBody = modelBody.slice(modelBody.indexOf('[MEAT]'));
+    const sampleScript = '[HOOK]\nA stranger might stop scrolling for a moment right here.\n\n[OPEN LOOP]\nWhy would that one afternoon shift how my work held up afterward?\n\n' + spokenBody;
+    const issues = engine.validateOutput(sampleScript, video, video === 1 ? 1 : 2, '', promptText).issues.filter(
+      i => /banned|false-balance|em dash|cta|because/i.test(i)
+    );
+    assert(issues.length === 0, 'Phase 7 model ' + video + ' failed validation: ' + issues.join(' | '));
+  }
+  assert(modelBodies.size === 7, 'Phase 7: all 7 models of form must be distinct.');
   // The next part is context. The blueprint decides what a CTA reveals.
   const next = gen.nextPartLine('NEXT PART OF THE SERIES (private; it is not part of this chapter, so never plan, tell, or hint at it here): The day it ended.');
   assert(next.includes('The active video blueprint decides what this CTA may reveal') && !next.includes('give that coming event in plain words'), 'The next-part line must not tell the CTA to announce the event.');
-  // Hooks speak to the viewer and carry no story details.
-  assert(engine.HOOK_STUDIO_SYSTEM.includes('speaks straight to the viewer') && engine.HOOK_STUDIO_SYSTEM.includes('Use no names, dates, places, objects, quotations, or events from the script') && engine.HOOK_STUDIO_SYSTEM.includes('this is going to feel uncomfortably familiar'), 'The hook step must use the 2026 direct-to-viewer patterns.');
-  assert(engine.HOOK_JUDGE_SYSTEM.includes('Fail a Hook that depends on a story detail'), 'The hook judge must reject story-detail hooks.');
+  // Phase 5, David 2026-11-25: each video has a job and its hook serves that job. The job is the HOOK
+  // beat in the video's own section; there is no global recipe.
+  for (const level of [1, 2]) {
+    const beats = [1, 2, 3, 4, 5, 6, 7].map(video => engine.videoHookBeat(engine.buildSystemPrompt(engine.publishedPrompt().prompt, level, video)));
+    assert(beats.every(Boolean) && new Set(beats).size === 7, 'Every video must give its hook its own job, in its own section.');
+    for (let video = 1; video <= 7; video++) {
+      const system = engine.buildSystemPrompt(engine.publishedPrompt().prompt, level, video);
+      const message = engine.hookStudioMessage({ script: '[HOOK]\nh\n\n[OPEN LOOP]\no\n\n[MEAT]\nMEAT SENTINEL.\n\n[CONCLUSION]\nCONCLUSION SENTINEL.\n\n[CTA]\nc', systemPrompt: system, userMessage: '', level, video });
+      assert(message.includes(beats[video - 1]) && message.includes('CONCLUSION SENTINEL') && message.includes('MEAT SENTINEL'), 'The hook writer gets its own video\'s job and the whole story.');
+    }
+  }
+  const hookText = engine.HOOK_STUDIO_SYSTEM + engine.extractTaggedSection(engine.publishedPrompt().prompt, 'hook_rule');
+  assert(!/\[[a-z]/i.test(hookText.replace(/\{[^}]*\}/g, '')) && !/Hook: "|Report: "|short beats|shorter is better/i.test(hookText), 'The hook prompt holds no shapes and no example sentences to copy.');
+  assert(hookText.includes('never tell them what they do, why they do it, or how they feel') && engine.HOOK_STUDIO_SYSTEM.includes('not from the story\'s events') && hookText.includes('one complete, connected sentence'), 'David\'s hook rules: no attack or assumption, no story scenes, complete sentences.');
+  assert(engineSource.includes('You are scrolling on your phone') && engineSource.includes('You choose the winning hook') && typeof engine.hookKindsForVideo === 'function', 'Restored cold listener, judge, and per-video hook kinds must be active.');
+  assert(engine.unsupportedHookFigures('I hid it for nineteen years.', 'I worked there for 19 years.').length === 0 && engine.unsupportedHookFigures('I wish I knew at twenty-five.', 'I was fifty.').length === 1 && engine.unsupportedHookFigures('In a decade of work.', 'I work hard.').length === 1 && engine.unsupportedHookFigures('I said it three times.', '').length === 0, 'A hook figure the member never gave must be caught.');
+  assert(engine.sameHook('I almost deleted the one video my daughter actually asked me to send.', 'I almost deleted the video my daughter asked me to keep.') && !engine.sameHook('Do you ever nod along at work?', 'I told my father I was fine waiting tables.'), 'A hook repeated inside a series must be recognized.');
   // Invented story detail is allowed; made-up numbers and results are not.
   const v4 = text => engine.validateOutput('[HOOK]\nA hook for you.\n\n[OPEN LOOP]\nWould one person treat my story like it mattered then?\n\n[MEAT]\n' + text + '\n\n[CONCLUSION]\nA man asked me about it.\n\n[CTA]\nIf you know that feeling, follow me because this is video 4 of 7 in my 7 Video Challenge and the next part is where I lose it.', 4, 2, '', engine.publishedPrompt().prompt).issues.filter(i => /unsupported precise detail/.test(i)).length;
   assert(v4('Mine had already eaten two weeks, and a few weeks later it was done.') === 0, 'Invented time details must be allowed in Level 2 Video 4.');
@@ -930,3 +950,338 @@ console.log('Phase 3 checks: sentence-level repair touches only flagged sentence
   assert(oneStep === 1, 'Only Videos 3 and 6 are drafted in two steps.');
 }
 console.log('Phase 4 checks: the two-step epiphany and the separate CTA step behave as designed.');
+
+// Phase 5, 2026-11-21: the hook is chosen first, from both kinds of hook, without repeating an
+// earlier video's shape; the open loop is then written from it.
+{
+  const vm = await import('node:vm');
+  const engine = (await import('../api/_lib/prompt-engine.js'));
+  const { earlierSeriesHooks, finalizeScriptHook, finalizeScriptOpenLoop, buildSystemPrompt: focus5, publishedPrompt: pub5 } = engine.default || engine;
+  const sandbox = { window: {} };
+  vm.runInNewContext(readFileSync(new URL('../js/script-prompt-engine.js', import.meta.url), 'utf8'), sandbox);
+  const five = (hook) => '[HOOK]\n' + hook + '\n\n[OPEN LOOP]\nol\n\n[MEAT]\nm\n\n[CONCLUSION]\nc\n\n[CTA]\nfollow';
+  const request = sandbox.window.SISPromptEngine.buildUserMessage({ level: 1, video: 3, onboardingLines: ['- Name: X'], previousVideos: [
+    // As the app sends them: labels stripped by canonicalScript.
+    { video: 1, mode: 'extended', answers: [], script: sandbox.window.SISPromptEngine.canonicalScript(five('FIRST HOOK SENTINEL.'), 1, 'Hi, my name is X.') },
+    { video: 2, mode: 'easy', easyAnswer: '', answers: [], script: sandbox.window.SISPromptEngine.canonicalScript(five('SECOND HOOK SENTINEL.'), 2, '') }
+  ], currentMode: 'easy', currentEasyAnswer: 'x', currentAnswers: [], currentJourneyDirection: 'd' });
+  const earlier = earlierSeriesHooks(request);
+  assert(earlier.length === 2 && earlier[0].includes('FIRST HOOK SENTINEL') && earlier[1].startsWith('Video 2:'), 'The Hook Studio must read the earlier videos\' hooks from the request.');
+  const systemPrompt = focus5(pub5().prompt, 1, 3);
+  const story = '[HOOK]\nProvisional.\n\n[OPEN LOOP]\nProvisional open loop.\n\n[MEAT]\nI believed it thirty years. I read a poem off a napkin at my niece\'s wedding, it took ninety seconds, and a stranger asked to keep it.\n\n[CONCLUSION]\nGood enough is what you find out after you go.\n\n[CTA]\nIf that is you, follow along with my 7 Video Challenge, because the next video is where I try it on purpose.';
+  const seen = [];
+  const hooked = await finalizeScriptHook({ script: story, systemPrompt, userMessage: 'PREPARED', seriesContext: request, level: 1, video: 3, provisionalOpenLoop: true, callModel: async (system, user) => {
+    seen.push({ system, user });
+    if (/Hook Studio/.test(system)) return JSON.stringify({ candidates: ['I believed you had to be good first for thirty years until a room proved it wrong in ninety seconds.', 'If you are waiting to feel ready, this is going to feel familiar.', 'Most people think I am shy, yet they do not see the poems.', 'You have been told to get good first, and it is costing you the room.', 'I told myself I would read one when I felt ready thirty years ago.', 'Have you ever kept a gift you made hidden from the people you love?'] });
+    if (/scrolling on your phone/.test(system)) {
+      const n = (String(user).match(/^\d+\. /gm) || []).length;
+      return JSON.stringify({ lines: Array.from({ length: n }, (_, i) => ({ number: i + 1, heard: 'clear hook', lost: false, accuses: false })), order: Array.from({ length: n }, (_, i) => i + 1) });
+    }
+    return JSON.stringify({ pass: true, hook: 'I believed you had to be good first for thirty years until a room proved it wrong in ninety seconds.', reason: 'carries the job' });
+  } });
+  const studio = seen.find(call => /Hook Studio/.test(call.system));
+  assert(studio.user.includes('TONE: Pargin tone with gravity and zero heaviness') && studio.user.includes('Video 1: FIRST HOOK SENTINEL.') && studio.user.includes('Good enough is what you find out after you go.') && studio.user.includes('I read a poem off a napkin'), 'The Hook Studio must get the tone, the earlier hooks, and the finished story.');
+  assert(hooked.includes('[HOOK]\nI believed you had to be good first'), 'The chosen hook goes into the script.');
+  const loopCalls = [];
+  await finalizeScriptOpenLoop({ script: hooked, systemPrompt, userMessage: 'PREPARED', level: 1, video: 3, callModel: async (system, user) => {
+    loopCalls.push({ system, user });
+    if (/Open Loop Architect/.test(system)) return JSON.stringify({ answer_kind: 'REFRAME', retention_question: 'What did the stranger asking to keep it prove about waiting?', conclusion_answer: 'Good enough is found by going.', meat_boundary: 'The reading and the request.', known_before_payoff: 'She read it unready.', quarantined_details: [] });
+    return JSON.stringify({ open_loop: 'I had a whole rule about getting good first, and that night I broke it with my hands shaking. What I could not explain on the drive home was why the rule had stopped making any sense.' });
+  } });
+  assert(loopCalls.every(call => call.user.includes('I believed you had to be good first')), 'The open loop architect and writer must both see the chosen hook.');
+  assert(!engine.default?.OPEN_LOOP_WRITER_SYSTEM?.includes('independent from the HOOK') && !engineSource.includes('The OPEN LOOP is independent from the HOOK') && !engineSource.includes('independent from the Hook'), 'The open loop is no longer independent from the hook.');
+  assert(!engine.extractTaggedSection(engine.publishedPrompt().prompt, 'episode_architecture_rule').includes('Open Loop remains an independent'), 'Episode architecture rule no longer says the Open Loop is independent.');
+}
+{
+  assert(engineSource.includes("repeatedSectionPhrase(sections.HOOK, openLoop, 6)"), 'An open loop that copies its hook must be rewritten.');
+  const engine = (await import('../api/_lib/prompt-engine.js'));
+  const listenerAndJudge = (handler) => async (system, user) => {
+    if (system === engine.HOOK_LISTENER_SYSTEM) {
+      const count = (String(user).match(/^\d+\. /gm) || []).length;
+      return JSON.stringify({
+        lines: Array.from({ length: count }, (_, i) => ({ number: i + 1, heard: 'clear tension', lost: false, accuses: false })),
+        order: Array.from({ length: count }, (_, i) => i + 1)
+      });
+    }
+    if (system === engine.HOOK_JUDGE_SYSTEM) {
+      const first = (String(user).match(/^HOOK CANDIDATES:\n1\. ([^\n]+)/m) || [])[1] || '';
+      return JSON.stringify({ pass: true, hook: first.trim(), reason: 'chosen cleanly' });
+    }
+    return handler(system, user);
+  };
+  const run = async replies => {
+    const seen = [];
+    const hook = await engine.generateFinalHook({
+      script: '[HOOK]\nx\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI read a poem at a wedding.\n\n[CONCLUSION]\nGood enough comes after.\n\n[CTA]\nFollow along with my 7 Video Challenge.',
+      systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 1, 3),
+      userMessage: '',
+      level: 1,
+      video: 3,
+      provisionalOpenLoop: true,
+      callModel: listenerAndJudge(async system => { seen.push(system); return JSON.stringify({ candidates: replies[seen.length - 1] }); })
+    });
+    return { hook, calls: seen.length };
+  };
+  const first = await run([['I believed it for [the years].', 'Have you ever kept a letter you wrote in a drawer?', 'Being careful can be a way to hide.']]);
+  assert(first.hook === 'Have you ever kept a letter you wrote in a drawer?' && first.calls === 1, 'The first clean hook goes straight to listener/judge with one writer call, and an unfilled bracket never does.');
+  const reworded = await run([['Have you ever kept something in a drawer?'], ['Have you ever kept a letter you wrote in a drawer?']]);
+  assert(reworded.hook === 'Have you ever kept a letter you wrote in a drawer?' && reworded.calls === 2, 'When every hook has a banned word, they are reworded once.');
+
+  // Phase 5 keep_shut check: skip a hook candidate that leaks a story-specific scene item.
+  let keepShutStudioCalls = 0;
+  const keepShutHook = await engine.generateFinalHook({
+    script: '[HOOK]\nx\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI stood near an electrical panel with my apprentice.\n\n[CONCLUSION]\nAsking early keeps everyone safe.\n\n[CTA]\nFollow along with my 7 Video Challenge.',
+    systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 2, 3),
+    userMessage: '',
+    level: 2,
+    video: 3,
+    provisionalOpenLoop: true,
+    callModel: listenerAndJudge(async () => {
+      keepShutStudioCalls++;
+      return JSON.stringify({
+        notes: { keep_shut: ['electrical panel'] },
+        candidates: [
+          'The rule that almost hurt my apprentice started right in front of an electrical panel.',
+          'Have you ever pretended to know an answer at work because asking felt like admitting you did not belong?'
+        ]
+      });
+    })
+  });
+  assert(keepShutStudioCalls === 1 && keepShutHook === 'Have you ever pretended to know an answer at work because asking felt like admitting you did not belong?', 'Hook Studio must skip candidates that leak keep_shut details without an extra studio call.');
+
+  // Phase 5 Open Loop quarantine check: writer never gets READ-ONLY CONCLUSION, and quarantined details trigger rewrite.
+  const openLoopCalls = [];
+  const cleanOpenLoop = await engine.generateFinalOpenLoop({
+    script: '[HOOK]\nHave you ever pretended to know an answer at work because asking felt like admitting you did not belong?\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI was on a morning job with my apprentice. He stepped toward the breaker box without asking.\n\n[CONCLUSION]\nKenny later told me why he stayed silent.\n\n[CTA]\nFollow along because this is video 3 of 7 and next comes the test.',
+    systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 2, 3),
+    userMessage: '',
+    level: 2,
+    video: 3,
+    callModel: async (system, user) => {
+      openLoopCalls.push({ system, user });
+      if (system === engine.OPEN_LOOP_ARCHITECT_SYSTEM) {
+        return JSON.stringify({
+          answer_kind: 'REFRAME',
+          retention_question: 'Why did asking a safety question feel riskier than guessing?',
+          conclusion_answer: 'Silence protects pride while putting the crew at risk.',
+          meat_boundary: 'Stop before the near-miss.',
+          known_before_payoff: 'My apprentice stood quietly at the breaker box instead of asking.',
+          quarantined_details: ['Kenny']
+        });
+      }
+      assert(!user.includes('READ-ONLY CONCLUSION:'), 'openLoopWriterMessage must not expose READ-ONLY CONCLUSION.');
+      if (openLoopCalls.length === 2) {
+        return JSON.stringify({ open_loop: 'My apprentice Kenny stood quietly by the breaker box on an ordinary Tuesday morning. Why did asking a simple question feel harder than guessing in front of the crew?' });
+      }
+      assert(user.includes('quarantined detail "Kenny"'), 'generateFinalOpenLoop must flag leaked quarantined details on retry.');
+      return JSON.stringify({ open_loop: 'My new apprentice stood quietly by the breaker box on an ordinary Tuesday morning. Why did asking a simple question feel harder than guessing in front of the crew?' });
+    }
+  });
+  assert(openLoopCalls.length === 3 && !cleanOpenLoop.includes('Kenny'), 'Open Loop writer must reject and rewrite leaked quarantined_details.');
+
+  // Phase 5 dangling pronoun, Do-you-ever, and multi-sentence rejection checks.
+  const danglingRejected = await engine.generateFinalHook({
+    script: '[HOOK]\nx\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI kept folding a poem for my mom.\n\n[CONCLUSION]\nI waited too long.\n\n[CTA]\nFollow along with my 7 Video Challenge.',
+    systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 1, 5),
+    userMessage: '',
+    level: 1,
+    video: 5,
+    provisionalOpenLoop: true,
+    callModel: listenerAndJudge(async () => JSON.stringify({
+      candidates: [
+        'I told myself one more fix and then I would show her.',
+        'Do you ever tell your mom you will read the poem next Sunday?',
+        'She waited by the window. I kept my purse closed.',
+        'I carried my mother\'s poem into her room every Sunday and still went home with it folded in my purse.'
+      ]
+    }))
+  });
+  assert(danglingRejected.startsWith('I carried my mother\'s poem'), 'Dangling "her", "Do you ever...", and choppy multi-sentence fragments must all be skipped.');
+
+  // Phase 5 per-video hookKindsForVideo specialization check.
+  for (let v = 1; v <= 7; v++) {
+    const kinds = engine.hookKindsForVideo(v);
+    assert(kinds.includes('ONE complete, connected sentence'), `Video ${v} hook kinds must enforce single connected sentence.`);
+    if (v === 3 || v === 6) assert(kinds.includes('POSITION (two):'), `Video ${v} must emphasize POSITION challenges.`);
+    if (v === 7) assert(kinds.includes('WILD CARD (one):'), 'Video 7 must include a full-circle wild card.');
+  }
+
+  // Phase 5 token savings & banned-word-only Open Loop fast-path check.
+  const fastPathCalls = [];
+  const fastPathLoop = await engine.generateFinalOpenLoop({
+    script: '[HOOK]\nHave you ever kept your favorite poems hidden in a shoebox so coworkers would stop asking?\n\n[OPEN LOOP]\ny\n\n[MEAT]\nEvery morning I sat at the reception counter and tucked my notebook behind the paper trays.\n\n[CONCLUSION]\nI refused to call myself a writer.\n\n[CTA]\nFollow along because this is video 2 of 7.',
+    systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 1, 2),
+    userMessage: '',
+    level: 1,
+    video: 2,
+    callModel: async (system, user) => {
+      fastPathCalls.push({ system, user });
+      if (system === engine.OPEN_LOOP_ARCHITECT_SYSTEM) {
+        assert(!user.includes('VISIBLE SCRIPT STYLE PACKET:'), 'openLoopArchitectMessage must omit VISIBLE SCRIPT STYLE PACKET to save ~2k tokens.');
+        return JSON.stringify({
+          answer_kind: 'REFRAME',
+          retention_question: 'Why did I refuse to let that hidden work count?',
+          conclusion_answer: 'I kept it hidden so I would not risk being judged.',
+          meat_boundary: 'Stop before the refusal.',
+          known_before_payoff: 'I worked at a desk and hid my notebook in a drawer.',
+          quarantined_details: ['called myself a writer']
+        });
+      }
+      if (system === engine.OPEN_LOOP_WRITER_SYSTEM) {
+        return JSON.stringify({ open_loop: 'I worked at a desk for ten years, and the one thing I actually liked stayed hidden in a drawer. Why did I refuse to let it count?' });
+      }
+      if (/fix single sentences/.test(system)) {
+        return JSON.stringify({ replacements: { 1: 'I worked at a desk for ten years, and the one craft I actually liked stayed hidden in a drawer.' } });
+      }
+      throw new Error('Unexpected call in Open Loop banned-word fast-path: ' + system);
+    }
+  });
+  assert(fastPathCalls.length === 3 && fastPathLoop.includes('the one craft I actually liked') && !fastPathLoop.includes('thing'), 'Banned-word-only Open Loop must route to 1 repairVoiceSentences call without triggering a second writer or mechanical call.');
+
+  // Phase 5 DeepSeek-trap checks across all 14 videos.
+  const dummyScript = '[HOOK]\nx\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI worked at a desk.\n\n[CONCLUSION]\nI waited.\n\n[CTA]\nFollow along because this is video 1 of 7.';
+  for (const level of [1, 2]) {
+    for (let video = 1; video <= 7; video++) {
+      const sp = engine.buildSystemPrompt(engine.publishedPrompt().prompt, level, video);
+      const msg = engine.hookStudioMessage({ script: dummyScript, systemPrompt: sp, userMessage: '', level, video });
+      const head = msg.slice(0, msg.indexOf('BANNED TERMS:'));
+      assert(!/\bsomething\b/i.test(head), `Level ${level} Video ${video} Hook Studio prompt leaks banned "something".`);
+      assert(!/one stoplight|the scene is sensory|giving advice, not making videos/i.test(head), `Level ${level} Video ${video} Hook Studio tone leaks Meat sample directions.`);
+    }
+  }
+  const writerPrompt = engine.openLoopWriterMessage({
+    script: dummyScript,
+    systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 1, 2),
+    level: 1,
+    video: 2
+  }, {
+    answerKind: 'REFRAME',
+    retentionQuestion: 'Why did I keep hiding the work?',
+    conclusionAnswer: 'SECRET_ANSWER_SHOULD_NOT_APPEAR',
+    meatBoundary: 'Stop before the turn.',
+    knownBeforePayoff: 'I kept my notebook in a drawer.',
+    quarantinedDetails: []
+  });
+  assert(!writerPrompt.includes('CONCLUSION ANSWER') && !writerPrompt.includes('SECRET_ANSWER_SHOULD_NOT_APPEAR'), 'openLoopWriterMessage must omit CONCLUSION ANSWER.');
+
+  // Reject dangling "If you..., I..." grammar split.
+  const noDanglingIfI = await engine.generateFinalHook({
+    script: '[HOOK]\nx\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI waited at work.\n\n[CONCLUSION]\nWaiting cost me.\n\n[CTA]\nFollow along with my 7 Video Challenge.',
+    systemPrompt: engine.buildSystemPrompt(engine.publishedPrompt().prompt, 2, 2),
+    userMessage: '',
+    level: 2,
+    video: 2,
+    provisionalOpenLoop: true,
+    callModel: listenerAndJudge(async () => JSON.stringify({
+      candidates: [
+        'If you keep sorting out real messes at work, I overlooked my own best strength the same way.',
+        'Have you ever stayed hidden behind a sensible job while the talent people ask for gathers dust in a drawer?'
+      ]
+    }))
+  });
+  assert(noDanglingIfI.startsWith('Have you ever stayed hidden'), 'generateFinalHook must reject "If you..., I..." and pass the sharp recognition act.');
+}
+console.log('Phase 5 checks: the job in each section drives its hook, and the open loop is written from it.');
+
+// Phase 8: intake paths (Easy-mode thin answers -> concrete MOMENT, older maps -> RAW STORY FACTS, member-corrected MOMENT).
+{
+  const gen = await import('../api/generate.js');
+  assert(
+    gen.EPISODE_ARCHITECT_SYSTEM.includes('THIN EASY ANSWERS & OLDER STORY MAPS') &&
+      gen.EPISODE_ARCHITECT_SYSTEM.includes('MEMBER CORRECTIONS'),
+    'Phase 8: planner system prompt must instruct turning thin Easy answers and raw map facts into one concrete MOMENT and honoring member corrections.'
+  );
+  const sampleSheet = [
+    'CURATED EPISODE ARCHITECTURE:',
+    'THE MOMENT: At dusk in a small corner hardware store, a customer stared at two off-white paint squares.',
+    'THE TURN: The fluorescent light lied.'
+  ].join('\n');
+  assert(
+    gen.extractBuildSheetMoment(sampleSheet) === 'At dusk in a small corner hardware store, a customer stared at two off-white paint squares.',
+    'Phase 8: extractBuildSheetMoment must extract THE MOMENT cleanly.'
+  );
+  const v7Sheet = [
+    'EXPECTED VERSUS ACTUAL: I expected quick mastery.',
+    'MOMENT THAT SHOWS IT NOW: Yesterday morning I swept cedar curls off the workbench and checked two tenon joints.',
+    'RESERVED RETURN: Staying with rough work beats waiting.'
+  ].join('\n');
+  assert(
+    gen.extractBuildSheetMoment(v7Sheet) === 'Yesterday morning I swept cedar curls off the workbench and checked two tenon joints.',
+    'Phase 8: extractBuildSheetMoment must extract Video 7 MOMENT THAT SHOWS IT NOW cleanly.'
+  );
+  const rawFactsBrief = gen.extractCurrentVideoBrief(
+    'CURRENT VIDEO 4 JOURNEY DIRECTION (private planning context only):\nThe library Thursday reading.\n\nCURRENT VIDEO 4 RAW STORY FACTS (from earlier story map; treat these as the member\'s raw facts and build one concrete MOMENT from them):\nGoing to the library open mic every month.',
+    4
+  );
+  assert(
+    rawFactsBrief.includes('CURRENT VIDEO 4 RAW STORY FACTS') && rawFactsBrief.includes('Going to the library open mic every month.'),
+    'Phase 8: extractCurrentVideoBrief must preserve RAW STORY FACTS from older maps.'
+  );
+}
+console.log('Phase 8 checks: slim AI prompt intake, RAW STORY FACTS for older maps, and inspectable/editable MOMENT hold.');
+
+// Phase 11 hardening: catch 5-word Hook copies, 6-word Open Loop copies, vague stand-ins in hooks, and "because" before "follow" in CTAs.
+{
+  const engine = await import('../api/_lib/prompt-engine.js');
+  const promptText = engine.publishedPrompt().prompt;
+  const badCta = engine.validateOutput(
+    "[HOOK]\nWhy do we wait to start writing?\n\n[OPEN LOOP]\nMy sister asked a simple question at dinner and waiting left me stuck.\n\n[MEAT]\nI worked at an office counter while keeping my drafts locked in a drawer.\n\n[CONCLUSION]\nSilence kept my stories unseen.\n\n[CTA]\nIf you've ever kept your best passion hidden because naming it felt too much, follow along in video 2 of 7 in this 7 Video Challenge.",
+    2,
+    1,
+    '',
+    promptText
+  ).issues;
+  assert(
+    badCta.some(i => i.includes('Place "because" after the follow request')),
+    'validateOutput must reject CTAs that bury "because" before "follow".'
+  );
+  const sixWordOpenLoopCopy = engine.validateOutput(
+    "[HOOK]\nWhy do we wait to start writing?\n\n[OPEN LOOP]\nI kept deleting them the second I heard my voice before hitting send.\n\n[MEAT]\nI recorded four takes and kept deleting them the second I heard my own voice at home.\n\n[CONCLUSION]\nPosting imperfectly starts the work.\n\n[CTA]\nIf you've ever kept quiet at your desk, follow along in this 7 Video Challenge because video 2 shows where that habit started.",
+    2,
+    1,
+    '',
+    promptText
+  ).issues;
+  assert(
+    sixWordOpenLoopCopy.some(i => i.includes('OPEN LOOP repeats a long phrase from MEAT')),
+    'validateOutput must flag 6-word Open Loop copies from MEAT.'
+  );
+  const cleanHook = await engine.generateFinalHook({
+    script: '[HOOK]\nx\n\n[OPEN LOOP]\ny\n\n[MEAT]\nI always felt my thumb go straight to delete right away.\n\n[CONCLUSION]\nStarting imperfectly broke the cycle.\n\n[CTA]\nIf you wait to feel ready, follow along in this 7 Video Challenge because video 2 goes back to the kitchen.',
+    systemPrompt: engine.buildSystemPrompt(promptText, 1, 2),
+    userMessage: '',
+    level: 1,
+    video: 2,
+    provisionalOpenLoop: true,
+    callModel: async (system, user) => {
+      if (system === engine.HOOK_LISTENER_SYSTEM) {
+        const count = (String(user).match(/^\d+\. /gm) || []).length;
+        return JSON.stringify({
+          lines: Array.from({ length: count }, (_, i) => ({ number: i + 1, heard: 'clear hook', lost: false, accuses: false })),
+          order: Array.from({ length: count }, (_, i) => i + 1)
+        });
+      }
+      if (system === engine.HOOK_JUDGE_SYSTEM) {
+        const lines = (String(user).match(/^\d+\. .+$/gm) || []);
+        const pick = lines[0] ? lines[0].replace(/^\d+\.\s*"?|"?$/g, '') : '';
+        return JSON.stringify({ pass: true, hook: pick, reason: 'clean' });
+      }
+      if (/reword social media hooks/i.test(system)) {
+        return JSON.stringify({ candidates: [] });
+      }
+      return JSON.stringify({
+        candidates: [
+          'Have you ever kept your own quiet act hidden under a desk?',
+          'Have you ever kept a written page folded in a bag for weeks?',
+          'Have you ever felt my thumb go straight to delete right afterward?',
+          'Why do we save our best writing in drawers while waiting to feel qualified?'
+        ]
+      });
+    }
+  });
+  assert(
+    cleanHook.startsWith('Why do we save our best writing'),
+    'generateFinalHook must reject vague stand-ins and 5-word Meat copies, keeping only the plain clean hook.'
+  );
+}
+console.log('Phase 11 hardening checks: 5-word Hook copy, 6-word Open Loop copy, vague stand-in rejection, and CTA "because" placement hold.');

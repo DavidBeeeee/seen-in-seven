@@ -121,13 +121,32 @@
           : 'Use this as the intended subject and place in the seven-part journey. Translate its essential premise once near the beginning of MEAT without quoting it, recapping prior videos, or revealing the reserved Conclusion. Do not pull in future journey directions.'
       );
     }
+    const hasCurrentAnswers = Array.isArray(config.currentAnswers) &&
+      config.currentAnswers.some(item => String(item && item.value || '').trim());
+    const easyAnswer = String(config.currentEasyAnswer || '').trim();
     if (video === 1) {
       appendAnswers(lines, 'VIDEO 1 PREFILLED PROMPTS (user may have edited these):', config.currentAnswers);
     } else if (config.currentMode === 'easy') {
-      lines.push('', 'CURRENT VIDEO ' + video + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):', String(config.currentEasyAnswer || '').trim() || '(no answer provided)');
+      if (easyAnswer) {
+        lines.push('', 'CURRENT VIDEO ' + video + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):', easyAnswer);
+      } else if (journeyDirection) {
+        lines.push('', 'CURRENT VIDEO ' + video + ' RAW STORY FACTS (from earlier story map; treat these as the member\'s raw facts and build one concrete MOMENT from them):', journeyDirection);
+      } else {
+        lines.push('', 'CURRENT VIDEO ' + video + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):', '(no answer provided)');
+      }
+    } else if (hasCurrentAnswers) {
+      appendAnswers(lines, 'CURRENT VIDEO ' + video + ' PROMPTS:', config.currentAnswers);
+      if (easyAnswer) lines.push('', 'Additional free-write context from user:', easyAnswer);
+    } else if (easyAnswer) {
+      lines.push('', 'CURRENT VIDEO ' + video + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):', easyAnswer);
+    } else if (journeyDirection) {
+      lines.push('', 'CURRENT VIDEO ' + video + ' RAW STORY FACTS (from earlier story map; treat these as the member\'s raw facts and build one concrete MOMENT from them):', journeyDirection);
     } else {
       appendAnswers(lines, 'CURRENT VIDEO ' + video + ' PROMPTS:', config.currentAnswers);
-      if (config.currentEasyAnswer) lines.push('', 'Additional free-write context from user:', String(config.currentEasyAnswer).trim());
+    }
+    const correctedMoment = String(config.correctedMoment || '').trim();
+    if (correctedMoment) {
+      lines.push('', 'MEMBER-CORRECTED SCENE MOMENT (authoritative scene facts; follow these corrections):', correctedMoment);
     }
     // Each video is told what the next part is about so its CTA can point at the real
     // next event. The server passes this to the writer.

@@ -2,7 +2,7 @@
 
 **Owner:** David Bee  
 **Canonical planning status:** Current working truth  
-**Last reconciled:** September 15, 2026  
+**Last reconciled:** November 28, 2026 (WBR-472 rebuild Phases 1–12; pending final live proof + Phase 13 go-live)  
 **Applies to:** the private validation challenge, the future monthly group challenge, SeenInSeven, the public Systeme pages, Studio access, and the continuation offer
 
 ## 0. Why this document exists
@@ -33,13 +33,14 @@ A live system can be intentionally paused, unfinished, or carrying stale copy. S
 
 The 777 Challenge helps a camera-shy person turn their lived experience into seven connected short videos and actually begin showing up. The challenge is the product. SeenInSeven is the tool included with it, and it interviews the participant, discovers the story, and writes the scripts in their voice. The active program is private validation with one person at a time. The future group version will run on a synchronized monthly cycle beginning on the 7th, once the private proof gates are met. The Momentum Hub is the intended continuation after the challenge.
 
-## 2. Current status, dated September 15, 2026
+## 2. Current status, reconciled November 28, 2026
 
 ### Active now
 
 - The private Tiny Challenge is the active validation program.
-- Naya has generated Videos 1 and 2 at Level 2.
-- Magdalena has completed onboarding and generated Videos 1 and 2 at Level 1.
+- Level 1 is every new member's starting track in onboarding (David's October 4 decision, enforced in `determineLevel()`); Level 2 unlocks once all seven Level 1 videos are completed or skipped.
+- The SeenInSeven script engine rebuild (WBR-472 Phases 1–12) is complete in the staging worktree: unified episode planner with `SERIES SPINE` + `CALLBACK`, per-video Hook Studio + Open Loop, Expected-vs-Actual Video 7, David's Seamless Rule + Myers/Pargin tones + 7 per-video models of form (`SCRIPT_FORM_MODELS`) with zero blueprint em dashes, slimmed AI discovery prompt, `RAW STORY FACTS` fallback for older maps, and an editable build-sheet scene box (`moment_v*`).
+- Final paid live proof runs (Phase 11) and production go-live (`seen-in-seven` `main` + new DeepSeek key, Phase 13) await David's sign-off.
 - The $7 checkout, signed webhook, and SeenInSeven Studio entitlement route work.
 - `777Interest` and `777Joined` are the only two 777 contact-state tags.
 

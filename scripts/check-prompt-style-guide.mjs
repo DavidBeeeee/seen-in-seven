@@ -7,7 +7,6 @@ import {
   finalizeScriptOpenLoop,
   findLexicalRepetitionIssues,
   findVoiceIssues,
-  HOOK_JUDGE_SYSTEM,
   HOOK_STUDIO_SYSTEM,
   OPEN_LOOP_ARCHITECT_SYSTEM,
   OPEN_LOOP_WRITER_SYSTEM,
@@ -23,10 +22,22 @@ import { regenerationMessage } from '../api/generate.js';
 // Phase 3, 2026-11-21: the sentence repair runs after the editor. These
 // offline tests answer them with a no-change reply so each test still checks what it was written to.
 function isSideStage(system) {
-  return /You are a stranger scrolling short videos|You fix single (?:sentences|passages)/.test(String(system || ''));
+  return /You are scrolling on your phone|You choose the winning hook|You fix single (?:sentences|passages)/.test(String(system || ''));
 }
-function sideStageReply(system) {
-  return /stranger scrolling/.test(String(system)) ? '{"lost":[]}' : '{"replacements":{}}';
+function sideStageReply(system, user = '') {
+  const src = String(system || '');
+  if (/You are scrolling on your phone/.test(src)) {
+    const count = (String(user).match(/^\d+\. /gm) || []).length;
+    return JSON.stringify({
+      lines: Array.from({ length: count }, (_, i) => ({ number: i + 1, heard: 'clear hook', lost: false, accuses: false })),
+      order: Array.from({ length: count }, (_, i) => i + 1)
+    });
+  }
+  if (/You choose the winning hook/.test(src)) {
+    const first = (String(user).match(/^HOOK CANDIDATES:\n1\. ([^\n]+)/m) || [])[1] || '';
+    return JSON.stringify({ pass: true, hook: first.trim(), reason: 'Clean listener-ranked opening.' });
+  }
+  return '{"replacements":{}}';
 }
 
 function assert(condition, message) {
@@ -39,9 +50,9 @@ assert(!blueprintErrors.length, 'Blueprint validation failed: ' + blueprintError
 
 const focusedPrompt = buildSystemPrompt(published.prompt, 2, 5);
 assert(focusedPrompt.includes('<style_guide>'), 'Focused prompt lost the canonical style guide.');
-assert(focusedPrompt.includes('VIDEO 5 — THE FALL — THE ORDEAL'), 'Focused prompt lost the active video rules.');
-assert(!focusedPrompt.includes('VIDEO 4 — THE CHOICE BEFORE PROOF'), 'Focused prompt leaked Video 4 rules.');
-assert(!focusedPrompt.includes('VIDEO 6 — EPIPHANY #2'), 'Focused prompt leaked Video 6 rules.');
+assert(focusedPrompt.includes('VIDEO 5: THE FALL (THE ORDEAL)'), 'Focused prompt lost the active video rules.');
+assert(!focusedPrompt.includes('VIDEO 4: THE CHOICE BEFORE PROOF'), 'Focused prompt leaked Video 4 rules.');
+assert(!focusedPrompt.includes('VIDEO 6: EPIPHANY #2'), 'Focused prompt leaked Video 6 rules.');
 assert(focusedPrompt.includes('Apply the Hook-and-Eye Seamless Rule inside [MEAT].') && focusedPrompt.includes('The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT'), 'Focused prompt lost the connected Meat or the Conclusion lead-in.');
 assert(
   !focusedPrompt.includes('LEXICAL AND CONCEPT ECONOMY:') &&
@@ -55,12 +66,12 @@ assert(
   'Focused prompt lost the protected Hook architecture.'
 );
 assert(
-  focusedPrompt.includes('[OPEN LOOP] is an independent retention device.'),
+  focusedPrompt.includes('[OPEN LOOP] is the retention device, written after the Hook is chosen.'),
   'Focused prompt lost the protected Open Loop architecture.'
 );
 assert(focusedPrompt.includes('Zeigarnik Retention Gap'), 'Focused prompt lost the Zeigarnik Retention Gap definition.');
 assert(focusedPrompt.includes('Payoff Firewall'), 'Focused prompt lost the Open Loop payoff firewall.');
-assert(focusedPrompt.includes('It may pivot abruptly away from the Hook.'), 'Open Loop was incorrectly coupled back to the Hook.');
+assert(focusedPrompt.includes('It picks up from the Hook and turns it into the one question the Conclusion answers, in new words.'), 'Phase 5: the Open Loop must be written from the Hook.');
 
 const generationSource = readFileSync(new URL('../api/generate.js', import.meta.url), 'utf8');
 const promptTestSource = readFileSync(new URL('../api/prompt-test.js', import.meta.url), 'utf8');
@@ -69,9 +80,10 @@ const sectionGenerationSource = generationSource.slice(
   generationSource.indexOf('async function generateSection(', generationSource.indexOf('async function generateSectionCore'))
 );
 assert(
-  generationSource.indexOf("const retentionContent = await measureStage(timings, 'open-loop'") <
-    generationSource.indexOf("const finalContent = await measureStage(timings, 'hook'"),
-  'Production generation no longer finalizes the Open Loop before the Hook.'
+  generationSource.indexOf("const hookedContent = await measureStage(timings, 'hook'") > -1 &&
+    generationSource.indexOf("const hookedContent = await measureStage(timings, 'hook'") <
+    generationSource.indexOf("const finalContent = await measureStage(timings, 'open-loop'"),
+  'Phase 5: production generation must choose the Hook before writing the Open Loop.'
 );
 assert(
   sectionGenerationSource.includes("if (input.section === 'OPEN LOOP')") &&
@@ -81,16 +93,17 @@ assert(
   'Single-section Open Loop regeneration bypasses the Open Loop Studio.'
 );
 assert(
-  promptTestSource.indexOf("const retentionContent = await measureStage(timings, 'open-loop'") <
-    promptTestSource.indexOf("content = await measureStage(timings, 'hook'"),
-  'Admin Prompt Tester no longer mirrors the production Open Loop and Hook order.'
+  promptTestSource.indexOf("const hookedContent = await measureStage(timings, 'hook'") > -1 &&
+    promptTestSource.indexOf("const hookedContent = await measureStage(timings, 'hook'") <
+    promptTestSource.indexOf("content = await measureStage(timings, 'open-loop'"),
+  'Phase 5: the Prompt Tester must mirror production, Hook first, then Open Loop.'
 );
 
 const hookGuidanceLines = published.source.match(/^HOOK guidance:.*$/gm) || [];
 assert(hookGuidanceLines.length === 14, 'Expected one Hook Studio guidance line for every video.');
 hookGuidanceLines.forEach((line, index) => {
   assert(
-    line.includes('Apply the global Hook Studio after all other sections are complete.'),
+    line.includes('Written by the Hook Studio once the story is settled.'),
     'Video blueprint ' + (index + 1) + ' reassigned Hook ownership.'
   );
 });
@@ -207,7 +220,7 @@ assert(
 const malformedSource = published.source.replace('<banned_script_terms>', '');
 assert(validateBlueprintSource(malformedSource).length, 'A malformed style guide passed validation.');
 const coupledHookSource = published.source.replace(
-  'HOOK guidance: Apply the global Hook Studio after all other sections are complete.',
+  'HOOK guidance: Written by the Hook Studio once the story is settled.',
   'HOOK guidance: Journal answer 2 supplies the HOOK.'
 );
 assert(
@@ -378,12 +391,12 @@ That private response gave the quiet work a pulse, so follow because this is Vid
 const cleanRetentionGap = 'Three likes made the work look invisible, although the number could only measure public reaction. I kept returning to the same question: how long could I continue when the evidence I could see kept telling me to stop?';
 const openLoopStudioCalls = [];
 assert(
-  OPEN_LOOP_WRITER_SYSTEM.includes('same first-person voice') &&
-    OPEN_LOOP_WRITER_SYSTEM.includes('Do not stack two separate questions'),
+  OPEN_LOOP_WRITER_SYSTEM.includes('first-person voice throughout') &&
+    OPEN_LOOP_WRITER_SYSTEM.includes('leave the viewer with one question, not two'),
   'Open Loop Studio can still switch the speaker into third person or create multiple retention gaps.'
 );
 assert(
-  HOOK_STUDIO_SYSTEM.includes('Never copy a complete sentence or an eight-word sequence'),
+  HOOK_STUDIO_SYSTEM.includes('Use your own words and not the script\'s sentences'),
   'Hook Studio can still copy its final line directly from the visible story.'
 );
 const openLoopStudioResult = await finalizeScriptOpenLoop({
@@ -478,50 +491,17 @@ const hookStudioResult = await finalizeScriptHook({
   level: 1,
   video: 2,
   callModel: async (system, user) => {
-    if (isSideStage(system)) return sideStageReply(system);
+    if (isSideStage(system)) return sideStageReply(system, user);
     hookStudioCalls.push({ system, user });
-    if (system === HOOK_STUDIO_SYSTEM) {
-      const studioAttempt = hookStudioCalls.filter(call => call.system === HOOK_STUDIO_SYSTEM).length;
-      if (studioAttempt === 1) {
-        return JSON.stringify({
-          candidates: [
-            'I was sitting at my desk and thinking about the recording.',
-            'I opened the camera before breakfast.',
-            'Yesterday I tried to record a video.',
-            'This is the story of my recording.',
-            'I have been making progress with the camera.',
-            'Let me tell you what happened when I recorded.'
-          ]
-        });
-      }
-      assert(user.includes('chronological scene setup'), 'Hook Studio retry lost the judge feedback.');
-      return JSON.stringify({
-        candidates: [
-          'Perfection is the most expensive hiding place.',
-          'A camera can turn ten minutes into a hostage negotiation.',
-          'Delete buttons have ended more careers than critics ever could.',
-          'Your camera is getting blamed for a crime it did not commit.',
-          'I kept answering detailed questions in the same group, even while each response seemed to disappear beneath louder posts.',
-          'The safest recording is the one that ruins your future.'
-        ]
-      });
-    }
-    if (system === HOOK_JUDGE_SYSTEM) {
-      const judgeAttempt = hookStudioCalls.filter(call => call.system === HOOK_JUDGE_SYSTEM).length;
-      if (judgeAttempt === 2) {
-        assert(
-          !user.includes('I kept answering detailed questions in the same group'),
-          'Hook Studio sent a candidate copied verbatim from the Meat to the final judge.'
-        );
-      }
-      return judgeAttempt === 1
-        ? JSON.stringify({ pass: false, hook: '', reason: 'Every option is chronological scene setup, not an attention interrupt.' })
-        : JSON.stringify({ pass: true, hook: 'Perfection is the most expensive hiding place.', reason: '' });
-    }
+    if (system === HOOK_STUDIO_SYSTEM) return JSON.stringify({ candidates: [
+      'I kept answering detailed questions in the same group, even while each response seemed to disappear beneath louder posts.',
+      'Perfection is the most expensive hiding place.',
+      'The safest recording is the one that ruins your future.'
+    ] });
     throw new Error('Unexpected Hook Studio test call.');
   }
 });
-assert(hookStudioCalls.length === 4, 'Hook Studio did not retry a scene-setting Hook through its independent judge.');
+assert(hookStudioCalls.length === 1, 'A hook copied from the Meat must be passed over without another call.');
 assert(parseSections(hookStudioResult).HOOK === 'Perfection is the most expensive hiding place.', 'Hook Studio did not install the selected Hook.');
 assert(parseSections(hookStudioResult)['OPEN LOOP'] === parseSections(openLoopStudioResult)['OPEN LOOP'], 'Hook Studio changed the Open Loop.');
 assert(parseSections(hookStudioResult).MEAT === parseSections(openLoopStudioResult).MEAT, 'Hook Studio changed the Meat.');
@@ -536,16 +516,14 @@ const levelTwoHookResult = await finalizeScriptHook({
   level: 2,
   video: 6,
   callModel: async (system, user) => {
-    if (isSideStage(system)) return sideStageReply(system);
+    if (isSideStage(system)) return sideStageReply(system, user);
     levelTwoHookCalls.push({ system, user });
     if (system === HOOK_STUDIO_SYSTEM) {
       assert(user.includes('LEVEL: 2'), 'Level 2 Hook Studio lost the active level.');
       assert(user.includes('VIDEO: 6'), 'Level 2 Hook Studio lost the active video.');
-      assert(user.includes('VIDEO 6 — EPIPHANY #2'), 'Level 2 Hook Studio lost the focused Video 6 blueprint.');
+      assert(user.includes('TONE: Done being polite') && user.includes('THIS VIDEO\'S HOOK JOB: Sacred Cow (HOOK):') && !user.includes('VIDEO 6: EPIPHANY #2'), 'Phase 5: the Level 2 Hook Studio gets this video\'s tone and hook guidance, not the whole blueprint.');
       return JSON.stringify({
         candidates: [
-          'Certainty can survive failure right up until the evidence learns your name.',
-          'A polished answer can hide a year of being wrong.',
           'The worst lesson is the one that almost works.',
           'Conviction gets expensive when reality sends the invoice.',
           'I trusted the explanation longer than I trusted the evidence.',
@@ -553,17 +531,10 @@ const levelTwoHookResult = await finalizeScriptHook({
         ]
       });
     }
-    if (system === HOOK_JUDGE_SYSTEM) {
-      return JSON.stringify({
-        pass: true,
-        hook: 'The worst lesson is the one that almost works.',
-        reason: ''
-      });
-    }
     throw new Error('Unexpected Level 2 Hook Studio test call.');
   }
 });
-assert(levelTwoHookCalls.length === 2, 'Level 2 Hook Studio did not use the shared Studio and judge path.');
+assert(levelTwoHookCalls.length === 1, 'Level 2 must use the shared Hook Studio path.');
 assert(parseSections(levelTwoHookResult).HOOK === 'The worst lesson is the one that almost works.', 'Level 2 Hook Studio did not install the selected Hook.');
 assert(parseSections(levelTwoHookResult)['OPEN LOOP'] === parseSections(openLoopStudioResult)['OPEN LOOP'], 'Level 2 Hook Studio changed the Open Loop.');
 assert(parseSections(levelTwoHookResult).MEAT === parseSections(openLoopStudioResult).MEAT, 'Level 2 Hook Studio changed the Meat.');

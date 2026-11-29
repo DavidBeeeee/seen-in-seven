@@ -53,33 +53,30 @@ export const EPISODE_ARCHITECT_HEADINGS = [
   'THE TURN',
   'WHAT A STRANGER NEEDS',
   'DETAILS THAT CARRY IT',
+  'CALLBACK',
   'BEATS',
   'RESERVED CONCLUSION',
   'HELD BACK',
   'VOICE SIGNALS'
 ];
 export const VIDEO_SEVEN_RETURN_HEADINGS = [
-  'CONNECTED JOURNEY PROGRESSION',
+  'EXPECTED VERSUS ACTUAL',
+  'MOMENT THAT SHOWS IT NOW',
   'RESERVED RETURN',
   'HONEST REMAINDER AND HORIZON',
   'VOICE SIGNALS'
-];
-export const VIDEO_SEVEN_RETURN_ANCHORS = [
-  'EARLIER SELF',
-  'FIRST SHIFT',
-  'FALL',
-  'RETURN'
 ];
 
 export const EPISODE_ARCHITECT_SYSTEM = `You are the story builder for SeenInSeven. You do not write the script. You build the one story this video tells, as a short build sheet that a writer turns into spoken words.
 
 The current Journey Direction and current-video answers are authoritative. Earlier scripts preserve continuity only, and this chapter's story comes from this chapter's material, never from an older or more dramatic story told earlier. Do not return a checklist, montage, collection of examples, or several adjacent arguments. Build one moment.
 
-Return exactly these eight headings, in this order, with plain text beneath each:
+Return exactly these nine headings, in this order, with plain text beneath each:
 THE MOMENT:
 THE TURN:
 WHAT A STRANGER NEEDS:
 DETAILS THAT CARRY IT:
+CALLBACK:
 BEATS:
 RESERVED CONCLUSION:
 HELD BACK:
@@ -88,10 +85,13 @@ VOICE SIGNALS:
 HOW TO BUILD IT:
 - THE MOMENT is the one scene this video lives in: where the speaker was, when, who else was there, and what was said out loud. Two or three sentences. Whatever led up to it shrinks to the one clause of setup a stranger needs.
 - The events in this video's answers happened the way the member told them: who was there, where it happened, and what was done. Build the scene around those events, adding the details a storyteller would, and never put a different event, place, or person in their place. Everyone keeps the role the member's material and earlier scripts give them.
-- Give this video its own setting. Earlier scripts are there to keep facts straight, so reuse their place, time of day, or storytelling device (such as speaking to an empty room) only when this video's answers put the story there.
+- Give this video its own distinct setting, time, and specific detail. Read SERIES SPINE to see what places and objects earlier chapters already used, and never reuse an earlier room, desk, or device unless this video's own answers place the story there.
+- THIN EASY ANSWERS & OLDER STORY MAPS: When a member gives a short Easy-mode answer or RAW STORY FACTS from an older map, treat those words as raw material (never copy summary prose verbatim) and build one concrete, specific THE MOMENT (place, person, what was said out loud, small physical detail) that the member can read and correct if anything is inaccurate.
+- MEMBER CORRECTIONS: If MEMBER-CORRECTED SCENE MOMENT is supplied, treat those corrected scene facts as authoritative for THE MOMENT.
 - THE TURN is what changes inside that moment, in one sentence.
 - WHAT A STRANGER NEEDS lists only the people, places, objects, groups, and earlier events that THE MOMENT and BEATS use, one per line, each with the few words that introduce it the first time it is spoken, such as "my neighbor, who drives the school bus" or "the book club I started at work." The viewer has seen no other video and none of these notes, so whatever the script mentions is introduced here. Background the moment does not use stays off the list, however true or good it is, and background the moment does need gets one clause. A relative named with "my" introduces itself. The speaker is never on the list, since the viewer is looking at them, so the script never has them say their own name. Keep every name, role, and relationship exactly as the member's material and earlier scripts give them.
 - DETAILS THAT CARRY IT names two to four concrete details, each with the reason the turn needs it. Choose the ones a listener will picture and remember. Let every other good detail go, since in a short video a detail that does not serve the turn makes the story harder to follow.
+- CALLBACK names one concrete detail, object, person, or recurring series question carried forward from SERIES SPINE (or, on Video 1, the single connecting question this seven-video series carries) so the seven chapters belong to one lived journey without recapping. Leave it brief ("None needed" only if there is no natural fit).
 - BEATS lists four to six beats in the order the MEAT tells them, one line each, saying what happens and what it does for the viewer. Open with the situation a stranger needs in plain words: the first beat says what the speaker was doing and the person, place, or project the story is about. Every beat happens inside THE MOMENT or grows out of it. What came before is the one clause of setup in the first beat, and what this video's answers say came after it, such as months of going back, is told in a beat or two at the end. Follow the active video blueprint's order for this chapter.
 - RESERVED CONCLUSION states the one meaning this chapter's Conclusion delivers. It belongs to the Conclusion alone.
 - HELD BACK names what this video leaves for its Conclusion and for later videos, from the blueprint's WHAT BELONGS TO LATER VIDEOS.
@@ -103,40 +103,31 @@ HOW TO BUILD IT:
 
 export const VIDEO_SEVEN_RETURN_SYSTEM = `You are the private Video 7 journey synthesizer for SeenInSeven.
 
-This is not script writing. Bring the six-part audience canon home as one connected human transformation before another model writes the five visible sections.
+This is not script writing. Video 7 is not a recap of the first six scripts: bring the speaker's journey home through what they expected versus what actually happened, built at the slowest pace of the seven videos before another model writes the five visible sections.
 
-Return exactly these four headings and plain text beneath each:
-CONNECTED JOURNEY PROGRESSION:
-EARLIER SELF: one selected anchor
-FIRST SHIFT: one selected anchor
-FALL: one selected anchor
-RETURN: one selected anchor
+Return exactly these five headings in this order, with plain prose beneath each (no bullets or word budgets):
+EXPECTED VERSUS ACTUAL:
+MOMENT THAT SHOWS IT NOW:
 RESERVED RETURN:
 HONEST REMAINDER AND HORIZON:
 VOICE SIGNALS:
 
 SOURCE OWNERSHIP:
-- Videos 1 through 6 final scripts are the audience canon. They control what the viewer has heard and what the Return has earned.
+- Videos 1 through 6 final scripts and SERIES SPINE are the audience canon. They control what the viewer has heard and which one or two details a returning viewer will recognize.
 - If a final script is unavailable, that chapter's saved answer block is fallback evidence only.
 - The current Journey Direction describes the desired destination, differentiation, or unresolved flaw. It is not a new scene, thesis, or seventh conflict.
-- The current Video 7 answers supply present-day evidence, the honest unfinished element, and the direction that continues.
+- The current Video 7 answers supply present-day evidence, what surprised the speaker, the honest unfinished element, and the direction that continues.
 - Onboarding may clarify identity, audience, or voice, but it cannot introduce an unheard life chapter, professional argument, offer, or result.
 
 RETURN REQUIREMENTS:
-- CONNECTED JOURNEY PROGRESSION is a private evidence budget, not visible prose. Return exactly the four labeled anchor lines shown above, in that order, with 18-35 words on each line.
-- EARLIER SELF selects its evidence from Videos 1-2 only and holds the strongest concrete detail that makes the earlier identity and refusal understandable.
-- FIRST SHIFT selects its evidence from Videos 3-4 only and holds the strongest detail that combines the actual first epiphany with the meaningful trial it produced. An earlier clue, origin event, or first exchange cannot replace the canonical Video 3 realization.
-- FALL selects its evidence from Video 5 only and holds the strongest detail that makes the defeat, owned contribution, and human cost real.
-- RETURN selects its evidence from Video 6 plus the current Video 7 answers and holds the strongest detail that joins the elixir to observable present behavior. For Level 2, select behavior that makes the earned professional difference visible without stating a positioning claim. When the elixir came from an independent experience, preserve that independence and connect it through the returned identity rather than false causality.
-- Every anchor is lived evidence: a concrete event, choice, consequence, or observable behavior. Do not place a distilled lesson, industry declaration, superiority comparison, service description, positioning claim, or final thesis inside an anchor.
-- The four anchors must share one governing identity transformation. Each must cause, contrast with, complicate, or reinterpret the next, while still working as a complete journey for a cold viewer.
-- Omit every additional event, number, person, phrase, comparison, or metaphor that performs a job already owned by an anchor. Do not place omitted canon facts inside RESERVED RETURN, HONEST REMAINDER AND HORIZON, or VOICE SIGNALS.
-- Make the progression independently understandable to a cold viewer while giving a returning viewer specific recognition. Do not announce video numbers, summarize each installment, create a montage, or write a list of lessons.
-- When the first and second epiphanies came from independent experiences, preserve that independence. Show how both now live inside the same returned person without claiming one caused the other.
-- RESERVED RETURN states only the one governing meaning created by the four anchors. Write it entirely through the speaker's I/me/my perspective so the final Conclusion does not address or interpret the viewer. It is the brief homecoming statement that will answer the Open Loop. Do not recap an anchor, add another thesis, explain the earned difference again, diagnose the viewer, or introduce a market argument, service description, superiority claim, or unrelated lesson.
-- The governing meaning returns as recognition shared between equals rather than a separate viewer lesson. Never turn it into a promise that the speaker will teach, show, guide, coach, rescue, transform, or produce a result for the viewer.
-- HONEST REMAINDER AND HORIZON names the unresolved flaw, fear, habit, limitation, or need that keeps the speaker human, followed by the real direction that makes an ongoing relationship meaningful. The writer will place the honest remainder at the end of MEAT and reserve the relational horizon for CTA; neither belongs in CONCLUSION. Recognition, trust, or continued connection with the speaker must be the primary reason to remain. An unfinished public test may add supporting tension, but watching that test cannot be the viewer's only reason to stay. It cannot become a new central conflict, offer, rescue request, or future episode promise.
-- Telling the story across seven videos may help the speaker notice, connect, or articulate the journey. Do not claim that filming seven videos created years of transformation.
+- EXPECTED VERSUS ACTUAL states in plain lived contrast what the speaker expected when this challenge or path began versus what actually happened to them, carrying the emotional weight of the whole journey through one or two natural callbacks from SERIES SPINE rather than recapping Videos 1 to 6 in order. Never list earlier venues, brands, or chapters in a row; name at most one or two recurring concrete objects or moments.
+- Keep every heading tight (2 to 4 plain sentences per heading, never a long essay) and avoid vague filler nouns (thing, something, someone, somebody, everyone, everything, nothing, for years, version).
+- MOMENT THAT SHOWS IT NOW grounds "I used to / Now I" in one specific, observable present-day behavior or quiet scene joined to Video 6 and current Video 7 answers. For Level 2, let the earned professional difference show through action without stating a positioning claim, superiority claim, service pitch, or offer.
+- Make the whole piece independently clear to a cold stranger who saw none of Videos 1 to 6 while rewarding returning viewers with concrete recognition. Never announce video numbers, walk sequentially through chapters, or write a list of lessons.
+- When the first and second epiphanies came from independent experiences, preserve that independence rather than inventing false causality.
+- RESERVED RETURN states only the one homecoming meaning in I/me/my perspective that answers the Open Loop in one to three plain sentences. Do not recap chapters, diagnose the viewer, claim superiority, or turn the return into an offer or promise to teach, guide, coach, or rescue the viewer.
+- HONEST REMAINDER AND HORIZON names the unresolved flaw, fear, or habit that keeps the speaker human (placed at the end of MEAT), followed by the continuing relational direction whose final line feels like a door opening (reserved for CTA). Recognition and continued human connection must be the reason to stay, never an offer or artificial urgency.
+- Telling the story across seven videos may help the speaker notice or articulate the journey; do not claim that filming seven videos created years of transformation.
 - VOICE SIGNALS preserves the speaker's actual vocabulary, rhythm, humor, force, roughness, and emotionally charged phrasing without copying full sentences from earlier scripts.
 - Do not write a Hook, Open Loop, Meat, Conclusion, CTA, complete script, episode recap, market manifesto, positioning argument, or sales pitch.`;
 
@@ -182,181 +173,6 @@ export function episodeContinuityVideos(video) {
   if (number === 6) return [3, 4, 5];
   return [1, 2, 3, 4, 5, 6];
 }
-const L2V1_MATERIAL_ROUTER_SYSTEM = `You prepare source material for Level 2, Video 1 of a seven-video personal story.
-
-This is not script writing. Convert the raw onboarding and journal answers into a clean evidence packet that another writer can use.
-
-Return exactly these five headings and plain text beneath each:
-GOVERNING BLOCKER:
-WHY NOW:
-AUDIENCE RECOGNITION:
-SUPPORTING STORY EVIDENCE:
-VOICE SIGNALS:
-
-Requirements:
-- The CURRENT VIDEO 1 JOURNEY DIRECTION and VIDEO 1 PREFILLED PROMPTS are the authoritative brief. The Journey Direction controls the intended chapter. The current answers control its facts, causes, emotional conflict, and meaning.
-- Onboarding and background are a supporting archive only. Use an archive detail only when it clarifies or deepens the same causal thread established by the current brief. Never replace that thread with an older, more dramatic, more familiar, or more detailed story.
-- If the current answers are sparse, infer within their assigned direction. Do not solve missing detail by changing the subject.
-- GOVERNING BLOCKER must preserve the specific reason supplied in the answer about what kept the speaker from posting or becoming visible. Do not substitute camera fear, perfectionism, time, money, confidence, credibility, or any other common blocker unless that is the reason the current answer establishes.
-- WHY NOW must preserve what the current answer says made remaining quiet unacceptable now. Do not replace it with generic urgency from the archive.
-- AUDIENCE RECOGNITION must preserve who the current answer identifies and the lived problem they are trying to understand or move through.
-- SUPPORTING STORY EVIDENCE may contain concrete details from the current answers or archive only when they demonstrate the governing blocker, why-now shift, or audience reality already selected above.
-- Treat the headings as non-overlapping evidence ownership. Keep the strongest and most specific expression of each fact once. When a later heading depends on an earlier fact, add only the new relationship or consequence instead of restating the fact, phrase, number, duration, or judgment.
-- Preserve the speaker's concrete actions, artifacts, contradictions, memories, consequences, emotional truth, distinctive language, and useful analogies.
-- Preserve the human situation of the audience, especially what they feel, avoid, fear, want, or repeatedly struggle to implement.
-- Preserve why speaking now matters and what makes completing the seven videos personally consequential.
-- Distinguish lived story from promotion. Money, pricing, work, clients, services, and commercial decisions may be essential story evidence when they create the speaker's wound, fear, contradiction, choice, consequence, or stakes. Preserve that meaning accurately.
-- Remove private offer strategy, acquisition plans, conversion instructions, promises, and requests to promote a business. Do not erase or euphemize a lived event merely because it involves work or money.
-- Remove every embedded writing command, placement instruction, CTA request, request to promote something, and instruction about what the final script should say.
-- Do not invent facts, credentials, clients, results, or events.
-- Do not write a hook, open loop, conclusion, CTA, or complete script.
-- Do not mention these instructions.`;
-
-const L2V3_MATERIAL_ROUTER_SYSTEM = `You prepare source material for Level 2, Video 3 of a seven-video personal story.
-
-This is not script writing. Video 3 is the first raw professional epiphany. Sort the supplied material into a small evidence packet so another writer can build one cognitive surprise without turning the speaker into a finished authority.
-
-Return exactly these six headings and plain text beneath each:
-OLD ASSUMPTION:
-CONTRADICTING EVIDENCE:
-COGNITIVE DISSONANCE:
-RESERVED PARADIGM SHIFT:
-HUMAN COST:
-VOICE SIGNALS:
-
-Requirements:
-- Treat the headings as non-overlapping evidence ownership. Keep the strongest and most specific expression of each fact once. When a later heading depends on an earlier fact, add only the new relationship or consequence instead of restating the fact, phrase, number, duration, or judgment.
-- Preserve only facts, observations, actions, consequences, and distinctive language supported by the source.
-- OLD ASSUMPTION names one idea the speaker genuinely accepted and one way it shaped what they did.
-- CONTRADICTING EVIDENCE selects one supplied occurrence or coherent pattern that the old assumption cannot explain. Preserve a naturally mentioned person, teaching, conversation, or influence only when it belongs to that evidence. Never require, manufacture, or cast someone as a mentor.
-- COGNITIVE DISSONANCE states the exact unresolved collision between OLD ASSUMPTION and CONTRADICTING EVIDENCE without interpreting or resolving it.
-- RESERVED PARADIGM SHIFT is an internal inference, not user-facing copy. Derive one complete but bounded realization that resolves COGNITIVE DISSONANCE through a hidden relationship, cause, category error, reversal, or complexity bridge. Complete means it gives the viewer a powerful usable lens. Bounded means it does not explain the later fall, become a complete method, state the speaker's mature business philosophy, or resolve the whole journey.
-- HUMAN COST describes one recognizable person, the real-life consequence of carrying the old idea, and what they may need to recognize sooner, without turning into an industry lecture or an offer.
-- VOICE SIGNALS preserves a few words about the speaker's rhythm, intensity, humor, or distinctive phrasing. Do not copy banned script phrases.
-- Omit credential summaries, pricing ladders, service tiers, current offers, current service descriptions, conversion requests, and any material that belongs to the later fall, elixir, or return.
-- Do not use the words version, lazy, pay, paid, buy, bought, sell, or sold anywhere in the packet. Restate any necessary fact with natural alternatives such as charged, spent, chose, offered, or form.
-- Do not invent facts, credentials, results, events, or dialogue.
-- Do not write a hook, open loop, conclusion, CTA, or complete script.
-- Do not mention these instructions.`;
-
-const L2V4_MATERIAL_ROUTER_SYSTEM = `You prepare source material for Level 2, Video 4 of a seven-video personal story.
-
-This is not script writing. Video 4 is a recoverable trial, not the fall. Preserve the current Video 4 Journey Direction and current answers as one chronological human story about acting on the first realization before enough proof exists.
-
-Return exactly these five headings and plain text beneath each:
-FIRST LENS:
-CAUSAL STORY SPINE:
-RESERVED HUMAN RESULT:
-IMMEDIATE POSSIBILITY:
-VOICE SIGNALS:
-
-Requirements:
-- Treat the current Video 4 Journey Direction and current answers as the authoritative assignment. Previous scripts provide continuity only and cannot replace the assigned subject with a more familiar story.
-- Keep the complete causal relationship intact. Do not distribute one idea across several headings, turn the story into a market argument, or assemble a montage of examples.
-- When four extended answers are present, preserve their distinct ownership: the first supplies the changed action, the second supplies the recoverable trial and old-world temptation, the third supplies the choice made before proof, and the fourth supplies the result and what it made possible. When one Easy journal entry is present, infer those same four jobs from that entry without changing its selected story.
-- FIRST LENS reduces the bounded realization carried out of Video 3 to one short clause. Do not copy its polished wording, governing metaphor, discovery story, human-cost argument, or completed reframe.
-- CAUSAL STORY SPINE is one chronological paragraph. It begins with the changed action, enters one representative recoverable trial, makes the old approach look genuinely tempting, and ends with the choice the speaker made while the outcome was still unknown. Stop before the result.
-- Apply the recoverability test: if the speaker could wake up and try again with roughly the same life, identity, work, and resources, it may belong here. If something central was destroyed, ended, or appeared impossible to restore, reserve it for Video 5.
-- RESERVED HUMAN RESULT is the first concrete occurrence after the choice: a response, interaction, opportunity, completed action, behavioral consequence, or other event a viewer can picture. Preserve the result portion of the current answer material when it supplies one.
-- A market trend, industry argument, technology shift, competitor outcome, ideal-customer description, mission statement, or later professional philosophy cannot serve as RESERVED HUMAN RESULT.
-- When the result material supplies only an abstraction, use the same current story to infer one plausible, proportionate, non-quantified human-scale occurrence. The inference must grow directly from the supplied action and choice. Do not invent a credential, dramatic success, testimonial, precise amount, metric, direct quotation, or unrelated person.
-- IMMEDIATE POSSIBILITY states only what RESERVED HUMAN RESULT allowed the speaker to hope, attempt, or continue at that moment. It cannot become a universal lesson, case study, method, mature authority, audience-positioning statement, or declaration about who the speaker was built to help.
-- VOICE SIGNALS preserves a few words about the speaker's rhythm, intensity, humor, or distinctive phrasing. Do not copy banned script phrases.
-- Use each distinctive phrase, audience description, governing noun, number, and judgment once in the packet. A later heading may add a consequence but cannot restate the same idea with synonyms.
-- Omit current offers, service descriptions, conversion requests, mature authority, Video 5 ordeal, recovery, Video 6 elixir, and Video 7 return.
-- Do not use the words version, floor, lazy, pay, paid, buy, bought, sell, or sold anywhere in the packet. Restate any necessary supported fact naturally.
-- Do not write a hook, open loop, conclusion, CTA, or complete script.
-- Do not mention these instructions.`;
-
-const L2V5_MATERIAL_ROUTER_SYSTEM = `You prepare source material for Level 2, Video 5 of a seven-video personal story.
-
-This is not script writing. Video 5 is the fall: one causal descent that ends in an objective loss or a symbolic professional death the speaker genuinely believed might be permanent. Choose one ordeal nucleus instead of combining every difficult event. Sort the supplied material so another writer can tell the defeat without leaking the recovery or the second epiphany.
-
-Return exactly these nine headings and plain text beneath each:
-ORDEAL NUCLEUS:
-WHAT BECAME REAL ENOUGH TO LOSE:
-COLLAPSE EVIDENCE:
-OWNED CHOICE:
-IGNORED WARNING AND ESCALATION:
-FAILED RECOVERY:
-SYMBOLIC DEATH:
-LOWEST-POINT THOUGHT:
-VOICE SIGNALS:
-
-Requirements:
-- Treat the headings as non-overlapping evidence ownership. Keep the strongest and most specific expression of each fact once. When a later heading depends on an earlier fact, add only the new relationship or consequence instead of restating the fact, phrase, number, duration, or judgment.
-- Give priority to the current Video 5 journal entry or answers. Use Videos 2 through 4 only to preserve continuity and identify what had become meaningful enough to lose. Video 4 does not need to cause the fall.
-- ORDEAL NUCLEUS selects one event or gradual collapse and states the causal spine. Do not assemble a montage of unrelated failures.
-- A gradual collapse qualifies. A calling, identity, confidence, judgment, path, relationship to the work, or belief in the value of what the speaker knows may suffer symbolic death even when no company literally closes.
-- WHAT BECAME REAL ENOUGH TO LOSE identifies the hope, work, identity, responsibility, relationship, or future that mattered before the fall. Keep this brief.
-- COLLAPSE EVIDENCE preserves the most concrete, arresting truthful details that show the defeat was real. Do not turn them into a summary, lesson, market analysis, or hook.
-- OWNED CHOICE identifies the speaker's consequential action, refusal, avoidance, overconfidence, or blind spot precisely. The speaker is responsible without becoming the villain.
-- IGNORED WARNING AND ESCALATION traces how the owned choice continued or intensified after the speaker had reason to question it.
-- FAILED RECOVERY shows the attempted repair and what remained broken when it failed.
-- SYMBOLIC DEATH states what the speaker believed had ended or become impossible to restore inside their identity, work, or future.
-- LOWEST-POINT THOUGHT preserves the most painful supported first-person question or belief available at the end of the descent. Infer a direct emotional formulation when the source gives the meaning but not polished wording.
-- Facts about money, clients, offers, services, products, attention, or public response may remain when they are necessary evidence. They cannot become the thesis, a business lesson, positioning, or a recommendation.
-- Preserve explicit hardship and morally complicated, socially risky, or uncomfortable facts supplied by the speaker. Do not sanitize, dispute, moralize, soften, or replace them with a safer professional metaphor.
-- When answers are thin, infer motives, emotional consequences, causal connections, and plausible connective detail from the larger supplied story. Do not invent a wholly unrelated disaster, victim, dependent, crime, diagnosis, credential, or result.
-- Remove every recovery, lesson, silver lining, mature diagnosis, present-day method, service philosophy, authority claim, and Video 6 epiphany before returning the packet. The writer must not see the answer to the next chapter.
-- Do not use the words version, floor, lazy, pay, paid, buy, bought, sell, or sold anywhere in the packet. Restate a necessary fact naturally.
-- Do not write a hook, open loop, conclusion, CTA, or complete script.
-- Do not mention these instructions.`;
-
-const L2V6_MATERIAL_ROUTER_SYSTEM = `You prepare source material for Level 2, Video 6 of a seven-video personal story.
-
-This is not script writing. Video 6 is the second professional epiphany and elixir: the speaker's more significant counterintuitive way of living or working, grounded in lived evidence and observable behavior. The source may be the Video 5 fall, the Video 3 realization, another experience, or a repeated pattern. No earlier chapter is a required cause, and no relationship may be manufactured.
-
-Return exactly these nine headings and plain text beneath each:
-SOURCE EXPERIENCE OR PATTERN:
-COMMON-SENSE MODEL:
-CONTRADICTING EVIDENCE:
-UNRESOLVED COLLISION:
-OBSERVABLE PRACTICE:
-RESERVED COUNTERINTUITIVE ELIXIR:
-VIEWER TRANSFER:
-OPTIONAL JOURNEY CONNECTION:
-VOICE SIGNALS:
-
-Requirements:
-- Treat the headings as non-overlapping evidence ownership. Keep the strongest and most specific expression of each fact once. When a later heading depends on an earlier fact, add only the new relationship or consequence instead of restating the fact, phrase, number, duration, or judgment.
-- Preserve only facts, observations, actions, consequences, and distinctive language supported by the source.
-- SOURCE EXPERIENCE OR PATTERN identifies the strongest lived source for the elixir. Prefer the current Video 6 answers. Use Video 5, Video 3, or another earlier chapter only when the supplied material naturally connects it.
-- COMMON-SENSE MODEL states the conventional assumption, expected behavior, or ordinary explanation that the speaker's lived practice contradicts.
-- CONTRADICTING EVIDENCE contains the experience, repeated pattern, consequence, or observation that made the common-sense model impossible for this speaker to trust.
-- UNRESOLVED COLLISION states the exact cognitive dissonance between COMMON-SENSE MODEL and CONTRADICTING EVIDENCE without resolving it.
-- OBSERVABLE PRACTICE gives one supplied action, boundary, standard, conversation, habit, or decision that proves the speaker actually lives by the counterintuitive truth.
-- RESERVED COUNTERINTUITIVE ELIXIR infers one complete significant paradigm shift that resolves UNRESOLVED COLLISION, restructures the viewer's understanding, and is simple enough to carry. Reject a shallow hot take, a repetition of Video 3, an unsupported slogan, or a commercial philosophy disguised as truth.
-- VIEWER TRANSFER names one recognizable person and what the earned lens may help them see.
-- OPTIONAL JOURNEY CONNECTION contains one brief relationship to Video 3, Video 5, or another earlier chapter only when the supplied story genuinely supports it. Otherwise write "Not supplied." Never force an earlier chapter to cause the elixir.
-- VOICE SIGNALS preserves a few words about the speaker's rhythm, intensity, humor, or distinctive phrasing. Do not copy banned script phrases.
-- Omit pricing structures, service descriptions, current offers, conversion requests, method lists, and unrelated opinions.
-- Do not use the words version, lazy, pay, paid, buy, bought, sell, or sold anywhere in the packet. Restate any necessary fact with natural alternatives such as charged, spent, chose, offered, or form.
-- Do not invent facts, credentials, results, events, or dialogue.
-- Do not write a hook, open loop, conclusion, CTA, or complete script.
-- Do not mention these instructions.`;
-
-const L2_EPIPHANY_PACKET_CLEANUP_SYSTEM = `You are the evidence-packet editor between a story interviewer and a script writer.
-
-Return only the corrected packet with exactly the same headings and heading order supplied by the user. Do not add commentary.
-
-For a Video 3 packet:
-- Preserve one old assumption, one contradicting evidence thread, the unresolved cognitive dissonance between them, one complete but bounded reserved paradigm shift, and one human cost.
-- Preserve a naturally supplied person or influence only when they belong to the evidence. Never require or manufacture a mentor, and never turn names into a credential list.
-- The reserved paradigm shift must reveal a hidden relationship, cause, category error, reversal, or complexity bridge and give the viewer a useful new lens. It cannot prescribe what an industry, price, method, or person should do, explain the later fall, or become a complete method.
-- Never invent a direct conversation, quote, meeting, credential, result, or event.
-
-For a Video 6 packet:
-- Preserve the causal chain from one supported source experience or repeated pattern through the common-sense model, contradicting evidence, unresolved cognitive dissonance, observable practice, and one reserved counterintuitive elixir.
-- Preserve an optional connection to Video 3, Video 5, or another earlier chapter only when the source explicitly or naturally supports it. "Not supplied" is correct when the second epiphany is independent.
-- Remove forced earlier-chapter causality, shallow hot takes, repeated Video 3 conclusions, unsupported slogans, methods, offers, and commercial positioning.
-- Never invent a fact, result, event, or behavioral change.
-
-For both packets:
-- Deduplicate across headings before returning the packet. Keep each fact, phrase, number, duration, event, and consequence in its strongest location once. A dependent heading adds only the new relationship or interpretation.
-- Remove credential summaries, pricing ladders, service tiers, current offers, current service descriptions, conversion requests, and material owned by another chapter.
-- Do not use the words version, lazy, pay, paid, buy, bought, sell, or sold. Use natural alternatives when a supported fact requires one.
-- Keep the packet concise. This is source material, not a script.`;
 
 const MISSION_SYSTEM_PROMPT = `You are writing a first-person mission statement for someone who just committed to completing a 7-video content challenge. This statement will live on their dashboard and should feel like their own words, not an outside analysis.
 
@@ -463,45 +279,6 @@ export async function callModel(system, user, temperature = 0.8, maxTokens = 120
   throw new Error('The AI returned an empty response.');
 }
 
-const L2V1_DIRECTIVE_SENTENCE_PATTERN = /\b(?:make it|keep the (?:ending|cta)|point (?:the|it)|the (?:ending|cta|next step) should|tell (?:them|the viewer)|ask (?:them|the viewer)|working with me|talk(?:ing)? to me|sign(?:ing)? up|book(?:ing)? a call|direct message)\b/i;
-function sanitizeLevelTwoVideoOneMaterial(value) {
-  return String(value || '')
-    .split('\n')
-    .map(line => {
-      if (/^[A-Z ]+:\s*$/.test(line.trim())) return line.trim();
-      const sentences = line.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
-      return sentences
-        .map(sentence => sentence.trim())
-        .filter(sentence => sentence && !L2V1_DIRECTIVE_SENTENCE_PATTERN.test(sentence))
-        .join(' ');
-    })
-    .join('\n')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-export async function prepareLevelTwoVideoOneMaterial(userContext) {
-  const raw = String(userContext || '').trim();
-  const declarationMatch = raw.match(/^\d+\.\s+Opening declaration \(read-only\):\s*(.+)$/mi);
-  const declaration = declarationMatch ? declarationMatch[1].trim() : '';
-  const routed = await callModel(L2V1_MATERIAL_ROUTER_SYSTEM, raw, 0.2, 1000);
-  const packet = sanitizeLevelTwoVideoOneMaterial(routed);
-  if (!packet) throw new Error('The private story material could not be prepared cleanly. Please try again.');
-  return [
-    'Generate Video 1 script.',
-    '',
-    'LEVEL: 2',
-    'VIDEO: 1',
-    '',
-    'OPENING DECLARATION (read-only; visible between OPEN LOOP and MEAT):',
-    declaration || '(use the fixed Level 2 declaration supplied in the focused blueprint)',
-    '',
-    'CURATED STORY MATERIAL:',
-    packet
-  ].join('\n');
-}
-
 function extractFinalScript(userContext, video) {
   const source = String(userContext || '');
   const marker = new RegExp('VIDEO ' + Number(video) + ' FINAL SCRIPT(?: \\([^\\n]*\\))?:');
@@ -509,7 +286,7 @@ function extractFinalScript(userContext, video) {
   if (!match) return '';
   const contentStart = match.index + match[0].length;
   const remainder = source.slice(contentStart);
-  const nextMarker = remainder.search(/\n(?:VIDEO \d+ FINAL SCRIPT(?: \([^\n]*\))?:|VIDEO \d+ PROMPTS:|VIDEO \d+ JOURNAL ENTRY \(easy mode\):|CURRENT VIDEO \d+ JOURNEY DIRECTION \(private planning context only\):|CURRENT VIDEO \d+ PROMPTS:|CURRENT VIDEO \d+ JOURNAL ENTRY \(easy mode; use this to infer all story beats\):|CURRENT FULL SCRIPT \(for context only; write a fresh complete script\):)/);
+  const nextMarker = remainder.search(/\n(?:VIDEO \d+ FINAL SCRIPT(?: \([^\n]*\))?:|VIDEO \d+ PROMPTS:|VIDEO \d+ JOURNAL ENTRY \(easy mode\):|CURRENT VIDEO \d+ JOURNEY DIRECTION \(private planning context only\):|CURRENT VIDEO \d+ PROMPTS:|CURRENT VIDEO \d+ JOURNAL ENTRY \(easy mode; use this to infer all story beats\):|CURRENT VIDEO \d+ RAW STORY FACTS \(from earlier story map;[^)\n]*\):|CURRENT FULL SCRIPT \(for context only; write a fresh complete script\):)/);
   return remainder.slice(0, nextMarker === -1 ? undefined : nextMarker).trim();
 }
 
@@ -519,7 +296,8 @@ function extractCurrentPromptBlock(userContext, video) {
   const markers = [
     'VIDEO ' + number + ' PREFILLED PROMPTS (user may have edited these):',
     'CURRENT VIDEO ' + number + ' PROMPTS:',
-    'CURRENT VIDEO ' + number + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):'
+    'CURRENT VIDEO ' + number + ' JOURNAL ENTRY (easy mode; use this to infer all story beats):',
+    'CURRENT VIDEO ' + number + ' RAW STORY FACTS (from earlier story map; treat these as the member\'s raw facts and build one concrete MOMENT from them):'
   ];
   const start = Math.max(...markers.map(marker => source.lastIndexOf(marker)));
   if (start === -1) return source;
@@ -551,7 +329,7 @@ export function extractCurrentJourneyDirection(userContext, video) {
     remainder.indexOf('\nUse this to clarify the desired return destination, differentiation, unfinished flaw, or horizon.')
   ].filter(index => index >= 0);
   const promptEnd = remainder.search(new RegExp(
-    '\\n(?:CURRENT VIDEO ' + number + ' (?:PROMPTS:|JOURNAL ENTRY \\(easy mode; use this to infer all story beats\\):)|VIDEO ' + number + ' PREFILLED PROMPTS)'
+    '\\n(?:CURRENT VIDEO ' + number + ' (?:PROMPTS:|JOURNAL ENTRY \\(easy mode; use this to infer all story beats\\):|RAW STORY FACTS \\(from earlier story map;[^\\n]*\\):)|VIDEO ' + number + ' PREFILLED PROMPTS)'
   ));
   const ends = [...instructionEnds, promptEnd].filter(index => index >= 0);
   const end = ends.length ? Math.min(...ends) : remainder.length;
@@ -565,79 +343,6 @@ The viewer has never seen the story map, the planning notes, or any other video.
 - Near the start of the MEAT, tell a stranger the situation in plain words: what the speaker was doing, and the project, person, place, or event the story is about, as in "I started writing a book." Do this before anything depends on it, including in the OPEN LOOP.
 - Never rely on anything the viewer has not heard. "Those same ideas," "that gap," "that first video," "the manuscript," and "the event" only work after the script has introduced them in spoken words.
 - Read the finished script as a stranger. If a sentence only makes sense to someone who has read the private material, fix it.`;
-
-const KEEP_SETUP_RULE = 'Never delete or blur the sentence that tells a stranger the situation: what the speaker was doing and the project, person, or event the story is about.';
-
-const MEAT_EDITOR_RULES = `Cut the MEAT to the target length by deleting, not rewriting.
-- ${KEEP_SETUP_RULE}
-- Delete any sentence that repeats an idea already said in the HOOK, OPEN LOOP, or MEAT, even in different words. Saying one idea several ways is the main thing to remove.
-- Keep the surviving sentences in the speaker's exact words. Change a word only to join two sentences.
-- Add no new facts, ideas, or lessons, and do not state what the CONCLUSION says.
-
-Return only the edited MEAT text, with no label or explanation.`;
-
-const VIDEO_ONE_MEAT_EDITOR_SYSTEM = `You are the final line editor for Video 1 of a seven-video challenge. Video 1 declares the challenge. It does not tell the speaker's story.
-
-- Delete background and experience the speaker does not need in order to declare.
-- Keep the specific blocker, why now, and who this is for.
-${MEAT_EDITOR_RULES}`;
-
-const STORY_MEAT_EDITOR_SYSTEM = `You are the final line editor for a short video in a seven-video story. A stranger will hear it once, so every sentence has to move the story forward.
-
-- Keep every step of what happened: the events, the choices, and what followed.
-- Delete explanation, commentary, and restated feeling that a viewer has already understood.
-${MEAT_EDITOR_RULES}`;
-
-function spokenWordCount(text) {
-  return (String(text || '').match(/\b[\w’'-]+\b/g) || []).length;
-}
-
-// The blueprint's lengths are pacing targets that nothing else enforces, and a thin
-// idea gets padded to fill them. Video 1 uses its own Meat range. The others leave the
-// Meat whatever the top of the whole-script range allows, excluding the declaration.
-function meatLimit(sections, video) {
-  const number = Number(video);
-  if (number === 1) return 140;
-  const scriptLimit = number === 2 || number === 4 ? 300 : 360;
-  const rest = spokenWordCount(sections.HOOK) + spokenWordCount(sections['OPEN LOOP']) +
-    spokenWordCount(sections.CONCLUSION) + spokenWordCount(sections.CTA);
-  return Math.max(120, scriptLimit - rest);
-}
-
-// Models miscount, so it gets a second pass with the real number, and any cut that
-// is an improvement is kept. Any failure keeps the finished script as it is.
-export async function tightenMeat(script, video, callModelFn) {
-  const sections = parseSections(script);
-  if (!sections || !sections.MEAT) return script;
-  const limit = meatLimit(sections, video);
-  const floor = Math.min(100, limit - 40);
-  const startWords = spokenWordCount(sections.MEAT);
-  if (startWords <= limit) return script;
-  const system = Number(video) === 1 ? VIDEO_ONE_MEAT_EDITOR_SYSTEM : STORY_MEAT_EDITOR_SYSTEM;
-  let meat = sections.MEAT;
-  let words = startWords;
-  try {
-    for (let attempt = 0; attempt < 2 && words > limit; attempt++) {
-      const request = composeSections({ ...sections, MEAT: meat }) +
-        '\n\nThe target is ' + (limit - 15) + ' to ' + limit + ' words. The MEAT is ' + words + ' words. Delete about ' + (words - limit + 15) + ' words.';
-      const edited = String(await callModelFn(system, request, 0.2, 800) || '')
-        .replace(/^\s*\[MEAT\]\s*/i, '')
-        .trim();
-      const editedWords = spokenWordCount(edited);
-      console.log('[generate] Video ' + video + ' Meat edit: ' + words + ' -> ' + editedWords + ' words (limit ' + limit + ')');
-      if (editedWords < floor || editedWords >= words || /\[(?:HOOK|OPEN LOOP|CONCLUSION|CTA)\]/i.test(edited)) break;
-      meat = edited;
-      words = editedWords;
-    }
-  } catch (error) {
-    console.log('[generate] Video ' + video + ' Meat edit failed: ' + error.message);
-  }
-  return words < startWords ? composeSections({ ...sections, MEAT: meat }) : script;
-}
-
-export function tightenVideoOneMeat(script, callModelFn) {
-  return tightenMeat(script, 1, callModelFn);
-}
 
 const EPIPHANY_5E_CONTRACT = `5E EPIPHANY CONTRACT (private, never mention it):
 An Epiphany is a paradigm-shifting realization that reframes a universal experience and hands the viewer a new intellectual tool. It is not a tip, and it is not only a story about the speaker's own project. These are outcomes to check, not extra spoken beats:
@@ -662,7 +367,7 @@ export function draftWriterSystem(systemPrompt, { placeholders = true } = {}) {
 // was removed on November 14. The Meat writer never sees the realization, so it cannot leak it;
 // the Conclusion and CTA are then written from the finished Meat.
 const TWO_STEP_VIDEOS = new Set([3, 6]);
-const SHEET_HEADING = /\n(?:THE MOMENT|THE TURN|WHAT A STRANGER NEEDS|DETAILS THAT CARRY IT|BEATS|RESERVED CONCLUSION|HELD BACK|VOICE SIGNALS):/;
+const SHEET_HEADING = /\n(?:THE MOMENT|THE TURN|WHAT A STRANGER NEEDS|DETAILS THAT CARRY IT|CALLBACK|BEATS|RESERVED CONCLUSION|HELD BACK|VOICE SIGNALS):/;
 
 export function sheetPart(context, heading) {
   const source = String(context || '');
@@ -748,7 +453,7 @@ async function writeCta(draft, context, systemPrompt, level, video, callModelFn)
     'FINISHED MEAT (read-only):', sections.MEAT, '',
     'FINISHED CONCLUSION (read-only):', sections.CONCLUSION, '',
     'DRAFT CTA (replace it):', sections.CTA || '(none)', '',
-    'Write the [CTA] for this finished story. It carries the Conclusion\'s turn into the follow request and points at the next video the way the CTA guidance says, withholding what it says to withhold. Return exactly one labeled section, [CTA], and nothing else.'
+    'Write the [CTA] for this finished story. It carries the Conclusion\'s turn into the follow request and points at the next video the way the CTA guidance says, withholding what it says to withhold. Place "because" AFTER the follow request so it directly gives the reason to follow (never inside the opening "If..." clause). Speak from where the speaker is right now talking to camera, never pretending they are still standing inside a past scene holding a prop (such as "while I\'m still holding this napkin"), and use plain everyday words rather than blueprint jargon such as "a belief starting to crack" or "living by this new rule." Return exactly one labeled section, [CTA], and nothing else.'
   ].join('\n');
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = String(await callModelFn(draftWriterSystem(systemPrompt, { placeholders:false }), request, attempt ? 0.3 : 0.6, 400) || '');
@@ -827,9 +532,30 @@ function extractPreviousChapterFallback(userContext, video) {
   return remainder.slice(0, end === -1 ? undefined : end).trim();
 }
 
+export function extractSeriesSpine(userContext, level, video) {
+  const source = String(userContext || '');
+  const limit = Math.min(7, Number(video) || 1);
+  const items = [];
+  for (let number = 1; number < limit; number++) {
+    const script = extractFinalScript(source, number);
+    if (!script) continue;
+    const sections = parseSections(script);
+    const meat = (sections && sections.MEAT) || script.split(/\n\s*\n/).slice(number === 1 ? 3 : 2).join(' ') || script;
+    const firstSentence = String(meat || '').replace(/\s+/g, ' ').trim().match(/^[^.!?]+[.!?]/);
+    const settingCue = (firstSentence ? firstSentence[0] : String(meat || '').slice(0, 140)).trim();
+    if (settingCue) items.push('Video ' + number + ': ' + settingCue);
+  }
+  const onboardingTheme = (extractOnboardingBlock(source).match(/^-\s*(?:Core|Story|Problem|Topic|Challenge|Why|Goal|Who)[^:\n]*:\s*(.+)$/im) || [])[1] || '';
+  return [
+    onboardingTheme ? 'Series thread: ' + onboardingTheme.trim() : '',
+    items.length ? 'Earlier chapter moments (keep settings distinct and pick one callback):\n' + items.join('\n') : ''
+  ].filter(Boolean).join('\n');
+}
+
 export function buildEpisodeArchitectSource(userContext, level, video, existingScript = '') {
   const source = String(userContext || '');
   const number = Number(video);
+  const spine = extractSeriesSpine(source, level, number);
   const continuity = episodeContinuityVideos(number)
     .map(previousVideo => {
       const script = extractFinalScript(source, previousVideo);
@@ -841,6 +567,7 @@ export function buildEpisodeArchitectSource(userContext, level, video, existingS
     'VIDEO: ' + number,
     '',
     extractOnboardingBlock(source),
+    spine ? 'SERIES SPINE:\n' + spine : '',
     continuity.length ? 'PRIOR STORY CONTEXT:\n' + continuity.join('\n\n') : '',
     'AUTHORITATIVE CURRENT CHAPTER BRIEF:\n' + extractCurrentVideoBrief(source, number),
     String(existingScript || '').trim()
@@ -851,6 +578,7 @@ export function buildEpisodeArchitectSource(userContext, level, video, existingS
 
 export function buildVideoSevenReturnSource(userContext, level, existingScript = '') {
   const source = String(userContext || '');
+  const spine = extractSeriesSpine(source, level, 7);
   const canon = [];
   for (let number = 1; number <= 6; number++) {
     const script = extractFinalScript(source, number);
@@ -866,6 +594,7 @@ export function buildVideoSevenReturnSource(userContext, level, existingScript =
     'VIDEO: 7',
     '',
     extractOnboardingBlock(source),
+    spine ? 'SERIES SPINE:\n' + spine : '',
     canon.length ? 'AUDIENCE CANON:\n' + canon.join('\n\n') : '',
     'CURRENT RETURN DIRECTION:\n' + (extractCurrentJourneyDirection(source, 7) || '(not supplied)'),
     'CURRENT VIDEO 7 ANSWERS:\n' + extractCurrentPromptBlock(source, 7),
@@ -905,85 +634,17 @@ function canonicalizePacketLabels(packet, labels) {
   return source.trim();
 }
 
-function videoSevenAnchorBody(progression, anchor) {
-  const escapedAnchor = anchor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const followingLabels = VIDEO_SEVEN_RETURN_ANCHORS
-    .map(label => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|');
-  const match = String(progression || '').match(
-    new RegExp(
-      '(?:^|\\n)\\s*' + escapedAnchor + ':\\s*([\\s\\S]*?)(?=\\n\\s*(?:' + followingLabels + '):|$)',
-      'i'
-    )
-  );
-  return match ? match[1].trim() : '';
-}
-
-function compactPrivatePacketField(value, maximumWords) {
-  const clean = String(value || '').replace(/\s+/g, ' ').trim();
-  if (!clean || packetWordCount(clean) <= maximumWords) return clean;
-
-  const sentences = clean.match(/[^.!?]+[.!?]+(?:["')\]]+)?/g) || [];
-  let complete = '';
-  for (const sentence of sentences) {
-    const candidate = [complete, sentence.trim()].filter(Boolean).join(' ');
-    if (packetWordCount(candidate) > maximumWords) break;
-    complete = candidate;
-  }
-  if (complete && packetWordCount(complete) >= Math.floor(maximumWords / 2)) return complete;
-
-  const words = clean.match(/\S+/g) || [];
-  return words
-    .slice(0, maximumWords)
-    .join(' ')
-    .replace(/[,;:]+$/, '')
-    .replace(/[.!?]*$/, '.');
-}
-
 export function normalizeVideoSevenReturnPacket(packet) {
-  const labels = [...VIDEO_SEVEN_RETURN_HEADINGS, ...VIDEO_SEVEN_RETURN_ANCHORS];
-  const source = canonicalizePacketLabels(cleanPacketOutput(packet), labels);
+  const source = canonicalizePacketLabels(cleanPacketOutput(packet), VIDEO_SEVEN_RETURN_HEADINGS);
   if (!source || !hasRouterHeadings(source, VIDEO_SEVEN_RETURN_HEADINGS)) return '';
 
-  const progression = packetHeadingBody(
-    source,
-    'CONNECTED JOURNEY PROGRESSION',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  );
-  const anchors = VIDEO_SEVEN_RETURN_ANCHORS.map(anchor => ({
-    anchor,
-    body: compactPrivatePacketField(videoSevenAnchorBody(progression, anchor), 35)
+  const fields = VIDEO_SEVEN_RETURN_HEADINGS.map(heading => ({
+    heading,
+    body: String(packetHeadingBody(source, heading, VIDEO_SEVEN_RETURN_HEADINGS) || '').replace(/\s+/g, ' ').trim()
   }));
-  if (anchors.some(entry => !entry.body)) return '';
+  if (fields.some(entry => !entry.body)) return '';
 
-  const reserved = compactPrivatePacketField(packetHeadingBody(
-    source,
-    'RESERVED RETURN',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  ), 65);
-  const horizon = compactPrivatePacketField(packetHeadingBody(
-    source,
-    'HONEST REMAINDER AND HORIZON',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  ), 45);
-  if (!reserved || !horizon) return '';
-
-  const voiceSignals = String(packetHeadingBody(
-    source,
-    'VOICE SIGNALS',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  ) || '').replace(/\s+/g, ' ').trim();
-
-  return [
-    'CONNECTED JOURNEY PROGRESSION:',
-    ...anchors.map(entry => entry.anchor + ': ' + entry.body),
-    'RESERVED RETURN:',
-    reserved,
-    'HONEST REMAINDER AND HORIZON:',
-    horizon,
-    'VOICE SIGNALS:',
-    voiceSignals
-  ].join('\n');
+  return fields.map(entry => entry.heading + ':\n' + entry.body).join('\n');
 }
 
 export function videoSevenReturnPacketIssues(packet) {
@@ -995,39 +656,11 @@ export function videoSevenReturnPacketIssues(packet) {
     return issues;
   }
 
-  const progression = packetHeadingBody(
-    source,
-    'CONNECTED JOURNEY PROGRESSION',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  );
-  // 2026-11-21, David: word caps here failed whole Video 7s over one or two words (a 36-word
-  // anchor against 35, twice). The prompt still asks for its lengths; only the shape is checked.
-  VIDEO_SEVEN_RETURN_ANCHORS.forEach(anchor => {
-    const matches = [...progression.matchAll(new RegExp('^' + anchor + ':\\s*(.+)$', 'gmi'))];
-    if (matches.length !== 1) {
-      issues.push(anchor + ' must appear exactly once as one labeled line.');
-      return;
+  VIDEO_SEVEN_RETURN_HEADINGS.forEach(heading => {
+    if (!packetWordCount(packetHeadingBody(source, heading, VIDEO_SEVEN_RETURN_HEADINGS))) {
+      issues.push(heading + ' cannot be empty.');
     }
-    if (!packetWordCount(matches[0][1])) issues.push(anchor + ' cannot be empty.');
   });
-
-  const reservedWords = packetWordCount(packetHeadingBody(
-    source,
-    'RESERVED RETURN',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  ));
-  if (!reservedWords) {
-    issues.push('RESERVED RETURN cannot be empty.');
-  }
-
-  const horizonWords = packetWordCount(packetHeadingBody(
-    source,
-    'HONEST REMAINDER AND HORIZON',
-    VIDEO_SEVEN_RETURN_HEADINGS
-  ));
-  if (!horizonWords) {
-    issues.push('HONEST REMAINDER AND HORIZON cannot be empty.');
-  }
   return issues;
 }
 
@@ -1044,14 +677,8 @@ export async function prepareVideoSevenReturnMaterial(userContext, level, existi
         ? [
             '',
             'FORMAT CORRECTION:',
-            'Return this exact private packet shape. Keep every anchor on one line and obey each supplied word budget.',
-            [
-              'CONNECTED JOURNEY PROGRESSION:',
-              ...VIDEO_SEVEN_RETURN_ANCHORS.map(anchor => anchor + ':'),
-              'RESERVED RETURN:',
-              'HONEST REMAINDER AND HORIZON:',
-              'VOICE SIGNALS:'
-            ].join('\n'),
+            'Return this exact private packet shape with prose beneath every required heading.',
+            headings.map(heading => heading + ':').join('\n'),
             '',
             'MALFORMED PACKET TO CORRECT:',
             malformed
@@ -1068,10 +695,7 @@ export async function prepareVideoSevenReturnMaterial(userContext, level, existi
     const normalizedCandidate = normalizeVideoSevenReturnPacket(candidate);
     const packetIssues = normalizedCandidate
       ? videoSevenReturnPacketIssues(normalizedCandidate)
-      : videoSevenReturnPacketIssues(canonicalizePacketLabels(
-          candidate,
-          [...VIDEO_SEVEN_RETURN_HEADINGS, ...VIDEO_SEVEN_RETURN_ANCHORS]
-        ));
+      : videoSevenReturnPacketIssues(canonicalizePacketLabels(candidate, headings));
     if (normalizedCandidate && hasRouterHeadings(normalizedCandidate, headings) && !packetIssues.length) {
       packet = normalizedCandidate;
       break;
@@ -1099,10 +723,18 @@ export async function prepareVideoSevenReturnMaterial(userContext, level, existi
     'CURATED VIDEO 7 RETURN:',
     packet,
     '',
-    'This synthesis is the controlling story plan and complete evidence budget. Use every transformation represented by the four anchor lines, but no canon event omitted from those anchors. Do not restore raw scripts, rebuild the Return around one current scene, or turn the packet headings and anchor labels into separate spoken paragraphs.',
+    'This synthesis is the controlling story plan. Write at the slowest pace of any video in the seven-part journey rather than listing chapters in order, keeping the whole spoken script concise (270 to 360 words, untrimmed).',
     '',
-    'FINAL VIDEO 7 WRITING CONTRACT: Design the brief Conclusion destination first from RESERVED RETURN alone. Build MEAT only from EARLIER SELF, FIRST SHIFT, FALL, and RETURN; never restore omitted canon merely to mention another chapter or example. Treat every anchor as lived evidence rather than a lesson, positioning claim, service description, or comparison. Develop those four anchors into natural, complete spoken thoughts, let the earned identity or professional difference emerge from that lived progression, and place the honest unresolved human element from HONEST REMAINDER AND HORIZON at the end of MEAT. Apply sentence-level Hook-and-Eye throughout MEAT so each sentence arises from the one before it through cause, consequence, time, escalation, contradiction, recognition, or changed action. Stop before stating the reserved governing meaning. CONCLUSION is a brief homecoming statement of one to three sentences: answer the Open Loop with only that governing meaning, write entirely in I/me/my without you/your language, and do not replay an anchor event, name the four moments again, diagnose the viewer, add evidence, or perform another miniature Return. Reserve direct viewer recognition and the continuing relational direction from HONEST REMAINDER AND HORIZON for CTA. Build OPEN LOOP afterward from the exact missing meaning the Conclusion will reveal, without summarizing the journey or disclosing the answer. Supply a provisional HOOK only for formatting; the global Hook Studio replaces it after the complete story is settled. Let the active Video 7 blueprint control the final relational CTA.'
+    'FINAL VIDEO 7 WRITING CONTRACT: Design the brief Conclusion destination first from RESERVED RETURN alone. Build MEAT around EXPECTED VERSUS ACTUAL and MOMENT THAT SHOWS IT NOW, weaving one or two natural callbacks a returning viewer recognizes while keeping every reference completely clear to a cold stranger. Treat every detail as lived experience rather than a lesson, positioning claim, service pitch, or comparison; let any professional difference show through action, and place the honest unresolved human element from HONEST REMAINDER AND HORIZON at the end of MEAT. Apply sentence-level Hook-and-Eye throughout MEAT so each sentence arises from the one before it through cause, consequence, time, escalation, contradiction, recognition, or changed action. Stop before stating the reserved governing meaning. CONCLUSION is a brief homecoming statement of one to three sentences: answer the Open Loop with only that governing meaning, write entirely in I/me/my without you/your language, and never recap chapters or diagnose the viewer. Write [CTA] as ONE connected sentence (25 to 50 words) with exactly one "because": carry the homecoming feeling and relational direction from HONEST REMAINDER AND HORIZON into a follow request, explicitly name "video 7 of 7" (or "the seventh and final video"), invite late viewers to "go back to Video 1," never promise a "next video," and end on a phrase that feels like a door opening. Build OPEN LOOP afterward from the exact missing meaning the Conclusion will reveal, without summarizing the journey or disclosing the answer. Supply a provisional HOOK only for formatting; the global Hook Studio replaces it after the complete story is settled.',
+    '',
+    scriptFormContract(7)
   ].join('\n');
+}
+
+export function extractBuildSheetMoment(preparedContext) {
+  const source = String(preparedContext || '');
+  const match = source.match(/(?:^|\n)(?:THE MOMENT|MOMENT THAT SHOWS IT NOW):\s*([\s\S]*?)(?=\n[A-Z][A-Z0-9 ]{2,}:|$)/);
+  return match ? match[1].trim() : '';
 }
 
 export async function prepareEpisodeArchitectureMaterial(userContext, level, video, existingScript = '', blueprintSource = '') {
@@ -1173,29 +805,86 @@ export async function prepareEpisodeArchitectureMaterial(userContext, level, vid
     '',
     'The story has already been built. Use this sheet as the plan, and write it as spoken story rather than turning its headings into sentences.',
     '',
-    'FINAL WRITING CONTRACT: Write the MEAT from the build sheet. The viewer has seen nothing else, so MEAT opens by telling them the situation in plain words: what the speaker was doing, and the project, person, place, or event the story is about, as in "I started writing a book." Never open on a belief, an assumption, or anything the viewer has not been told. Tell THE MOMENT through the BEATS in their order, introduce everything on WHAT A STRANGER NEEDS the first time it is spoken, using its introducing words, and make DETAILS THAT CARRY IT the details the viewer remembers. Other details stay out. When the story reaches back to an earlier time, use only the earlier events the build sheet or the direction from the speaker give, since the other videos own the rest of the past. Keep RESERVED CONCLUSION for the CONCLUSION and leave HELD BACK out of this script. Supply a provisional HOOK and OPEN LOOP only for formatting, since later stages write them. Let the active video blueprint control each section and the CTA.',
+    'FINAL WRITING CONTRACT: Write the MEAT from the build sheet. The viewer has seen nothing else, so MEAT opens by telling them the situation in plain words: what the speaker was doing, and the project, person, place, or event the story is about, as in "I started writing a book." Never open on a belief, an assumption, or anything the viewer has not been told. Tell THE MOMENT through the BEATS in their order, introduce everything on WHAT A STRANGER NEEDS the first time it is spoken, using its introducing words, and make DETAILS THAT CARRY IT the details the viewer remembers. Other details stay out. When the story reaches back to an earlier time, use only the earlier events the build sheet or the direction from the speaker give, since the other videos own the rest of the past. Keep RESERVED CONCLUSION for the CONCLUSION and leave HELD BACK out of this script. Weave CALLBACK in naturally if present, while keeping the video completely understandable to a cold stranger. Supply a provisional HOOK and OPEN LOOP only for formatting, since later stages write them. Let the active video blueprint control each section and the CTA.',
     '',
     'MEAT COMPOSITION CONTRACT: ' + MEAT_COMPOSITION_CONTRACT,
     '',
-    SCRIPT_FORM_CONTRACT,
+    scriptFormContract(number),
     nextPartLine(userContext)
   ].filter(Boolean).join('\n');
 }
 
-// David, 2026-11-16, from his corrections to a hand-written target set. These say what to
-// do. The model shows sentence form with a story that belongs to no member.
-export const SCRIPT_FORM_CONTRACT = `HOW THIS SCRIPT IS WRITTEN:
+// Phase 7, 2026-11-28: David's Seamless Rule, David's positive voice cadence, per-video
+// models of form (1-7) with invented scenes/people so no member facts leak, plus David's CTA form.
+export const SCRIPT_FORM_MODELS = {
+  1: `[OPENING DECLARATION (app-inserted, read-only)]
+Hi, my name is Hannah. I never thought I'd be here, but I'm actually doing a challenge where I'm committing to make 7 videos about me... some of my deepest thoughts, vulnerable opinions, and personal history that you probably aren't aware of.
+[MEAT]
+And honestly, the part I'm trying not to laugh at right now is that I've started recording this exact video four different times since October, (twice in my car before work, once in my kitchen while the coffee was brewing), and every time I watched the first ten seconds back I deleted it before my thumb even left the screen. I convinced myself I'd post once I sounded more put together, which is just a polite way of saying I was waiting to become a different person first, until my sister asked me last Sunday why I still hadn't shared the short sourdough lessons I keep talking about at dinner. You probably have one quiet project sitting in your own notes app that you keep pushing to next month while telling yourself the timing isn't right yet.
+[CONCLUSION]
+That dinner question is the reason I didn't delete this take. Waiting until I feel brave just guarantees I stay quiet, so I'm starting while my voice still sounds a little shaky.
+[CTA]
+If you've ever talked yourself out of starting before you even hit post, follow along with this 7 Video Challenge, because the next video goes back to the family kitchen where hiding behind preparation first became my habit.`,
+
+  2: `[MEAT]
+I taught fourth grade for eleven years, which meant my evenings belonged to a stack of spelling tests and a red pen, while my own house stayed quiet enough to hear the fridge hum. One Thursday a parent stayed after pickup, (still wearing her apron from the diner down on Elm), and said, "You're the only teacher my son talks about at dinner," and I thanked her while I kept stacking chairs, since the building locked at five and I still had copies to make. You know how easy it is to shrug off a line like that when you've spent a decade convincing yourself it's just what the job requires.
+[CONCLUSION]
+I drove home that evening still thinking about the copier instead of what she said. As far as I could tell, being good with kids was simply the job, and the job ended at the parking lot.
+[CTA]
+If you've ever brushed off the one skill people keep thanking you for as just doing your job, follow along in video 2 of 7 of this 7 Video Challenge, because the next video is where one Tuesday afternoon made that excuse a lot harder to keep.`,
+
+  3: `[MEAT]
+If you ever stand behind a hardware store paint counter on a Saturday morning, you'll watch grown adults panic over two squares of white cardboard that look identical to the naked eye. I mixed cans behind that counter for six summers, and every weekend couples would argue over "linen mist" and "warm plaster" under buzzing fluorescent lights, holding those little chips up against a yellow cinderblock wall like it was going to tell them how their living room felt. Then a retired carpenter named Hal leaned over the shaker, (he'd painted half the houses in our county), and muttered, "Take two scraps of drywall out to the sidewalk in the shade," while watching another couple squint at the shelf. You pick the color under a spotlight at noon, and then spend ten winters living inside it at dusk.
+[CONCLUSION]
+Watching that couple walk out to the curb with two painted scraps settled a pattern I'd watched go sideways for six summers. The paint chips were fine... the store lighting was lying to them.
+[CTA]
+If you've ever made a big decision under the wrong kind of light, follow me through video 3 of 7 in my 7 Video Challenge, because the next chapter is what happened when I finally tried trusting my own eyes instead of the showroom.`,
+
+  4: `[MEAT]
+My old plastic stopwatch had pool water fogged up behind the glass at five-thirty on a wet Tuesday morning, while our relay team was three weeks behind schedule and shivering on the deck. When Leo, our quietest sophomore, asked between sets if he could try the shorter flip-turn I'd sketched on a folded heat sheet, I gave him ten laps and watched the clock without breathing, until he hit the wall half a body-length ahead of his best time, (still dripping, eyes wide under foggy goggles). You probably know that quick rush when a hunch you haven't proven yet actually holds up once, right before your stomach drops thinking about Friday's meet.
+[CONCLUSION]
+Standing on that wet deck gave me my first real reason to believe the change might work, without giving me any guarantee it would hold. One good Tuesday morning feels great for ten seconds, while knowing how fast a real race can wipe it out.
+[CTA]
+If you know what it feels like to finally get a small win you're still afraid to trust, follow along for video 4 of 7 in my 7 Video Challenge, because the next chapter is where pushing too hard on a fragile lead cost me the whole season.`,
+
+  5: `[MEAT]
+The light over our pressing table always flickered twice before dying, which left the back room half-dark at nine-fifteen on the night we lost the hotel account. Three Mondays earlier, when the hotel manager called to ask why six jacket hems came back uneven, I blamed the humidity instead of admitting I'd left an untrained nephew to finish Friday's batch alone while I went to a ballgame. By nine-thirty the boiler had gone cold, the last driver had locked the back door, and the open ledger was still sitting on the counter under a twenty-watt bulb.
+[CONCLUSION]
+Flipping off that switch left me with an empty rack and rent due on the first. Every shortcut had looked harmless while the checks were clearing, and owning my part left me staring at an empty shop with nowhere left to hide.
+[CTA]
+If you've ever watched a good stretch fall apart by your own hand, follow me into the next part of video 5 of 7 in this 7 Video Challenge, because what I finally understood after that night would have sounded backwards to me in that dark room.`,
+
+  6: `[MEAT]
+A spotless spreadsheet in a warm office will convince almost any manager that a fleet of city buses is running fine. Last winter I wrecked three weeks of night-shift routes by trusting our maintenance log without walking down to the garage once, until our head mechanic Earl dropped a grease rag onto my clipboard, (still warm from the pit), and asked, "Does this clipboard leak diesel, or do the seals under Bay Four?" Walking out onto cold concrete at four in the morning ends polite guessing fast, since you either kneel beside a warm axle yourself or keep signing off on breakdowns from a swivel chair.
+[CONCLUSION]
+Wiping black oil off my cuff under those bay lights ended every neat excuse I used to bring to the morning meeting. Clean paperwork kept a bad brake line on the road, and the real answer only lives down beside the grease you've been stepping over.
+[CTA]
+If you've ever trusted a tidy report over what's actually happening on the ground, follow along in video 6 of 7 of this 7 Video Challenge, because the final video shows how that hard rule changed the way I run the shop today.`,
+
+  7: `[MEAT]
+When I first pulled open my cedar workbench drawer back in January, I pictured myself finishing glossy oak dining tables by summer like a furniture catalog come to life. What actually happened between that cold morning with my crooked hand plane and tonight looked a lot smaller, (more sawdust in my cuffs, three warped boards stacked behind the water heater, and two neighbors dropping by to talk while coffee cooled on the sawhorse). Even now my joints still come out a hairline wide whenever rain swells the garage door, although the panic I used to feel when a cut went wrong has settled into plain curiosity about what the wood is going to ask for next.
+[CONCLUSION]
+Sweeping cedar curls off the bench tonight leaves my tools worn in and my expectations a lot more honest than they were in January. Staying with rough wood taught me to keep showing up for the work in front of my hands instead of waiting to feel finished.
+[CTA]
+If you saw any of yourself in these seven videos, follow along past video 7 of 7 in this 7 Video Challenge, because I'm leaving the shop light on for whatever gets built next, and if you just got here, go back to Video 1 where my hands were still shaking.`
+};
+
+export function scriptFormContract(video = 2) {
+  const number = Math.min(7, Math.max(1, Number(video) || 2));
+  return `HOW THIS SCRIPT IS WRITTEN:
 - ONE STORY. This video tells one story and finishes its thought. Tell the moment the plan chose, with what was said out loud, and keep anything else to a clause of setup.
-- CONNECTED MEAT. Write the MEAT in full sentences that each grow out of the one before through time, cause, consequence, or contrast, joined naturally with words such as which, while, since, so, until, and although. A row of short fragments does not make a story a person can tell.
+- CONNECTED MEAT (SEAMLESS RULE). Start with a bold truth that flows straight into an intimate personal story, link the realization to the viewer with natural connectors (such as since, while, although, which, who, until, and unless), and make the turn from "I" to "you" mid-paragraph rather than at a new header or section break. A row of short fragments does not make a story a person can tell.
+- DAVID'S VOICE. Write with real spoken momentum: longer connected sentences joined by commas, occasional parenthetical asides, ellipses for the pause before a turn, vivid everyday comparisons, and dialogue retold inside the story.
 - CONCLUSION LEAD-IN. Open the CONCLUSION with one sentence that grows out of the last sentence of the MEAT, then deliver the turn this chapter owns.
 - TONE. Use the tone the active video blueprint names for this video. Each of the seven videos sounds different from the others.
+- LENGTH. Aim for 220-300 words for Video 1, and 270-360 words for Videos 2 through 7, untrimmed.
 - THE SPEAKER'S FACTS. Scene details in the plan, including ones built for the story, are the speaker's own facts. Tell them plainly.
 
-MODEL OF FORM (sentence shape only; never reuse its people, places, or events):
-[MEAT]
-I taught fourth grade for eleven years, which meant my evenings belonged to a stack of spelling tests and a red pen, and I had stopped noticing how quiet my own house had become. One Thursday a parent stayed after pickup and said, "You're the only teacher my son talks about at dinner," and I thanked her while I kept stacking chairs, since the building locked at five and I still had copies to make.
-[CONCLUSION]
-I drove home that evening still thinking about the copier. As far as I could tell, being good with children was simply the job, and the job ended at the parking lot.`;
+MODEL OF FORM (Video ${number}: sentence shape, voice, and CTA form only; never reuse its people, places, or events):
+${SCRIPT_FORM_MODELS[number]}`;
+}
+
+export const SCRIPT_FORM_CONTRACT = scriptFormContract(2);
 
 // WBR-472, 2026-11-13. Each writer saw only its own part of the story, so every CTA
 // guessed at the next video. The app now sends the next part's event, and the writer
@@ -1211,47 +900,6 @@ export function nextPartLine(userContext) {
     ' Use this only so the CTA never promises a next video that does not exist. The active video blueprint decides what this CTA may reveal. Where it says to foreshadow and withhold the event, withhold it. Do not tell or hint at that event anywhere else in this script.';
 }
 
-function epiphanyRouterSource(userContext, video) {
-  const continuityVideos = Number(video) === 3 ? [1, 2] : [3, 4, 5];
-  const continuity = continuityVideos
-    .map(number => {
-      const script = extractFinalScript(userContext, number);
-      return script ? 'VIDEO ' + number + ' FINAL SCRIPT:\n' + script : '';
-    })
-    .filter(Boolean);
-  return [
-    continuity.length ? 'PRIOR STORY CONTEXT:\n' + continuity.join('\n\n') : '',
-    extractCurrentPromptBlock(userContext, video)
-  ].filter(Boolean).join('\n\n');
-}
-
-function videoFourRouterSource(userContext) {
-  const continuity = [2, 3]
-    .map(number => {
-      const script = extractFinalScript(userContext, number);
-      return script ? 'VIDEO ' + number + ' FINAL SCRIPT:\n' + script : '';
-    })
-    .filter(Boolean);
-  return [
-    continuity.length ? 'PRIOR STORY CONTEXT:\n' + continuity.join('\n\n') : '',
-    'AUTHORITATIVE CURRENT VIDEO 4 BRIEF:\n' + extractCurrentVideoBrief(userContext, 4)
-  ].filter(Boolean).join('\n\n');
-}
-
-function videoFiveRouterSource(userContext) {
-  const continuity = [2, 3, 4]
-    .map(number => {
-      const script = extractFinalScript(userContext, number);
-      return script ? 'VIDEO ' + number + ' FINAL SCRIPT:\n' + script : '';
-    })
-    .filter(Boolean);
-  return [
-    extractOnboardingBlock(userContext),
-    continuity.length ? 'PRIOR STORY CONTEXT:\n' + continuity.join('\n\n') : '',
-    extractCurrentPromptBlock(userContext, 5)
-  ].filter(Boolean).join('\n\n');
-}
-
 function hasRouterHeadings(packet, headings) {
   return headings.every(heading => packet.includes(heading + ':'));
 }
@@ -1262,158 +910,6 @@ function cleanPacketOutput(value) {
     .replace(/^```(?:text|markdown)?\s*/i, '')
     .replace(/\s*```$/, '')
     .trim();
-}
-
-export async function prepareLevelTwoEpiphanyMaterial(userContext, video) {
-  const number = Number(video);
-  if (number !== 3 && number !== 6) return String(userContext || '').trim();
-  const isFirst = number === 3;
-  const system = isFirst ? L2V3_MATERIAL_ROUTER_SYSTEM : L2V6_MATERIAL_ROUTER_SYSTEM;
-  const headings = isFirst
-    ? ['OLD ASSUMPTION', 'CONTRADICTING EVIDENCE', 'COGNITIVE DISSONANCE', 'RESERVED PARADIGM SHIFT', 'HUMAN COST', 'VOICE SIGNALS']
-    : ['SOURCE EXPERIENCE OR PATTERN', 'COMMON-SENSE MODEL', 'CONTRADICTING EVIDENCE', 'UNRESOLVED COLLISION', 'OBSERVABLE PRACTICE', 'RESERVED COUNTERINTUITIVE ELIXIR', 'VIEWER TRANSFER', 'OPTIONAL JOURNEY CONNECTION', 'VOICE SIGNALS'];
-  const routed = await callModel(system, epiphanyRouterSource(userContext, number), 0.15, 1200);
-  const routedPacket = String(routed || '').trim();
-  if (!routedPacket || !hasRouterHeadings(routedPacket, headings)) {
-    throw new Error('The epiphany story material could not be prepared cleanly. Please try again.');
-  }
-  let packet = '';
-  let malformed = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const cleanupMessage = [
-      'VIDEO: ' + number,
-      '',
-      'REQUIRED HEADINGS IN THIS EXACT ORDER:',
-      headings.map(heading => heading + ':').join('\n'),
-      '',
-      attempt
-        ? 'The previous cleanup omitted or renamed a required heading. Include every required heading exactly, even when its value must say "Not supplied." Do not add or rename headings.'
-        : '',
-      malformed ? '\nMALFORMED CLEANUP TO CORRECT:\n' + malformed : '',
-      '',
-      'PACKET TO CLEAN:',
-      routedPacket
-    ].filter(Boolean).join('\n');
-    const cleaned = await callModel(L2_EPIPHANY_PACKET_CLEANUP_SYSTEM, cleanupMessage, 0.05, 1200);
-    const candidate = cleanPacketOutput(cleaned);
-    if (candidate && hasRouterHeadings(candidate, headings)) {
-      packet = candidate;
-      break;
-    }
-    malformed = candidate;
-  }
-  if (!packet) {
-    throw new Error('The epiphany story material could not be cleaned safely. Please try again.');
-  }
-  const draftingConstraints = isFirst
-    ? 'FINAL VIDEO 3 WRITING CONSTRAINTS: Privately pair one exact UNANSWERED QUESTION with the RESERVED PARADIGM SHIFT that answers it. The OPEN LOOP is written independently from the completed Meat and reserved Conclusion and creates that exact conceptually unfinished question without implying the answer. It does not explain or continue the Hook. The MEAT carries OLD ASSUMPTION through CONTRADICTING EVIDENCE and ends with COGNITIVE DISSONANCE unresolved. State RESERVED PARADIGM SHIFT for the first time in the CONCLUSION, followed by one HUMAN COST. Supply a provisional HOOK label for formatting; the global Hook Studio will replace its text after the story is settled.'
-    : 'FINAL VIDEO 6 WRITING CONSTRAINTS: Privately pair one exact UNANSWERED QUESTION with the RESERVED COUNTERINTUITIVE ELIXIR that answers it. The OPEN LOOP is written independently from the completed Meat and reserved Conclusion and creates the exact unanswered meaning produced by SOURCE EXPERIENCE OR PATTERN and CONTRADICTING EVIDENCE without implying its resolution. It does not explain or continue the Hook. The MEAT carries SOURCE EXPERIENCE OR PATTERN through COMMON-SENSE MODEL and CONTRADICTING EVIDENCE into UNRESOLVED COLLISION, ending with that cognitive dissonance unresolved. State RESERVED COUNTERINTUITIVE ELIXIR for the first time in the CONCLUSION, followed by one new possibility or VIEWER TRANSFER. Use OPTIONAL JOURNEY CONNECTION only when it contains a genuine supported relationship; otherwise omit earlier chapters completely. Supply a provisional HOOK label for formatting; the global Hook Studio will replace its text after the story is settled.';
-  return [
-    'Generate Video ' + number + ' script.',
-    '',
-    'LEVEL: 2',
-    'VIDEO: ' + number,
-    '',
-    'CURATED EPIPHANY MATERIAL:',
-    packet,
-    '',
-    'The raw answers have already been sorted for this chapter. Use only this packet and the prior-script facts inside it as story material. Do not reconstruct omitted methods, pricing, offers, mentor lists, or later-stage conclusions.',
-    '',
-    draftingConstraints
-  ].join('\n');
-}
-
-export async function prepareLevelTwoVideoFourMaterial(userContext) {
-  const headings = ['FIRST LENS', 'CAUSAL STORY SPINE', 'RESERVED HUMAN RESULT', 'IMMEDIATE POSSIBILITY', 'VOICE SIGNALS'];
-  const source = videoFourRouterSource(userContext);
-  let packet = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const routerMessage = [
-      source,
-      attempt
-        ? [
-            '',
-            'FORMAT CORRECTION:',
-            'Return every required heading below exactly once and in this order. Keep CAUSAL STORY SPINE as one chronological paragraph rather than splitting it into new categories.',
-            headings.map(heading => heading + ':').join('\n')
-          ].join('\n')
-        : ''
-    ].filter(Boolean).join('\n');
-    const routed = await callModel(L2V4_MATERIAL_ROUTER_SYSTEM, routerMessage, attempt ? 0.05 : 0.15, 1200);
-    const candidate = cleanPacketOutput(routed);
-    if (candidate && hasRouterHeadings(candidate, headings)) {
-      packet = candidate;
-      break;
-    }
-  }
-  if (!packet) {
-    throw new Error('The Video 4 story material could not be prepared cleanly. Please try again.');
-  }
-  return [
-    'Generate Video 4 script.',
-    '',
-    'LEVEL: 2',
-    'VIDEO: 4',
-    '',
-    'CURATED RECOVERABLE-TRIAL MATERIAL:',
-    packet,
-    '',
-    'The current Journey Direction and Video 4 answer material have already been preserved as one causal story. Do not disassemble CAUSAL STORY SPINE into separate arguments or repeat its governing nouns and audience language across sections. Privately pair one exact pressing UNANSWERED QUESTION from the completed Meat with RESERVED HUMAN RESULT as its reserved answer. Write the OPEN LOOP independently from that unfinished relationship after the Meat and Conclusion are settled. It does not explain or continue the Hook. It is not a place for general setup, a decision summary, stakes language, or vague anticipation. Supply a provisional HOOK label for formatting; the global Hook Studio will replace its text after the story is settled.',
-    '',
-    'FINAL VIDEO 4 WRITING CONSTRAINTS: Write entirely from the speaker\'s perspective at that point in time. The OPEN LOOP independently creates the pressing unanswered question from the completed story. The MEAT must tell CAUSAL STORY SPINE as one connected chronological occurrence and stop before RESERVED HUMAN RESULT. Use FIRST LENS only as one brief continuity clause. Concrete contrasts involving names, diagrams, pages, promotions, prices, or presentation may remain when they belong to the lived pressure and choice; do not convert them into present-day positioning or a sales argument. Reveal RESERVED HUMAN RESULT for the first time in the CONCLUSION, then use IMMEDIATE POSSIBILITY only to show what that occurrence made possible then. An ideal-audience description, mission statement, market forecast, or declaration about who the speaker is built to help is context, never a character, event, result, or conclusion. Do not repeat a distinctive phrase, audience description, governing noun, comparison, or decision after its story job is complete. Do not repeat Video 3, validate the complete philosophy, or convert the result into a lesson, method, case study, expertise claim, or professional proof. The CTA must deliberately drop the emotional temperature: identify this as Video 4 of 7 and use exactly one "because" to foreshadow that the next chapter contains the devastating event that nearly destroyed what had begun to feel possible and that the speaker must own their role. Reveal the magnitude and responsibility, but withhold the event, exact loss, causal choices, recovery, and later truth. Never frame Video 5 as the Video 4 approach merely becoming insufficient, and never use generic promises about the next challenge, real test, or what happens next.'
-  ].join('\n');
-}
-
-export async function prepareLevelTwoVideoFiveMaterial(userContext) {
-  const headings = [
-    'ORDEAL NUCLEUS',
-    'WHAT BECAME REAL ENOUGH TO LOSE',
-    'COLLAPSE EVIDENCE',
-    'OWNED CHOICE',
-    'IGNORED WARNING AND ESCALATION',
-    'FAILED RECOVERY',
-    'SYMBOLIC DEATH',
-    'LOWEST-POINT THOUGHT',
-    'VOICE SIGNALS'
-  ];
-  const source = videoFiveRouterSource(userContext);
-  let malformed = '';
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const correction = attempt
-      ? [
-          'Your previous packet omitted or renamed a required heading.',
-          'Return every heading below exactly once and in this order, even when a heading must say "Not supplied."',
-          headings.map(heading => heading + ':').join('\n'),
-          '',
-          'MALFORMED PACKET TO CORRECT:',
-          malformed,
-          '',
-          'AUTHORITATIVE SOURCE MATERIAL:',
-          source
-        ].join('\n')
-      : source;
-    const routed = await callModel(L2V5_MATERIAL_ROUTER_SYSTEM, correction, attempt ? 0.05 : 0.15, 1300);
-    const packet = cleanPacketOutput(routed);
-    if (packet && hasRouterHeadings(packet, headings)) {
-      return [
-        'Generate Video 5 script.',
-        '',
-        'LEVEL: 2',
-        'VIDEO: 5',
-        '',
-        'CURATED ORDEAL MATERIAL:',
-        packet,
-        '',
-        'The raw answers have already been sorted for this chapter. Use only this packet as story material. Choose one emotional destination from SYMBOLIC DEATH and LOWEST-POINT THOUGHT before drafting. Build one causal descent rather than a list of hardships. Facts about money, clients, offers, services, attention, or public response are evidence only; they cannot become the thesis or lesson.',
-        '',
-        'FINAL VIDEO 5 WRITING CONSTRAINTS: Design the CONCLUSION first and reserve the owned lowest-point belief for it. Build the MEAT as one chronological descent through what mattered, the consequential choice, ignored warning or escalation, collapse, and failed recovery. Stop before explaining what any of it eventually meant. Design the OPEN LOOP after the Conclusion and Meat as one independent pressing unfinished meaning, contradiction, cause, or question that the Conclusion will finally close or transform. It exists only to retain attention, does not explain or continue the Hook, and cannot state the speaker\'s mistake, summarize the stakes, or imply the answer. Supply a provisional HOOK label for formatting; the global Hook Studio will replace its text after the story is settled. Reveal the lowest-point belief for the first time in the CONCLUSION and leave the speaker inside the apparent loss with no recovery, diagnosis, authority, reassurance, or silver lining. Continue that exact emotional state into the CTA. Ask the viewer to follow, identify this as Video 5 of the seven-part journey, and promise that Video 6 reveals the more significant counterintuitive truth the speaker now carries. Do not claim Video 5 caused that truth unless the supplied story supports the relationship. Do not say the confusion lifted, something cracked open, recovery began, the answer appeared, or the speaker found a way back.'
-      ].join('\n');
-    }
-    malformed = packet;
-  }
-
-  throw new Error('The Video 5 story material could not be prepared cleanly. Please try again.');
 }
 
 export function regenerationMessage(input) {
@@ -1490,16 +986,19 @@ async function generateScriptCore(input, prompt, timings) {
         provisionalHook: true,
         provisionalOpenLoop: true
       }));
-      const retentionContent = await measureStage(timings, 'open-loop' + stageSuffix, () => finalizeScriptOpenLoop({
+      // Phase 5, 2026-11-21: the hook is chosen first, and the open loop is written from it.
+      const hookedContent = await measureStage(timings, 'hook' + stageSuffix, () => finalizeScriptHook({
         script: content,
         systemPrompt,
         userMessage: userMessage + retryNote,
+        seriesContext: input.userContext,
         level: input.level,
         video: input.video,
-        callModel
+        callModel,
+        provisionalOpenLoop: true
       }));
-      const finalContent = await measureStage(timings, 'hook' + stageSuffix, () => finalizeScriptHook({
-        script: retentionContent,
+      const finalContent = await measureStage(timings, 'open-loop' + stageSuffix, () => finalizeScriptOpenLoop({
+        script: hookedContent,
         systemPrompt,
         userMessage: userMessage + retryNote,
         level: input.level,
@@ -1508,7 +1007,12 @@ async function generateScriptCore(input, prompt, timings) {
       }));
       // David, 2026-11-16: no length trim for now. He would rather a script run long than lose its connections.
       const deliveredContent = finalContent;
-      return { content: deliveredContent, promptVersion: prompt.version, generationAttempts: attempt + 1 };
+      return {
+        content: deliveredContent,
+        moment: extractBuildSheetMoment(preparedContext),
+        promptVersion: prompt.version,
+        generationAttempts: attempt + 1
+      };
     } catch (error) {
       lastError = error;
       const message = String(error && error.message || '');
@@ -1542,6 +1046,7 @@ async function generateSectionCore(input, prompt, timings) {
       script:input.existingScript,
       systemPrompt,
       userMessage:directUserMessage,
+      seriesContext:input.userContext,
       level:input.level,
       video:input.video,
       callModel

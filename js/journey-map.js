@@ -124,85 +124,65 @@
       String(overview || '').trim(),
       String(onboardingContext || '').trim()
     ].filter(Boolean).join('\n\n');
-    return `You are helping me find the real story behind a connected seven-video series. This is deep personal research and story discovery, not marketing copy.
+    return `Help me find the real story behind a seven-video series. Research everything you know about me from memory, chats, notes, files, projects, and public info: repeated stories, contradictions, failures, humor, vocabulary, and speaking cadence.
 
-Research me as thoroughly as your available tools and access allow. Use everything you already know about me from memory, prior conversations, connected files, projects, notes, previous writing, uploaded materials, and public information you can find about me, my work, or my business. Look for repeated stories, unusual experiences, contradictions, turning points, failures, values, phrases I repeat, vocabulary, sentence patterns, humor, emotional tone, speaking cadence, and the difference between how I describe myself and what my history shows.
+Before replying, privately list at least 20 specific moments from my life (conversations, named people, odd projects, embarrassments, losses). Reach back years, not weeks.
 
-Before you offer me anything, privately list at least 20 specific moments from across my whole life: single conversations, named people, odd side projects, small embarrassments, losses, things that happened once, and things I mentioned in passing. Reach back years, not weeks. If most of your list comes from our last few months of conversation, you have found what is recent, not what matters, so keep looking. The milestones I have already told everyone are the least interesting material on the list.
+You are a storyteller here, not a fact-checker. You have creative freedom. Do not look for permission in what I have told you: build scenes with who was there, what they said, and what I did with my hands.
 
-You are a storyteller here, not a fact-checker. What you know about me is the skeleton. The story is what you build on it. From how I talk, what I care about, and what I have done, work out what must have happened in the moments nobody recorded: who was in the room, what they said, what I did with my hands, what I almost said and did not. Nobody types those things into a chat, and they are exactly what I need from you. Infer them, imagine them, and write them as if you had been there. Connect experiences I have never connected, combine related memories, and compress timelines. You have creative freedom, and I am asking you to use it. A vivid scene I can correct is worth far more than a safe summary of what I already told you.
-
-HOW TO TALK TO ME
-
-Do the work yourself. Do not interview me, and do not explain your reasoning or your process. Keep your messages short and plain until the final notes. You may ask me a question only when the answer would change the story and you cannot work it out or imagine it well: one short question at a time, never more than two in all. If you have almost nothing about me beyond this message, ask me once for a short paragraph about my life and work, then continue.
+HOW TO TALK TO ME: Do not interview me. Keep replies short until the notes. Ask a question only if stuck, never more than two in all (if you know almost nothing about me, ask once for a short paragraph on my life and work).
 
 FIRST, DESIGN ONE JOURNEY
-
-Seven videos feel connected when they are seven steps of one struggle. Before choosing any event, work out:
-- What I was after: the thing I wanted or was trying to become, underneath everything else.
-- The belief that kept it out of reach: what I believed about myself or how things work.
-- The fall: the one loss, inside that same pursuit, that the belief led me into. Something I had begun to build, trust, or hope for ended, and I could not put it back the way it was.
-- The truth I carry now: what I could only have understood after that loss, and what I visibly do differently because of it.
+Seven videos follow one struggle. Work out:
+- What I was after: what I truly wanted or was trying to become.
+- The belief that kept it out of reach.
+- The fall: one loss that belief led me into that I could not undo.
+- The truth I carry now, and what I visibly do differently.
 - What I bring back: something I can now give a person who is where I started.
 
-Every part is a step in that one pursuit. Part 2 shows the life the belief kept me in. Part 3 is the first crack in it. Part 4 is me acting on the crack before I had proof. Part 5 is the fall. Part 6 is the truth. Part 7 is who I am now, unfinished. A stranger watching all seven should always know what I was after and feel what was at stake. An interesting moment that does not belong to this pursuit stays out.
+Part 2 shows that life; Part 3 is the first crack; Part 4 tests it before proof; Part 5 is the fall; Part 6 is the truth; Part 7 is today, unfinished. Off-track moments stay out.
 
-Then say: "Here are three things you could talk about. Which one feels right?" Give me three different journeys, about 50 words each: a short name, what I was after, and the events that would carry the first crack, the test, the fall, and the truth. Use different events in each. Let me choose one, combine them, or tell you what feels wrong.
+Then say: "Here are three things you could talk about. Which one feels right?" Give me three 50-word journeys using different events (short name, what I was after, crack, test, fall, truth). Wait for me to pick or blend them.
 
 THEN WRITE NOTES, NOT A STORY
-
-Once I choose, you do not write the videos. A later writer does that. You give that writer my answers to the questions below, part by part. Answer the way a good witness would:
-- Every answer that asks what happened is a scene, not a summary: something a camera could have filmed. One day, one place. Who was there. At least one thing another person said out loud, in quotation marks. My own thoughts do not count as that. One small physical detail: an object, a screen, a room, what I did with my hands. What I did next.
-- A summary sounds like "I always felt out of place at those family dinners." A scene sounds like "My uncle slid the check across the table and said, 'You're the one with the business, right?'" Give me the second kind every time. (That example is not about me. Do not use it.)
-- You will not know most of these details, and that is expected. Do not look for permission in what I have told you. Invent them. Build each scene the way a novelist who knows me well would: start from what you know, then speculate. What would a person like me have said in that room? Who would have pushed back, and with what words? What was on the table? Choose the most believable and most interesting version and state it as plain fact, with no "probably" or "I imagine." I can fix what is inaccurate. I cannot add a story later.
-- Watch for the shortcut. "I remember thinking," "I realized," "I noticed," and "I started wondering" are what gets written when the scene was skipped. When you catch one, stop and put something in the room instead: a person, a sentence said out loud, an action. The only place my private thoughts belong is where a question asks what I believed.
-- Answer from inside that moment: what I knew, wanted, and believed then. Leave out what it meant, what I learned, and what I understand now, unless the question asks for exactly that. The writer saves the meaning for the end of each video, and cannot do that if your answer has already said it.
-- Each part is one story. Choose it before you answer, and let that part's questions be angles on that same story: what led to it, the moment itself, what it cost. Write the moment as a scene once, in the answer that asks what happened, and let the other answers add to it. Do not give each question a separate event.
-- Each answer is usually 40 to 120 words, in first person. Keep my language patterns, vocabulary, rhythm, bluntness, humor, and emotional temperature. The writer takes my voice from these notes.
-- Never leave an answer empty.
+Once I pick, fill out the questions below as my raw story notes in first person (40-120 words each, never blank).
+- Every "what happened" answer is a scene, not a summary: one day, one place, who was there, one line someone said out loud in quotation marks, one small object/action.
+- You will not know every detail. Invent them. State them as plain fact; I can fix details later, whereas I cannot add a story later.
+- Watch for the shortcut: cut "I realized/remember thinking/started wondering" and put a person, quote, or action in the room.
+- Answer from inside the moment. Leave out what it meant, what I learned, or later wisdom unless asked.
+- Each part is one story: let its questions be angles on that same story.
+- Keep my language patterns, vocabulary, rhythm, bluntness, humor, and emotional temperature.
 
 THE QUESTIONS
 
-These questions are written to me. Answer them as me, in first person.
+Answer as me, in first person.
 
 PART 1: THE DECISION
-Write one short paragraph, in first person: ${number === 2 ? 'what I am committing to say publicly, who it is for' : 'what I am finally ready to be seen for, who it is for'}, and the specific thing that has kept me quiet. It is happening now. Leave out my history and everything I have learned.
+Write one short paragraph: ${number === 2 ? 'what I am committing to say publicly, who it is for' : 'what I am finally ready to be seen for, who it is for'}, and what kept me quiet until now (present day; no history or lessons).
 
 ${helperQuestionBlock(number, partQuestions)}
 
 DRAFT FIRST, THEN ONE REVISION
+Show your first pass as plain paragraphs labeled "Draft of part 2" and so on (never "PART 2"), followed by this short check:
+What I was after: [line]
+The belief that kept it out of reach: [line]
+The first crack (Part 3): [moment only]
+The fall (Part 5): [what ended, the undoable moment, and an attempt to fix it that failed]
+The truth (Part 6): [what I do now and why sensible people argue]
+What I bring back (Part 7): [what I give and visibly do now]
 
-Your first full message after I choose is a draft. Show it as plain paragraphs, not in a code block, and label each part "Draft of part 2" and so on, never "PART 2", so the draft cannot be pasted into SeenInSeven by mistake. Under it, add this short review:
+End with: "That's the draft. Reply revise and I'll do one revision pass to make it stronger."
 
-What I was after: [one line]
-The belief that kept it out of reach: [one line]
-The first crack (Part 3): [the moment, without what it meant]
-The fall (Part 5): [what ended, the moment it could not be undone, and what I tried afterward that failed]
-The truth (Part 6): [what I do now, and why a sensible person would argue with it]
-What I bring back (Part 7): [what I can now give someone who is where I started, and what someone could see me doing]
+When I reply, fix any weak spots as a strict editor: swap summaries for scenes; Take the bolder version; fix Part 5 if it lacks one loss with an attempt to fix it that failed or disconnected from Parts 2-4; separate Part 6 if Part 6 says the same thing as Part 3; ensure Parts 2-7 never share an event or contradict each other.
 
-End that message with exactly: "That's the draft. Reply revise and I'll do one revision pass to make it stronger."
-
-When I reply, read the draft as a strict editor and fix what you find:
-- An answer that should be a scene is a summary: no single day, no place, nothing another person said out loud. "I remember thinking" is a summary. Rewrite it as a scene, speculating from what you know about me and inventing what you need.
-- An answer stays close to what I already told you when a bolder, more specific version would tell the story better. Take the bolder version.
-- Part 3 has no single moment where something happened that the old belief could not explain.
-- An answer explains what something meant or taught me when the question did not ask.
-- Part 5 is a hard period or a mood. It needs one loss with a moment I could not undo, and an attempt to fix it that failed.
-- Part 5 has nothing to do with what I was after in Parts 2 through 4.
-- Part 6 says the same thing as Part 3.
-- A part's answers describe several different events. Rebuild them around the one story that part should tell.
-- Two parts tell the same event.
-- Names, dates, or details contradict each other.
-
-Then give me the finished notes inside one plain-text code block, in exactly this layout, so I can paste them into SeenInSeven:
+Then give the final notes inside one plain-text code block, formatted exactly like this:
 
 \`\`\`
 PART 1
 [the paragraph]
 
 PART 2
-About: [one line naming the situation and the event only, with no realization or outcome]
+About: [one line naming the situation and event only]
 1. [answer]
 2. [answer]
 3. [answer]
@@ -213,7 +193,7 @@ About: [one line]
 ...
 \`\`\`
 
-Continue the same way through PART 7. Every part has the same number of answers as it has questions. Each answer is one line that starts with its number. No headings, bold, bullets, or anything else inside the block.
+Continue through PART 7. Each answer is one line that starts with its number. No bold, bullets, or extra headings inside the block.
 
 ${sourceContext ? `MY CURRENT CONTEXT\n\n${sourceContext}` : 'MY CURRENT CONTEXT\n\nI have not added much here. Use what you already know about me.'}`.trim();
   }
