@@ -139,7 +139,7 @@
         <span class="eee-member-chip"><i data-lucide="graduation-cap"></i><span id="vault-courses-count">0 courses</span></span>
       </section>
 
-      <section class="book-grid" id="vault-courses-grid"></section>
+      <section class="book-shelf-grid course-shelf-grid" id="vault-courses-grid"></section>
       <div class="vault-empty eee-panel" id="vault-courses-empty" hidden>
         <p>Your Classroom holds the courses granted to your account. Nothing has been added here yet.</p>
       </div>
@@ -162,11 +162,17 @@
       </header>
       <div class="course-player-layout">
         <aside class="course-lesson-rail eee-panel" aria-label="Course lessons">
-          <p class="course-rail-label">Lessons in order</p>
+          <div class="course-rail-head">
+            <p class="course-rail-label">Lessons in order</p>
+            <span class="course-rail-progress" id="course-rail-progress"></span>
+          </div>
           <ol class="course-lesson-list" id="course-lesson-list"></ol>
         </aside>
         <article class="web-content-wrap course-lesson-card">
-          <p class="course-module-badge" id="course-lesson-module" hidden></p>
+          <div class="course-lesson-meta-row">
+            <p class="course-module-badge" id="course-lesson-module" hidden></p>
+            <span class="course-lesson-duration" id="course-lesson-duration" hidden></span>
+          </div>
           <h1 id="course-lesson-heading">Lesson Title</h1>
           <div class="course-lesson-media" id="course-lesson-media" hidden></div>
           <div class="web-body-text" id="course-lesson-body"></div>

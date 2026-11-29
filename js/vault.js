@@ -175,6 +175,52 @@ async function loadBooks() {
 /* ── Classroom (Courses & Lesson Player) ───────────────────────────── */
 let coursesState = 'ready';
 
+function parseLessonDurationSeconds(raw) {
+  if (!raw) return 0;
+  const str = String(raw).trim();
+  const hMatch = str.match(/(\d+)\s*h/i);
+  const mMatch = str.match(/(\d+)\s*m/i);
+  if (hMatch || mMatch) {
+    return (hMatch ? Number(hMatch[1]) * 3600 : 0) + (mMatch ? Number(mMatch[1]) * 60 : 0);
+  }
+  const parts = str.split(':').map(Number);
+  if (parts.length === 2 && parts.every(Number.isFinite)) {
+    return parts[0] * 60 + parts[1];
+  }
+  if (parts.length === 3 && parts.every(Number.isFinite)) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  return 0;
+}
+
+function formatCourseDuration(lessons) {
+  const totalSec = lessons.reduce((sum, l) => sum + parseLessonDurationSeconds(l && l.duration), 0);
+  if (totalSec <= 0) return '';
+  if (totalSec < 3600) {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return mins > 0 && secs > 0 && totalSec < 600
+      ? mins + ':' + String(secs).padStart(2, '0')
+      : Math.max(1, Math.round(totalSec / 60)) + ' min';
+  }
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.round((totalSec % 3600) / 60);
+  return mins > 0 ? hours + 'h ' + mins + 'm' : hours + 'h';
+}
+
+function summarizeCourseOutline(lessons) {
+  const modules = [];
+  lessons.forEach(l => {
+    const m = l && l.module ? String(l.module) : '';
+    if (m && !modules.includes(m)) modules.push(m);
+  });
+  return {
+    lessonCount: lessons.length,
+    moduleCount: modules.length,
+    durationLabel: formatCourseDuration(lessons)
+  };
+}
+
 function renderClassroom() {
   const grid = vaultEl('vault-courses-grid');
   const empty = vaultEl('vault-courses-empty');
@@ -197,31 +243,53 @@ function renderClassroom() {
     const progress = course.progress || {};
     const doneIds = Array.isArray(progress.completed_lesson_ids) ? progress.completed_lesson_ids : [];
     const badge = course.admin_preview ? 'Admin preview' : 'Course';
+    const outline = summarizeCourseOutline(lessons);
     let progressHtml = '';
+    let continueLine = '';
     let actionLabel = 'Start course';
+
+    const metaParts = [
+      '<span class="course-card-meta-item"><i data-lucide="layers"></i><span>' + outline.lessonCount + ' lesson' + (outline.lessonCount === 1 ? '' : 's') + '</span></span>'
+    ];
+    if (outline.moduleCount > 1) {
+      metaParts.push('<span class="course-card-meta-item"><i data-lucide="folder"></i><span>' + outline.moduleCount + ' modules</span></span>');
+    }
+    if (outline.durationLabel) {
+      metaParts.push('<span class="course-card-meta-item"><i data-lucide="clock"></i><span>' + vaultEscape(outline.durationLabel) + '</span></span>');
+    }
+    const metaHtml = lessons.length ? '<div class="course-card-meta">' + metaParts.join('') + '</div>' : '';
 
     if (progress.completed) {
       progressHtml = '<span class="book-progress-chip"><i data-lucide="check-circle"></i><span>Completed</span></span>';
+      continueLine = '<p class="course-continue-line"><strong>Completed:</strong> All ' + lessons.length + ' lessons finished</p>';
       actionLabel = 'Open again';
     } else if (progress.last_lesson_id) {
       const idx = lessons.findIndex(l => l.id === progress.last_lesson_id);
-      const lessonLabel = idx >= 0 ? 'Lesson ' + (idx + 1) + ' of ' + lessons.length : (doneIds.length + ' of ' + lessons.length + ' done');
+      const currentLesson = idx >= 0 ? lessons[idx] : null;
+      const lessonLabel = idx >= 0
+        ? 'Lesson ' + (idx + 1) + ' of ' + lessons.length + (doneIds.length ? ' (' + doneIds.length + ' done)' : '')
+        : (doneIds.length + ' of ' + lessons.length + ' done');
       progressHtml = '<span class="book-progress-chip"><i data-lucide="bookmark"></i><span>' + vaultEscape(lessonLabel) + '</span></span>';
+      if (currentLesson && currentLesson.title) {
+        continueLine = '<p class="course-continue-line"><strong>Continue where you left off:</strong> ' + vaultEscape(currentLesson.title) + '</p>';
+      }
       actionLabel = 'Continue course';
-    } else if (lessons.length) {
-      progressHtml = '<span class="book-progress-chip"><i data-lucide="layers"></i><span>' + lessons.length + ' lesson' + (lessons.length === 1 ? '' : 's') + '</span></span>';
+    } else if (lessons.length && lessons[0] && lessons[0].title) {
+      continueLine = '<p class="course-continue-line"><strong>Up next:</strong> ' + vaultEscape(lessons[0].title) + '</p>';
     }
 
     return '<article class="book-card" data-course-slug="' + vaultEscape(course.slug) + '">' +
-      '<div class="book-card-cover">' +
+      '<div class="book-card-cover course-card-cover">' +
         '<img src="' + vaultEscape(course.cover_url || '/assets/eee/vault.png') + '" alt="Cover of ' + vaultEscape(course.title) + '">' +
         '<span class="book-format-badge">' + badge + '</span>' +
       '</div>' +
       '<div class="book-card-body">' +
         '<h2>' + vaultEscape(course.title) + '</h2>' +
         '<p class="book-card-subtitle">' + vaultEscape(course.subtitle || '') + '</p>' +
+        metaHtml +
         '<p class="book-card-desc">' + vaultEscape(course.description || '') + '</p>' +
         progressHtml +
+        continueLine +
         '<div class="book-card-actions">' +
           '<button class="primary-button" type="button" data-course-slug="' + vaultEscape(course.slug) + '">' +
             '<i data-lucide="play-circle"></i><span>' + actionLabel + '</span>' +
@@ -298,7 +366,22 @@ function renderCourseRail(course, activeIdx) {
   if (!listEl) return;
   const lessons = Array.isArray(course.lessons) ? course.lessons : [];
   const doneSet = new Set(getCourseCompletedIds(course));
+  const progressEl = vaultEl('course-rail-progress');
+  if (progressEl) {
+    const doneCount = lessons.filter(l => doneSet.has(String(l.id))).length;
+    progressEl.textContent = lessons.length ? (doneCount + ' of ' + lessons.length + ' done') : '';
+  }
   listEl.textContent = '';
+
+  const moduleCounts = new Map();
+  lessons.forEach(l => {
+    const m = l && l.module ? String(l.module) : '';
+    if (!m) return;
+    const entry = moduleCounts.get(m) || { total: 0, done: 0 };
+    entry.total += 1;
+    if (doneSet.has(String(l.id))) entry.done += 1;
+    moduleCounts.set(m, entry);
+  });
 
   let lastModule = null;
   lessons.forEach((lesson, idx) => {
@@ -307,7 +390,16 @@ function renderCourseRail(course, activeIdx) {
       lastModule = modName;
       const modLi = document.createElement('li');
       modLi.className = 'course-module-heading';
-      modLi.textContent = modName;
+      const modTitle = document.createElement('span');
+      modTitle.textContent = modName;
+      const stats = moduleCounts.get(modName) || { total: 1, done: 0 };
+      const modCount = document.createElement('span');
+      modCount.className = 'course-module-count';
+      modCount.textContent = stats.done > 0
+        ? (stats.done + '/' + stats.total)
+        : (stats.total + ' lesson' + (stats.total === 1 ? '' : 's'));
+      modLi.appendChild(modTitle);
+      modLi.appendChild(modCount);
       listEl.appendChild(modLi);
     }
 
@@ -324,10 +416,17 @@ function renderCourseRail(course, activeIdx) {
     num.textContent = doneSet.has(String(lesson.id)) ? '✓' : String(idx + 1);
 
     const label = document.createElement('span');
+    label.className = 'course-lesson-title';
     label.textContent = lesson.title || ('Lesson ' + (idx + 1));
 
     btn.appendChild(num);
     btn.appendChild(label);
+    if (lesson.duration) {
+      const dur = document.createElement('span');
+      dur.className = 'course-lesson-time';
+      dur.textContent = String(lesson.duration);
+      btn.appendChild(dur);
+    }
     li.appendChild(btn);
     listEl.appendChild(li);
   });
@@ -348,6 +447,12 @@ function showCourseLesson(idx, options) {
   if (moduleEl) {
     moduleEl.textContent = lesson.module || '';
     moduleEl.hidden = !lesson.module;
+  }
+
+  const durEl = vaultEl('course-lesson-duration');
+  if (durEl) {
+    durEl.textContent = lesson.duration ? String(lesson.duration) : '';
+    durEl.hidden = !lesson.duration;
   }
 
   vaultEl('course-lesson-heading').textContent = lesson.title || ('Lesson ' + (clamped + 1));
@@ -393,6 +498,25 @@ function showCourseLesson(idx, options) {
       actions.appendChild(link);
       mediaEl.appendChild(actions);
     } else if (videoUrl) {
+      const lowerUrl = videoUrl.toLowerCase().split('?')[0];
+      const isDirectVideo = lowerUrl.endsWith('.mp4') || lowerUrl.endsWith('.webm') || lowerUrl.endsWith('.m3u8');
+      if (isDirectVideo) {
+        const probe = document.createElement('video');
+        const canPlay = lowerUrl.endsWith('.m3u8')
+          ? Boolean(probe.canPlayType && probe.canPlayType('application/vnd.apple.mpegurl'))
+          : true;
+        if (canPlay) {
+          const frameWrap = document.createElement('div');
+          frameWrap.className = 'course-video-frame';
+          probe.controls = true;
+          probe.playsInline = true;
+          probe.preload = 'metadata';
+          probe.src = videoUrl;
+          probe.title = lesson.title || 'Lesson video';
+          frameWrap.appendChild(probe);
+          mediaEl.appendChild(frameWrap);
+        }
+      }
       const actions = document.createElement('div');
       actions.className = 'course-video-actions';
       const link = document.createElement('a');
