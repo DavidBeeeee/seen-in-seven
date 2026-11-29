@@ -815,6 +815,11 @@ studioSb.auth.onAuthStateChange((event, session) => {
 
 el('theme-button').addEventListener('click', toggleStudioTheme);
 el('sign-in-button').addEventListener('click', openAuthModal);
+// Muse, 2026-11-28 signed-out read: tapping a book card did nothing. Every
+// card, and its own button, now opens the same sign-in as the shelf button.
+['fd-library-book-content-lies', 'fd-library-book-5e'].forEach((id) => {
+  if (el(id)) el(id).addEventListener('click', openAuthModal);
+});
 if (el('fd-library-sign-in')) {
   el('fd-library-sign-in').addEventListener('click', openAuthModal);
 }

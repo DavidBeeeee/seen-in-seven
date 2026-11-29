@@ -26,6 +26,14 @@
   ],
   "rewrites": [
     {
+      "source": "/tools",
+      "destination": "/tools.html"
+    },
+    {
+      "source": "/tools/",
+      "destination": "/tools.html"
+    },
+    {
       "source": "/api/cmo-questions",
       "destination": "/api/workerbee?channel=cmo-questions"
     },
