@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sample book format | Solution Vault</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/vault.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{var t=new URLSearchParams(location.search).get('theme');if(t==='light'||(!t&&localStorage.getItem('sis_theme_v1')==='light'))document.documentElement.classList.add('studio-light')}catch(e){}</script>
+  <link rel="stylesheet" href="/css/hub-theme.css"><link rel="stylesheet" href="/css/studio.css"><link rel="stylesheet" href="/css/eee.css"><link rel="stylesheet" href="/css/vault.css?v=solution-vault-books-v7">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <style>
+    /* Branch-only sample (WBR-500). Not linked from anywhere; removed before the reader reaches main. */
+    .sample-note { margin: 0; padding: 10px 16px; font: 600 13px/1.4 var(--font-body, 'Nunito'), sans-serif; text-align: center; background: var(--studio-surface); color: var(--studio-muted); border-bottom: 1px solid var(--studio-border); }
+  </style>
+</head>
+<body>
+  <p class="sample-note">Sample for David: the real Solution Vault book reader, showing one rebuilt book. Not live for members.</p>
+
+  <!-- Copied from api/_hub/vault.html, SECTION: WEB BOOK READER, unchanged. -->
+  <div class="vault-reader-view web-reader-view" id="vault-web-reader">
+    <header class="reader-toolbar">
+      <button class="secondary-button" id="web-back-btn" type="button" disabled><i data-lucide="arrow-left"></i><span>Back to Book Shelf</span></button>
+      <div class="reader-title-wrap">
+        <h2 id="web-reader-title">Web Book</h2>
+        <span class="reader-subtitle" id="web-reader-subtitle">Chapter Reader</span>
+      </div>
+      <div class="reader-controls">
+        <select id="web-chapter-select" aria-label="Select chapter"></select>
+        <div class="reader-font-nav">
+          <button class="icon-button" id="web-font-smaller" type="button" title="Smaller text">A-</button>
+          <button class="icon-button" id="web-font-larger" type="button" title="Larger text">A+</button>
+        </div>
+      </div>
+    </header>
+    <article class="web-content-wrap">
+      <h1 id="web-chapter-heading">Chapter Title</h1>
+      <div class="web-body-text" id="web-body-text"></div>
+      <footer class="web-chapter-nav">
+        <button class="secondary-button" id="web-prev-chapter" type="button"><i data-lucide="chevron-left"></i><span>Previous Chapter</span></button>
+        <button class="primary-button" id="web-next-chapter" type="button"><span>Next Chapter</span><i data-lucide="chevron-right"></i></button>
+      </footer>
+    </article>
+  </div>
+
+  <script src="/js/book-format.js?v=wbr500-1"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var book = null, idx = 0;
+    function show(i) {
+      var chapters = book.chapters;
+      idx = Math.max(0, Math.min(chapters.length - 1, i));
+      var ch = chapters[idx];
+      $('web-chapter-select').value = idx;
+      $('web-chapter-heading').textContent = ch.title;
+      window.BookFormat.renderBookText($('web-body-text'), window.BookFormat.chapterText(ch));
+      $('web-prev-chapter').disabled = idx === 0;
+      $('web-next-chapter').disabled = idx === chapters.length - 1;
+      var params = new URLSearchParams(location.search);
+      if (String(params.get('ch')) !== String(idx)) { params.set('ch', idx); history.replaceState(null, '', '?' + params.toString()); }
+      window.scrollTo(0, 0);
+    }
+    fetch('/assets/vault/samples/idk-wtf-im-doing.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (b) {
+      book = b;
+      $('web-reader-title').textContent = b.title;
+      $('web-reader-subtitle').textContent = b.subtitle;
+      var sel = $('web-chapter-select');
+      b.chapters.forEach(function (ch, i) { var o = document.createElement('option'); o.value = i; o.textContent = ch.title; sel.appendChild(o); });
+      sel.addEventListener('change', function () { show(Number(sel.value)); });
+      $('web-prev-chapter').addEventListener('click', function () { show(idx - 1); });
+      $('web-next-chapter').addEventListener('click', function () { show(idx + 1); });
+      ['web-font-smaller', 'web-font-larger'].forEach(function (id, k) {
+        $(id).addEventListener('click', function () {
+          var body = $('web-body-text');
+          var cur = parseFloat(getComputedStyle(body).fontSize) || 17;
+          body.style.fontSize = (k ? Math.min(26, cur + 2) : Math.max(13, cur - 2)) + 'px';
+        });
+      });
+      show(Number(new URLSearchParams(location.search).get('ch')) || 0);
+      if (window.lucide) window.lucide.createIcons();
+    }).catch(function () { $('web-body-text').textContent = 'The sample book could not load.'; });
+  })();
+  </script>
+</body>
+</html>

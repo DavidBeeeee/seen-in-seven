@@ -46,7 +46,8 @@ assert.ok(/'gift', 'test', 'test:library-free-seed', 'active', null/.test(migrat
 assert.ok(/where u\.email = 'momentum-hub-test@ancientcosmic\.com'/.test(migration), 'grants target the test member');
 
 const vaultJs = read('js', 'vault.js');
-assert.ok(vaultJs.includes("String(ch.content || ch.body || '')"), 'web reader supports both content and body chapter keys');
+const bookFormat = read('js', 'book-format.js');
+assert.ok(vaultJs.includes('window.BookFormat.chapterText(ch)') && bookFormat.includes("String(ch.content || ch.body || '')"), 'web reader supports both content and body chapter keys (WBR-500: via js/book-format.js)');
 
 const tracked = execSync('git ls-files', { cwd: root, encoding: 'utf8' }).split('\n');
 assert.ok(!tracked.some((f) => /(^|\/)books\/|(what-to-post|content-strategy-worksheet|social-media-reply-strategy|filming-video-shorts-guide|hooks-and-cta-scripts).*\.pdf$/i.test(f)), 'no imported PDF book file is tracked in git');

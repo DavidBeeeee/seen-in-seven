@@ -317,3 +317,19 @@
   .reader-bar { padding: 12px 16px; }
   .reader-bar select { width: 100%; }
 }
+
+/* ── Web book formatting (WBR-500, js/book-format.js) ───────────────── */
+.web-body-text .book-h2 { margin: 40px 0 14px; font-family: var(--font-display, 'Oswald'), sans-serif; font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--studio-text); letter-spacing: 0.01em; }
+.web-body-text .book-h3 { margin: 28px 0 8px; font-family: var(--font-body, 'Nunito'), sans-serif; font-size: 1.05em; font-weight: 800; line-height: 1.4; color: var(--studio-teal, #20c997); }
+.web-body-text > :first-child { margin-top: 0; }
+.web-body-text .book-list { margin: 0 0 20px; padding-left: 1.5em; }
+.web-body-text .book-list li { margin-bottom: 8px; padding-left: 4px; }
+.web-body-text .book-list .book-list { margin: 8px 0 0; }
+.web-body-text .book-quote { margin: 28px 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--studio-teal, #20c997); font-family: var(--font-display, 'Oswald'), sans-serif; font-size: 1.2em; font-weight: 500; line-height: 1.5; color: var(--studio-text); }
+.web-body-text strong { font-weight: 800; }
+@media (max-width: 600px) {
+  .web-reader-view .web-content-wrap { padding: 28px 18px 72px; }
+  .web-content-wrap h1 { font-size: 26px; }
+  .web-body-text .book-h2 { font-size: 21px; margin-top: 32px; }
+  .web-body-text .book-quote { font-size: 1.1em; }
+}
