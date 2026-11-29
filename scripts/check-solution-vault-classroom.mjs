@@ -89,14 +89,55 @@ assert(vaultJs.includes('course.progress && course.progress.last_lesson_id'), 'j
 assert(vaultJs.includes('bodyEl.textContent = \'\';'), 'js/vault.js must clear lesson body safely with textContent');
 assert(!/locked|unlock now|buy now|upgrade to/i.test(vaultHtml + vaultJs), 'Classroom must never show locked tiles or storefront prompts');
 
-// 6. CSS includes dark/light friendly layout rules
+// 6. CSS includes dark/light friendly layout rules & Vadoo embed container
 assert(vaultCss.includes('.course-player-layout'), 'css/vault.css missing .course-player-layout');
 assert(vaultCss.includes('.course-lesson-item.is-active'), 'css/vault.css missing .course-lesson-item.is-active');
+assert(vaultCss.includes('.course-video-frame iframe'), 'css/vault.css missing .course-video-frame iframe');
+assert(vaultJs.includes('function vadooEmbedUrl(rawUrl)'), 'js/vault.js missing vadooEmbedUrl helper');
+assert(vaultJs.includes('https://api.vadoo.tv/iframe_test?id='), 'js/vault.js must embed Vadoo via iframe_test');
+assert(vaultJs.includes('Open video in new tab'), 'js/vault.js must retain fallback link beside Vadoo embed');
+
+// 6b. WBR-501 rebuilt VIP Vault sample & migration parity
+const vipSample = JSON.parse(read('assets/vault/samples/vip-vault-course.json'));
+const vipMigration = read('supabase_migrations/2026-11-29-classroom-vip-vault-sample.sql');
+const ochCoursesDoc = read('docs/library/och-courses-2026-11-28.md');
+const ochMigration = read('supabase_migrations/2026-11-29-classroom-och-courses.sql');
+const ochPreview = JSON.parse(read('assets/vault/samples/och-courses-preview.json'));
+assert.equal(vipSample.slug, 'vip-vault', 'vip-vault sample slug matches');
+assert.equal(vipSample.lessons.length, 13, 'vip-vault sample has all 13 OCH lessons');
+assert.equal(vipSample.lessons.filter(l => l.module === 'Events').length, 7, 'Events module has 7 lessons');
+assert.equal(vipSample.lessons.filter(l => l.module === 'Curated interviews').length, 6, 'Curated interviews module has 6 lessons');
+for (const lesson of vipSample.lessons) {
+  assert(lesson.video_url.startsWith('https://api.vadoo.tv/landing_page?vid='), `Lesson ${lesson.id} missing Vadoo URL`);
+  assert(vipMigration.includes(lesson.video_url), `Migration missing Vadoo URL for ${lesson.id}`);
+}
+assert(vipMigration.includes("'unpublished'"), 'VIP Vault sample remains unpublished until David approves');
+assert(vipMigration.includes("member_has_app(u.id, 'vault')"), 'VIP Vault grants access to existing VIP holders');
+assert(!/delete\s+from\s+public\.solution_vault_course_grants/i.test(vipMigration + ochMigration), 'Migrations never strip existing course grants');
+assert(ochCoursesDoc.includes('XayswQDQtRToeS1dLX99wDS0ItKBC-q0'), 'Course inventory records blocked Aimee Part 1 Vadoo ID');
+
+// 6c. WBR-499/WBR-501 rebuilt remaining OCH courses + polished Classroom UI
+assert.equal(ochPreview.length, 10, 'All 10 remaining OCH courses are present in och-courses-preview.json');
+for (const course of ochPreview) {
+  assert(ochMigration.includes(`'${course.slug}'`), `OCH migration missing course ${course.slug}`);
+  assert(course.lessons.length >= 1, `Course ${course.slug} must have at least one lesson`);
+}
+assert(vaultHtml.includes('course-shelf-grid'), 'vault.html uses grid layout for Classroom courses');
+assert(vaultHtml.includes('id="course-rail-progress"'), 'vault.html includes Classroom rail progress');
+assert(vaultJs.includes('Continue where you left off:'), 'js/vault.js renders continue-where-you-left-off line');
+assert(vaultJs.includes('course-card-meta'), 'js/vault.js renders course card lesson/module/length metadata');
+assert(vaultCss.includes('.course-card-cover'), 'css/vault.css styles 16:9 course card covers');
+assert(vaultCss.includes('.course-continue-line'), 'css/vault.css styles continue-where-you-left-off line');
 
 // 7. Zero em dashes across all touched files
 for (const [name, content] of [
   ['docs/library/inventory-2026-11-19.md', inventory],
+  ['docs/library/och-courses-2026-11-28.md', ochCoursesDoc],
   ['supabase_migrations/2026-11-20-solution-vault-classroom.sql', migration],
+  ['supabase_migrations/2026-11-29-classroom-vip-vault-sample.sql', vipMigration],
+  ['supabase_migrations/2026-11-29-classroom-och-courses.sql', ochMigration],
+  ['assets/vault/samples/vip-vault-course.json', JSON.stringify(vipSample)],
+  ['assets/vault/samples/och-courses-preview.json', JSON.stringify(ochPreview)],
   ['api/_hub/vault.html', vaultHtml],
   ['css/vault.css', vaultCss],
   ['js/vault.js', vaultJs],
