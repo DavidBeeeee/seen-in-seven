@@ -280,6 +280,19 @@ function saveCourseProgress(course, lessonId, doneIds, isCompleted) {
   });
 }
 
+function vadooEmbedUrl(rawUrl) {
+  if (!rawUrl || !/^https:\/\//i.test(rawUrl)) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname !== 'api.vadoo.tv') return null;
+    const vid = parsed.searchParams.get('vid') || parsed.searchParams.get('id');
+    if (!vid || !/^[A-Za-z0-9_-]{8,80}$/.test(vid)) return null;
+    return 'https://api.vadoo.tv/iframe_test?id=' + encodeURIComponent(vid);
+  } catch (e) {
+    return null;
+  }
+}
+
 function renderCourseRail(course, activeIdx) {
   const listEl = vaultEl('course-lesson-list');
   if (!listEl) return;
@@ -287,7 +300,17 @@ function renderCourseRail(course, activeIdx) {
   const doneSet = new Set(getCourseCompletedIds(course));
   listEl.textContent = '';
 
+  let lastModule = null;
   lessons.forEach((lesson, idx) => {
+    const modName = lesson.module ? String(lesson.module) : '';
+    if (modName && modName !== lastModule) {
+      lastModule = modName;
+      const modLi = document.createElement('li');
+      modLi.className = 'course-module-heading';
+      modLi.textContent = modName;
+      listEl.appendChild(modLi);
+    }
+
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -332,19 +355,72 @@ function showCourseLesson(idx, options) {
   const mediaEl = vaultEl('course-lesson-media');
   if (mediaEl) {
     mediaEl.textContent = '';
-    const mediaUrl = lesson.video_url || lesson.asset_url || '';
-    if (mediaUrl && /^https:\/\//i.test(mediaUrl)) {
+    const videoUrl = lesson.video_url && /^https:\/\//i.test(lesson.video_url) ? lesson.video_url : '';
+    const embedUrl = videoUrl ? vadooEmbedUrl(videoUrl) : null;
+    const resources = [];
+    if (Array.isArray(lesson.resources)) {
+      lesson.resources.forEach(r => {
+        if (r && r.url && /^https:\/\//i.test(r.url)) {
+          resources.push({ title: r.title || 'Open lesson resource', url: r.url });
+        }
+      });
+    }
+    if (lesson.asset_url && /^https:\/\//i.test(lesson.asset_url) && !resources.some(r => r.url === lesson.asset_url)) {
+      resources.push({ title: lesson.asset_label || 'Open lesson resource', url: lesson.asset_url });
+    }
+
+    if (embedUrl) {
+      const frameWrap = document.createElement('div');
+      frameWrap.className = 'course-video-frame';
+      const iframe = document.createElement('iframe');
+      iframe.src = embedUrl;
+      iframe.title = lesson.title || 'Lesson video';
+      iframe.loading = 'lazy';
+      iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = 'no-referrer-when-downgrade';
+      frameWrap.appendChild(iframe);
+      mediaEl.appendChild(frameWrap);
+
+      const actions = document.createElement('div');
+      actions.className = 'course-video-actions';
       const link = document.createElement('a');
       link.className = 'secondary-button';
-      link.href = mediaUrl;
+      link.href = videoUrl;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = lesson.video_url ? 'Open lesson video' : 'Open lesson resource';
-      mediaEl.appendChild(link);
-      mediaEl.hidden = false;
-    } else {
-      mediaEl.hidden = true;
+      link.textContent = 'Open video in new tab';
+      actions.appendChild(link);
+      mediaEl.appendChild(actions);
+    } else if (videoUrl) {
+      const actions = document.createElement('div');
+      actions.className = 'course-video-actions';
+      const link = document.createElement('a');
+      link.className = 'secondary-button';
+      link.href = videoUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open lesson video';
+      actions.appendChild(link);
+      mediaEl.appendChild(actions);
     }
+
+    if (resources.length) {
+      const resWrap = document.createElement('div');
+      resWrap.className = 'course-resource-list';
+      resources.forEach(item => {
+        const link = document.createElement('a');
+        link.className = 'secondary-button';
+        link.href = item.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = item.title;
+        resWrap.appendChild(link);
+      });
+      mediaEl.appendChild(resWrap);
+    }
+
+    mediaEl.hidden = !videoUrl && resources.length === 0;
   }
 
   const bodyEl = vaultEl('course-lesson-body');
