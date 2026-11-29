@@ -10,8 +10,8 @@ assert.equal(new Set(ids).size,ids.length,'All category/card anchors unique, inc
 for(const c of source.cards){assert.ok(html.includes(esc(c.title)),c.title);assert.ok(html.includes(c.description),c.title+' exact description');if(c.title!=='Unlimited Teamwork With Bee'&&c.title!=='Mastermind VIP Access')for(const link of c.links)assert.ok(html.includes(esc(link)),link);}
 for(const g of source.groups)assert.ok(html.includes(esc(g)),g);
 for(const code of ['inc605908','alg298454','MASTERMIND','lmref=z66CjQ','source=2373','lmref=FdvH0Q'])assert.ok(html.includes(code),code);
-assert.ok(html.includes('https://yes.davidbee.me'));
-assert.ok(html.includes('$250 Monthly'));
+assert.ok(html.includes('https://coloradomastermind.onlinecoursehost.com/subscription') && html.includes('https://coloradomastermind.com/#buildwithbee'), 'Unlimited Teamwork keeps its original Carrd links (David 2026-11-29)');
+assert.ok(html.includes('$800 Monthly') && !html.includes('link-note'), 'original card copy, no public link warnings (David 2026-11-29)');
 assert.doesNotMatch(html,/TimeToThrive|Time To Thrive|onAuthStateChange|supabase\.auth|signInWith|\*\*\* End Patch/);
 const routes=JSON.parse(read('vercel.json')).rewrites;
 assert.ok(routes.some(r=>r.source==='/tools'&&r.destination==='/tools.html'));
