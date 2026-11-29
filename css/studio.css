@@ -352,6 +352,23 @@ html.studio-light .library-preview {
   font-size: 14px;
   line-height: 1.55;
 }
+.library-book { cursor: pointer; }
+.library-book:hover { border-color: var(--studio-gold); }
+.library-book-read {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--studio-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+}
+.library-book-read:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .network-intro {
   margin-bottom: 24px;
