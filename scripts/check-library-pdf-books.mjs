@@ -46,3 +46,11 @@ console.log('PASS check-library-pdf-books: 7 OCH books as original PDFs with cov
 const goal = read('supabase_migrations', '2026-11-29-goal-setting-workbook-2024.sql');
 assert.ok(/page_count = 11/.test(goal) && /previous_content_path = content_path/.test(goal), 'Goal Setting moves to the 11-page 2024 workbook and keeps the old file restorable');
 assert.ok(fs.existsSync(path.join(root, 'assets', 'vault', 'goal-setting-workbook-2024-cover.jpg')), 'the 2024 workbook has its cover');
+
+// David, 2026-11-29: a Worksheets shelf below the Books, holding the Goal
+// Setting Workbook and the Social Media Reply Strategy.
+const sheets = read('supabase_migrations', '2026-11-29-library-worksheets-shelf.sql');
+assert.ok(/shelf in \('books', 'worksheets'\)/.test(sheets) && /'shelf', b\.shelf/.test(sheets), 'books carry a shelf and the shelf RPC returns it');
+assert.ok(/'goal-setting-workbook', 'social-media-reply-strategy'/.test(sheets), 'Goal Setting and Reply Strategy move to Worksheets');
+assert.ok(/book\.shelf === 'worksheets'/.test(js) && /shelfHeading\('Worksheets'\)/.test(js), 'the shelf renders a Worksheets section');
+assert.ok(/isWorksheet \? 'Worksheet'/.test(js), 'worksheet cards say Worksheet');

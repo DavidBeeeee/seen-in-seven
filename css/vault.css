@@ -479,3 +479,7 @@
 /* WBR-500: first and last page show the turn buttons as unavailable. */
 #vault-pdf-reader .icon-button:disabled { opacity: 0.35; cursor: default; }
 #pdf-canvas-wrap { touch-action: pan-x pan-y pinch-zoom; }
+
+/* WBR-500: Books and Worksheets shelves (David, 2026-11-29). */
+.book-shelf-heading { grid-column: 1 / -1; margin: 8px 0 -8px; font-size: 1.25rem; letter-spacing: 0.02em; }
+.book-shelf-heading:first-child { margin-top: 0; }

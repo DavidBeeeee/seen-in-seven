@@ -103,12 +103,27 @@ function renderBookShelf() {
   }
 
   if (empty) empty.hidden = true;
-  grid.innerHTML = vaultBooks.map(book => {
+  // Worksheets sit on their own shelf below the books (David, 2026-11-29).
+  // A book row carries shelf = 'books' or 'worksheets'; anything else is a book.
+  const worksheets = vaultBooks.filter(book => book.shelf === 'worksheets');
+  const books = vaultBooks.filter(book => book.shelf !== 'worksheets');
+  const shelfHeading = label => '<h2 class="book-shelf-heading">' + label + '</h2>';
+  grid.innerHTML =
+    (worksheets.length && books.length ? shelfHeading('Books') : '') +
+    books.map(bookCardHtml).join('') +
+    (worksheets.length ? shelfHeading('Worksheets') + worksheets.map(bookCardHtml).join('') : '');
+
+  EEEStudio.refreshIcons();
+}
+
+function bookCardHtml(book) {
+  {
     const isWeb = book.format === 'web';
     const isInteractive = book.format === 'interactive';
-    const badge = book.admin_preview ? 'Admin preview' : (isInteractive ? 'Interactive' : isWeb ? 'Web book' : 'PDF book');
+    const isWorksheet = book.shelf === 'worksheets';
+    const badge = book.admin_preview ? 'Admin preview' : (isInteractive ? 'Interactive' : isWorksheet ? 'Worksheet' : isWeb ? 'Web book' : 'PDF book');
     let progressHtml = '';
-    let actionLabel = 'Read book';
+    let actionLabel = isWorksheet ? 'Open worksheet' : 'Read book';
     if (isInteractive) {
       const items = ((book.interactive && book.interactive.items) || []).filter(item => !item.hidden);
       const answers = (book.progress && book.progress.answers) || {};
@@ -151,9 +166,7 @@ function renderBookShelf() {
         '</div>' +
       '</div>' +
     '</article>';
-  }).join('');
-
-  EEEStudio.refreshIcons();
+  }
 }
 
 async function loadBooks() {
