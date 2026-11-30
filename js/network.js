@@ -46,8 +46,18 @@ function refreshIcons() {
   }
 }
 
+// WBR-477 (2026-11-30): on the real site the practice list must never stand in
+// for the live cards. A second Studio tab seeding this storage key used to
+// repaint an open /network tab with practice cards and no banner (reproduced
+// in two tabs, and what Muse saw on her first desktop load).
+function isLiveNetworkHost() {
+  const host = String((window.location && window.location.hostname) || '').toLowerCase();
+  return /(^|\.)coloradomastermind\.com$/.test(host) || /\.vercel\.app$/.test(host);
+}
+
 function loadLocalEntries() {
   // WBR-477: once the live table answers, the local preview list is unused.
+  if (isLiveNetworkHost()) return [];
   try {
     const raw = localStorage.getItem(NETWORK_STORAGE_KEY);
     if (!raw) {
@@ -71,8 +81,22 @@ let directoryState = {
   entries: loadLocalEntries()
 };
 
+// On the live site a failed load says so instead of showing practice cards.
+function showDirectoryLoadError() {
+  directoryState.mode = 'load-failed';
+  directoryState.entries = [];
+  const countEl = netEl('network-directory-count');
+  if (countEl) countEl.textContent = '';
+  const listEl = netEl('network-directory-list');
+  if (listEl) listEl.innerHTML = '<div class="network-empty" role="status">Cards could not load. Refresh to try again.</div>';
+}
+
 async function fetchDirectoryEntries() {
   const local = loadLocalEntries();
+  if (isLiveNetworkHost() && !networkSb) {
+    showDirectoryLoadError();
+    return;
+  }
   if (!networkSb) {
     directoryState.entries = local;
     showPreviewBanner();
@@ -87,6 +111,10 @@ async function fetchDirectoryEntries() {
       .in('status', ['approved', 'pending'])
       .order('created_at', { ascending: false });
 
+    if (error && isLiveNetworkHost()) {
+      showDirectoryLoadError();
+      return;
+    }
     if (error) {
       directoryState.mode = 'preview-stub';
       directoryState.entries = local;
@@ -100,6 +128,10 @@ async function fetchDirectoryEntries() {
       if (netEl('network-preview-banner')) netEl('network-preview-banner').hidden = true;
     }
   } catch (err) {
+    if (isLiveNetworkHost()) {
+      showDirectoryLoadError();
+      return;
+    }
     directoryState.mode = 'preview-stub';
     directoryState.entries = local;
     showPreviewBanner();
@@ -603,7 +635,8 @@ if (netEl('network-admin-list')) {
 }
 
 window.addEventListener('storage', event => {
-  if (event.key === NETWORK_STORAGE_KEY) {
+  // Only the local preview list follows other tabs; live cards never do.
+  if (event.key === NETWORK_STORAGE_KEY && directoryState.mode === 'preview-stub' && !isLiveNetworkHost()) {
     directoryState.entries = loadLocalEntries();
     renderDirectory();
   }
