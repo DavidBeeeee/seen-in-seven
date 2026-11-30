@@ -629,3 +629,32 @@ h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; }
 .week-age.stale { color: var(--ember); }
 .this-week-block ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; color: var(--soft); font-size: 12px; }
 .this-week-block strong { color: var(--text); }
+
+/* WBR-464 (David 2026-11-29: "the CMO questions page is all messed up
+   formatting"). cmo.js wraps number, question and score in one
+   .m300-row-head, so the three-column .m300-row grid squeezed the whole row
+   into its 34px first column. On the CMO page the row is a block and the head
+   carries the grid; the score cards get the label and figure styles the
+   analytics cards already use. */
+body[data-workerbee-surface="cmo"] .m300-row { display: block; }
+.m300-row-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.m300-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+  padding-top: 2px;
+}
+.m300-row-head + .m300-note { margin-left: 52px; }
+.analytics-card .analytics-card-label { margin: 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .07em; font-weight: 800; }
+.analytics-card .analytics-card-figure { margin: 6px 0 0; font-size: 30px; font-weight: 800; color: var(--ember); letter-spacing: -.02em; }
+body[data-workerbee-surface="cmo"] .analytics-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+@media (max-width: 640px) {
+  .m300-row-head { grid-template-columns: 28px minmax(0, 1fr); }
+  .m300-row-head .m300-chip { grid-column: 2; justify-self: start; }
+  .m300-row-head + .m300-note { margin-left: 40px; }
+}
