@@ -41,3 +41,8 @@ assert.ok(/prevBtn\.disabled = num <= 1/.test(js) && /nextBtn\.disabled = num >=
 assert.ok(/getDocument\(\{ url \}\)/.test(js) && /signedBookUrl\(book, false\)/.test(js), 'reading uses a short-lived signed URL, never a download');
 
 console.log('PASS check-library-pdf-books: 7 OCH books as original PDFs with covers and page counts, no downloads, grants kept, swipe and bounded page turns.');
+
+// David, 2026-11-29: the 2024 Canva workbook is the correct Goal Setting version.
+const goal = read('supabase_migrations', '2026-11-29-goal-setting-workbook-2024.sql');
+assert.ok(/page_count = 11/.test(goal) && /previous_content_path = content_path/.test(goal), 'Goal Setting moves to the 11-page 2024 workbook and keeps the old file restorable');
+assert.ok(fs.existsSync(path.join(root, 'assets', 'vault', 'goal-setting-workbook-2024-cover.jpg')), 'the 2024 workbook has its cover');
