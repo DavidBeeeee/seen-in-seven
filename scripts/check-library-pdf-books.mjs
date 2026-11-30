@@ -19,6 +19,14 @@ for (const [slug, pages] of Object.entries(books)) {
   assert.ok(new RegExp(slug + "/v\\d/[^']+\\.pdf', \\d, " + pages + ',|page_count = ' + pages + ',').test(sql), slug + ' records ' + pages + ' pages');
   if (slug !== 'idk-wtf-im-doing') assert.ok(fs.existsSync(path.join(root, 'assets', 'vault', slug + '-cover.jpg')), slug + ' has a committed cover');
 }
+const cleanup = read('supabase_migrations', '2026-11-29-library-shelf-cleanup.sql');
+for (const cover of ['ez-8-steps-cover-3d.png', 'six-fix-cover-3d.png', 'content-toolkit-cover-3d.jpg']) {
+  assert.ok(cleanup.includes('/assets/vault/' + cover) && fs.existsSync(path.join(root, 'assets', 'vault', cover)), cover + ' is committed and used');
+}
+assert.ok(!/delete from|revoked/i.test(cleanup), 'cleanup retires rows and never strips a grant');
+for (const slug of ['ez-8-steps', 'idkwtf-media-kit', 'vip-vault', '7-videos-in-7-days', 'exit-escalator-engine', 'one-month-unlimited-teamwork', 'evening-reflection-guide', 'what-to-post', 'content-strategy-worksheet', 'sample-web-book', 'filming-video-shorts-guide', 'hooks-and-cta-scripts']) {
+  assert.ok(cleanup.includes("'" + slug + "'"), slug + ' is taken out');
+}
 assert.ok(!/download_enabled = true|, true, \d+, '\[\]'/.test(sql), 'no new book offers a download');
 for (const rejected of ['what-to-post', 'content-strategy-worksheet', 'social-media-reply-strategy', 'filming-video-shorts-guide', 'hooks-and-cta-scripts']) {
   assert.ok(!sql.includes("'" + rejected + "'"), rejected + ' stays untouched and unpublished');
