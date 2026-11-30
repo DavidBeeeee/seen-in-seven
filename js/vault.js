@@ -94,9 +94,8 @@ function renderBookShelf() {
     return;
   }
 
-  if (countEl) countEl.textContent = vaultBooks.length + ' title' + (vaultBooks.length === 1 ? '' : 's');
-
   if (!vaultBooks.length) {
+    if (countEl) countEl.textContent = '0 titles';
     grid.innerHTML = '';
     if (empty) empty.hidden = false;
     return;
@@ -107,6 +106,14 @@ function renderBookShelf() {
   // A book row carries shelf = 'books' or 'worksheets'; anything else is a book.
   const worksheets = vaultBooks.filter(book => book.shelf === 'worksheets');
   const books = vaultBooks.filter(book => book.shelf !== 'worksheets');
+  if (countEl) {
+    if (worksheets.length && books.length) {
+      countEl.textContent = books.length + ' book' + (books.length === 1 ? '' : 's') +
+        ' · ' + worksheets.length + ' worksheet' + (worksheets.length === 1 ? '' : 's');
+    } else {
+      countEl.textContent = vaultBooks.length + ' title' + (vaultBooks.length === 1 ? '' : 's');
+    }
+  }
   const shelfHeading = label => '<h2 class="book-shelf-heading">' + label + '</h2>';
   grid.innerHTML =
     (worksheets.length && books.length ? shelfHeading('Books') : '') +
@@ -116,9 +123,13 @@ function renderBookShelf() {
   EEEStudio.refreshIcons();
 }
 
+function usesWebFallback(book) {
+  return Boolean(book && book.format === 'pdf' && !book.content_path && Array.isArray(book.chapters) && book.chapters.length > 0);
+}
+
 function bookCardHtml(book) {
   {
-    const isWeb = book.format === 'web';
+    const isWeb = book.format === 'web' || usesWebFallback(book);
     const isInteractive = book.format === 'interactive';
     const isWorksheet = book.shelf === 'worksheets';
     const badge = book.admin_preview ? 'Admin preview' : (isInteractive ? 'Interactive' : isWorksheet ? 'Worksheet' : isWeb ? 'Web book' : 'PDF book');
@@ -588,6 +599,9 @@ function showCourseLesson(idx, options) {
     const allDone = lessons.length > 0 && lessons.every(l => doneIds.includes(String(l.id)));
     saveCourseProgress(activeCourse, String(lesson.id), doneIds, allDone);
   }
+  if (!skipSave && window.scrollY > 120) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 function toggleCurrentLessonComplete() {
@@ -652,6 +666,7 @@ function openCourse(course) {
   const startIdx = savedId ? Math.max(0, lessons.findIndex(l => l.id === savedId)) : 0;
   showCourseLesson(startIdx, { skipSave: true });
   EEEStudio.refreshIcons();
+  window.scrollTo(0, 0);
 }
 
 function closeCoursePlayer() {
@@ -1300,7 +1315,7 @@ function viOpenAll() {
 
 function openBook(book) {
   if (book.format === 'interactive') openInteractiveReader(book);
-  else if (book.format === 'web') openWebReader(book);
+  else if (book.format === 'web' || usesWebFallback(book)) openWebReader(book);
   else openPdfReader(book);
 }
 
