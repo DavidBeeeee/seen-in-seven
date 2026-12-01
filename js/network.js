@@ -661,6 +661,34 @@ window.addEventListener('resize', () => {
   clearTimeout(clipResizeTimer);
   clipResizeTimer = setTimeout(markClippedCards, 150);
 });
+// WBR-477 header (2026-12-01): a visitor sees Sign in, never Admin. A signed-in
+// member sees My Studio, and Admin shows only on an admin profile. The admin
+// area stays gated on its own; this only stops showing visitors a door they
+// cannot use.
+async function updateNetworkHeader() {
+  const signIn = netEl('network-signin-link');
+  const studio = netEl('network-studio-link');
+  const admin = netEl('network-admin-link');
+  if (!signIn || !studio || !admin) return;
+  let signedIn = false;
+  let isAdmin = false;
+  try {
+    if (networkSb) {
+      const { data } = await networkSb.auth.getSession();
+      const user = data && data.session && data.session.user;
+      signedIn = Boolean(user);
+      if (user) {
+        const { data: profile } = await networkSb.from('users').select('is_admin').eq('auth_id', user.id).maybeSingle();
+        isAdmin = Boolean(profile && profile.is_admin === true);
+      }
+    }
+  } catch (e) {}
+  signIn.hidden = signedIn;
+  studio.hidden = !signedIn;
+  admin.hidden = !isAdmin;
+}
+
 setupNetworkFormToggle();
+updateNetworkHeader();
 fetchDirectoryEntries();
 refreshIcons();

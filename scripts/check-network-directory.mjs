@@ -214,4 +214,37 @@ assert.match(elements['network-directory-list'].innerHTML, /Open to collaboratin
   assert.doesNotMatch(liveEls['network-directory-list'].innerHTML, /Practice Person/, 'Another tab writing storage must not repaint live cards');
 }
 
+// Scenario 4 (WBR-477 header, 2026-12-01): a signed-out visitor sees Sign in
+// and never Admin; a member sees My Studio; Admin shows only for an admin.
+assert.match(html, /id="network-signin-link" href="\/\?next=\/network"/, 'Header must offer Sign in that returns to /network');
+assert.match(html, /id="network-studio-link"[^>]*hidden/, 'My Studio starts hidden');
+assert.match(html, /id="network-admin-link"[^>]*hidden/, 'Admin starts hidden in the markup');
+assert.match(html, /\.header-actions \[hidden\] \{ display: none !important; \}/, 'A hidden header link must not be shown by button display rules');
+for (const who of [
+  { name: 'visitor', session: null, profile: null, signIn: false, studio: true, admin: true },
+  { name: 'member', session: { user: { id: 'm1' } }, profile: { is_admin: false }, signIn: true, studio: false, admin: true },
+  { name: 'admin', session: { user: { id: 'a1' } }, profile: { is_admin: true }, signIn: true, studio: false, admin: false }
+]) {
+  const hdr = {
+    'network-signin-link': { hidden: false },
+    'network-studio-link': { hidden: true },
+    'network-admin-link': { hidden: true }
+  };
+  const fakeSb = {
+    auth: { getSession: async () => ({ data: { session: who.session } }) },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: who.profile }) }) }) })
+  };
+  const hdrContext = vm.createContext({
+    window: { location: { hostname: 'localhost' }, crypto: { randomUUID: () => 'h' }, addEventListener: () => {}, supabase: { createClient: () => fakeSb } },
+    document: { getElementById: id => hdr[id] || null, querySelector: () => null, documentElement: { classList: { toggle: () => false } }, addEventListener: () => {} },
+    localStorage: { getItem: () => null, setItem: () => {} }
+  });
+  vm.runInContext(js, hdrContext);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(hdr['network-signin-link'].hidden, who.signIn, `${who.name}: Sign in hidden=${who.signIn}`);
+  assert.equal(hdr['network-studio-link'].hidden, who.studio, `${who.name}: My Studio hidden=${who.studio}`);
+  assert.equal(hdr['network-admin-link'].hidden, who.admin, `${who.name}: Admin hidden=${who.admin}`);
+}
+
 console.log('PASS check-network-directory: form, accessibility, new cards show at once as Unverified, approval clears it, hidden never shows, admin delete, migrations verified.');
