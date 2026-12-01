@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import cmoHandler, { isCmoEmail, parseCmoEmails, projectCmoQuestions } from '../api/_lib/cmo-questions.js';
+import cmoHandler, { isCmoEmail, parseCmoEmails, projectCmoQuestions, projectEmployeeDesk } from '../api/_lib/cmo-questions.js';
 import workerbeeHandler from '../api/workerbee.js';
 
 function mockRes() {
@@ -43,6 +43,43 @@ const sampleArtifact = {
   journal: [{ body: 'private journal' }],
   clients: [{ name: 'private client' }],
   tasks: [{ title: 'private task' }],
+  employeeDesk: {
+    schemaVersion: 1,
+    sourceFile: 'state/MUSE_OPERATIONS.json',
+    sourceUpdatedAt: '2026-12-01T05:35:00Z',
+    lastCheckAt: '2026-12-01T05:35:00Z',
+    publishedAt: '2026-12-01T05:40:00Z',
+    outboxPendingCount: 0,
+    roster: [
+      {
+        id: 'helper-other',
+        name: 'Other',
+        role: 'Analyst',
+        supervisor: 'WorkerBee',
+        sop: { version: '1.0', acknowledged: false },
+        allowedActions: ['Read-only'],
+        lastCheck: { at: '2026-12-01T05:00:00Z' },
+        waitingOnSupervisor: [],
+        waitingOnEmployee: [],
+        doneItems: [],
+        receipts: [],
+      },
+      {
+        id: 'muse',
+        name: 'Muse',
+        role: 'CMO',
+        supervisor: 'WorkerBee (CEO)',
+        sop: { version: 'CEO-CMO-1.0', acknowledged: true, acknowledgedAt: '2026-11-10', executable: 'runbooks/muse-operations.md' },
+        allowedActions: ['Read CMO desk (read-only)', 'Append handoff doc'],
+        lastCheck: { at: '2026-12-01T05:35:00Z' },
+        waitingOnSupervisor: [{ key: 'business-cards-newcomer-fixes', task: 'Ship header fix', nextAction: 'Merge branch', owner: 'Studio release lane', status: 'open', sourceUpdatedAt: '2026-12-01T02:25:00Z', stale: false, blocked: true }],
+        waitingOnEmployee: [{ key: 'dec3-comm-promo', task: 'Check FB counts', nextAction: 'Report count', owner: 'Muse', status: 'active', sourceUpdatedAt: '2026-11-25T14:26:00Z', stale: true, blocked: false }],
+        doneItems: [{ key: 'exact-recruitment-kit', task: 'Review batch', status: 'done' }],
+        receipts: [{ at: '2026-12-01T05:35:00Z', task: 'Open items', action: 'Checked branch', evidence: '1afeaeb', nextOwner: 'Morning' }],
+        privateSecret: 'must-be-stripped',
+      },
+    ],
+  },
 };
 
 // 1. Projection puts Ward first and strips all private fields.
@@ -56,7 +93,14 @@ assert.equal(wardH5Q31.score, 'UNSCORED');
 assert.equal(wardH5Q31.check, 'check 31');
 assert.equal(wardH5Q100.question, 'Ward H5 Q100 text');
 assert.equal(wardH5Q100.score, 'PASS');
-assert.doesNotMatch(JSON.stringify(projected), /private journal|private client|private task/);
+assert.doesNotMatch(JSON.stringify(projected), /private journal|private client|private task|must-be-stripped/);
+assert.equal(projected.employeeDesk.status, 'ready');
+assert.equal(projected.employeeDesk.roster[0].id, 'muse');
+assert.equal(projected.employeeDesk.roster[0].counts.waitingOnSupervisor, 1);
+assert.equal(projected.employeeDesk.roster[0].counts.waitingOnEmployee, 1);
+assert.equal(projected.employeeDesk.roster[0].counts.done, 1);
+assert.equal(projectEmployeeDesk(null).status, 'unavailable');
+assert.match(projectEmployeeDesk(null).error, /not published/i);
 
 // 2. Allowlist helper checks.
 assert.equal(isCmoEmail('davidkamau.t+cmo@gmail.com', parseCmoEmails('davidkamau.t+cmo@gmail.com')), true);
@@ -186,15 +230,26 @@ const cmoJs = read('js/cmo.js');
 const cmoApi = read('api/_lib/cmo-questions.js');
 const vercel = JSON.parse(read('vercel.json'));
 const migration = read('supabase_migrations/2026-11-16-workerbee-cmo-questions.sql');
+const deskMigration = read('supabase_migrations/2026-12-01-workerbee-cmo-desk.sql');
 
 assert.match(cmoHtml, /data-workerbee-surface="cmo"/);
 assert.match(cmoHtml, /noindex,nofollow/);
 assert.doesNotMatch(cmoHtml, /href="\/(dashboard|todo|analytics|momentum300)"/);
+for (const id of ['cmo-desk', 'cmo-refresh', 'cmo-desk-error', 'cmo-roster', 'cmo-employee-meta', 'cmo-col-supervisor-list', 'cmo-col-employee-list', 'cmo-desk-done']) {
+  assert.match(cmoHtml, new RegExp(`id="${id}"`), `cmo.html missing #${id}`);
+}
+for (const [label, src] of [['cmo.html', cmoHtml], ['js/cmo.js', cmoJs], ['api/_lib/cmo-questions.js', cmoApi], ['deskMigration', deskMigration]]) {
+  assert.doesNotMatch(src, /\u2014/, `${label} must not contain em dashes`);
+}
 assert.doesNotMatch(cmoJs, /\.innerHTML\s*=/);
 assert.doesNotMatch(cmoJs, /SERVICE_ROLE|SUPABASE_SECRET|WORKERBEE_STUDIO_SECRET/);
+assert.match(cmoJs, /Source refresh failed/);
+assert.match(cmoJs, /lastGoodDesk/);
 assert.doesNotMatch(cmoApi, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY|is_admin|provision_admin_account/);
 assert.ok(vercel.rewrites.some((r) => r.source === '/cmo' && r.destination === '/cmo.html'));
 assert.match(migration, /elsif p_profile = 'cmo-questions' then/);
+assert.match(deskMigration, /'employeeDesk', desk_data/);
+assert.match(deskMigration, /metadata \? 'ai_employee_desk'/);
 
 // Studio sidebar shows the CMO link only to CMO_EMAILS accounts (display only).
 const studioHtml = read('index.html');
