@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- WBR-509: source for the Studio cover images in assets/covers/.
+     Colors and fonts come from css/hub-theme.css. Render with:
+     node scripts/render-covers.mjs   (headless Chrome, one PNG per cover) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Nunito:wght@600;700;800&family=Lora:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../css/hub-theme.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #071a1e; }
+  .cover {
+    position: relative; overflow: hidden; box-sizing: border-box;
+    background: var(--bg-page);
+    color: var(--cream);
+    font-family: var(--font-body);
+  }
+  .wide { width: 1600px; height: 900px; padding: 88px 104px; }
+  .tall { width: 1200px; height: 1600px; padding: 120px 104px; }
+  .cover::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(900px 520px at 88% 8%, rgba(50,184,184,.34), transparent 62%),
+      radial-gradient(700px 520px at 0% 100%, rgba(200,168,75,.16), transparent 60%);
+  }
+  .rings { position: absolute; right: -180px; top: -180px; width: 820px; height: 820px; border-radius: 50%;
+    border: 2px solid rgba(125,216,216,.18); box-shadow: 0 0 0 70px rgba(50,184,184,.05), 0 0 0 150px rgba(50,184,184,.035); }
+  .tall .rings { right: -260px; top: auto; bottom: -260px; width: 900px; height: 900px; }
+  .inner { position: relative; height: 100%; display: flex; flex-direction: column; }
+  .kicker { font-family: var(--font-mono); font-size: 26px; letter-spacing: .22em; text-transform: uppercase; color: var(--soft); }
+  .kicker b { color: var(--gold); font-weight: 400; }
+  .rule { width: 132px; height: 6px; border-radius: 3px; background: var(--gold); margin: 40px 0 44px; box-shadow: 0 0 24px rgba(200,168,75,.45); }
+  h1 { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; line-height: .96; margin: 0; letter-spacing: .01em; }
+  .wide h1 { font-size: 132px; max-width: 1100px; }
+  .tall h1 { font-size: 150px; }
+  h1 em { font-style: normal; color: var(--teal); }
+  .sub { font-family: var(--font-accent); font-style: italic; color: var(--soft); margin-top: 34px; }
+  .wide .sub { font-size: 44px; max-width: 1000px; }
+  .tall .sub { font-size: 52px; }
+  .foot { margin-top: auto; display: flex; align-items: center; gap: 22px; font-weight: 800; font-size: 30px; letter-spacing: .04em; color: var(--cream); }
+  .mark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: var(--ink);
+    font-family: var(--font-display); font-weight: 700; font-size: 30px; box-shadow: 0 0 0 6px rgba(50,184,184,.18); }
+  .foot span { color: var(--muted); font-weight: 700; }
+  .chips { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 46px; }
+  .chip { border: 2px solid var(--border); background: rgba(22,54,54,.72); border-radius: 999px; padding: 12px 28px; font-weight: 800; font-size: 28px; color: var(--soft); }
+  .chip.gold { border-color: rgba(200,168,75,.55); color: var(--gold); }
+  .play { position: absolute; right: 140px; top: 50%; transform: translateY(-50%); width: 260px; height: 260px; border-radius: 50%;
+    background: rgba(13,40,40,.55); border: 4px solid var(--teal); display: grid; place-items: center; box-shadow: 0 0 80px rgba(50,184,184,.4); }
+  .play::after { content: ""; margin-left: 22px; border-left: 96px solid var(--cream); border-top: 60px solid transparent; border-bottom: 60px solid transparent; }
+  .book-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 34px; background: linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,0)); }
+  .book-spine::after { content: ""; position: absolute; left: 44px; top: 0; bottom: 0; width: 3px; background: rgba(200,168,75,.5); }
+</style>
+</head>
+<body>
+
+<section class="cover wide" id="welcome-package">
+  <div class="rings"></div>
+  <div class="inner">
+    <div class="kicker">Colorado Mastermind <b>·</b> Free Course</div>
+    <div class="rule"></div>
+    <h1>Welcome <em>Package</em></h1>
+    <div class="sub">The 3-step template to success, the book and the guide.</div>
+    <div class="chips"><span class="chip">5 lessons</span><span class="chip">Webinar</span><span class="chip gold">Book + digital guide</span></div>
+    <div class="foot"><div class="mark">DB</div>David Bee <span>· Momentum Hub Classroom</span></div>
+  </div>
+</section>
+
+<section class="cover tall" id="library-book">
+  <div class="book-spine"></div>
+  <div class="rings"></div>
+  <div class="inner">
+    <div class="kicker">Momentum Hub <b>·</b> Library</div>
+    <div class="rule"></div>
+    <h1>From the <em>Library</em></h1>
+    <div class="sub">A David Bee guide. Read it here or take it with you.</div>
+    <div class="foot"><div class="mark">DB</div>David Bee <span>· Colorado Mastermind</span></div>
+  </div>
+</section>
+
+<section class="cover wide" id="vip-vault-recording">
+  <div class="rings"></div>
+  <div class="play"></div>
+  <div class="inner">
+    <div class="kicker">VIP Vault <b>·</b> Speaker Session</div>
+    <div class="rule"></div>
+    <h1>Mastermind <em>Recording</em></h1>
+    <div class="sub">Real speakers, real rooms, the whole session.</div>
+    <div class="foot"><div class="mark">DB</div>Colorado Mastermind <span>· VIP Vault</span></div>
+  </div>
+</section>
+
+<script>
+  // #<id> renders that one cover alone at the top-left, for headless screenshots.
+  const only = location.hash.slice(1);
+  if (only) document.querySelectorAll('section.cover').forEach(s => { if (s.id !== only) s.remove(); });
+</script>
+</body>
+</html>
