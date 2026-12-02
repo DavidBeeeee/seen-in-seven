@@ -87,7 +87,7 @@
 .vault-card:hover { border-color: var(--studio-teal); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); }
 .vault-card-media { position: relative; min-height: 100%; background: var(--studio-surface-2); }
 .vault-card-media img { width: 100%; height: 100%; object-fit: cover; }
-.vault-card-media span { position: absolute; inset: auto 10px 10px; display: inline-flex; width: fit-content; padding: 4px 8px; border-radius: var(--radius-pill, 999px); background: rgba(3, 13, 13, 0.85); color: #fff; font-size: 9px; font-weight: 900; text-transform: uppercase; font-family: var(--font-mono, monospace); letter-spacing: 0.04em; }
+.vault-card-media span { position: absolute; top: 10px; right: 10px; display: inline-flex; width: fit-content; padding: 4px 10px; border-radius: var(--radius-pill, 999px); background: rgba(3, 13, 13, 0.88); color: #fff; font-size: 9px; font-weight: 900; text-transform: uppercase; font-family: var(--font-mono, monospace); letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.16); }
 .vault-card-copy { display: flex; flex-direction: column; padding: 18px; }
 .vault-card-copy h2 { margin: 0; font-family: var(--font-display, 'Oswald'), sans-serif; font-size: 21px; font-weight: 600; }
 .vault-speaker { margin: 4px 0 0; color: var(--studio-teal); font-size: 11px; font-weight: 800; font-family: var(--font-mono, monospace); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -114,15 +114,41 @@
   .reader-controls { justify-content: space-between; }
 }
 @media (max-width: 520px) {
-  .eee-header .studio-brand strong { white-space: nowrap; }
-  .eee-header .header-actions { gap: 6px; }
-  .eee-header .secondary-button { padding: 7px 10px; font-size: 13px; gap: 6px; white-space: nowrap; }
+  .eee-header { gap: 8px; padding: 0 12px; }
+  .eee-header .studio-brand { gap: 8px; flex: 1 1 auto; min-width: 0; }
+  .eee-header .studio-brand > span { min-width: 0; overflow: hidden; }
+  .eee-header .studio-brand strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eee-header .studio-mark { width: 34px; height: 34px; flex: 0 0 34px; font-size: 13px; }
+  .eee-header .header-actions { flex-shrink: 0; gap: 6px; }
+  .eee-header .secondary-button { min-height: 36px; padding: 6px 10px; font-size: 12.5px; gap: 5px; white-space: nowrap; }
+  .eee-header .icon-button, .eee-header .account-button { min-height: 36px; height: 36px; }
+  .eee-header .icon-button { width: 36px; }
+  .eee-header .account-button { padding: 4px 8px; gap: 4px; }
+  .vault-main { padding: 20px 14px 48px; }
+  .vault-tabs { padding: 0 12px; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .vault-tabs::-webkit-scrollbar { display: none; }
+  .vault-tab { flex: 0 0 auto; padding: 10px 10px; font-size: 13px; gap: 6px; white-space: nowrap; }
+  .eee-page-head { padding-bottom: 18px; }
+  .eee-page-head h1 { font-size: 27px; line-height: 1.14; }
+  .eee-page-head p:last-child { font-size: 14px; margin-top: 8px; }
+  .eee-member-chip { margin-top: 12px; }
+  .vault-toolbar { margin: 18px 0 14px; gap: 8px; }
   .vault-card { grid-template-columns: 1fr; }
-  .vault-card-media { height: 180px; }
-  .book-card-cover { height: 280px; padding: 12px; }
+  .vault-card-media { height: auto; aspect-ratio: 16 / 9; }
+  .vault-card-copy { padding: 16px; }
+  .vault-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vault-card-actions button, .vault-card-actions a { width: 100%; justify-content: center; }
+  .book-shelf-grid { gap: 16px; margin-top: 18px; }
+  .book-card-cover { height: 248px; padding: 14px; }
+  .book-card-cover.course-card-cover { height: auto; aspect-ratio: 16 / 9; padding: 0; }
+  .book-format-badge { top: 10px; right: 10px; }
   .book-card-body { padding: 16px; }
+  .book-card-body h2 { font-size: 20px; }
+  .book-card-subtitle { margin: 4px 0 10px; }
+  .book-card-desc { margin: 0 0 14px; }
   .book-card-actions button, .book-card-actions a { width: 100%; justify-content: center; }
-  .vault-tab { padding: 10px 10px; font-size: 12.5px; gap: 6px; white-space: nowrap; }
+  .book-shelf-heading { font-size: 1.25rem; }
+  .book-shelf-heading:not(:first-child) { margin-top: 18px; padding-top: 18px; }
   .reader-toolbar { padding: 8px 12px; gap: 8px; }
   #pdf-back-btn { padding: 7px 12px; font-size: 13px; width: fit-content; }
   .reader-title-wrap h2 { font-size: 16px; }
