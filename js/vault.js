@@ -161,7 +161,7 @@ function bookCardHtml(book) {
 
     return '<article class="book-card" data-book-slug="' + vaultEscape(book.slug) + '">' +
       '<div class="book-card-cover">' +
-        '<img src="' + vaultEscape(book.cover_url || '/assets/eee/vault.png') + '" alt="Cover of ' + vaultEscape(book.title) + '">' +
+        '<img src="' + vaultEscape(book.cover_url || '/assets/covers/library-book-cover.png') + '" alt="Cover of ' + vaultEscape(book.title) + '">' +
         '<span class="book-format-badge">' + badge + '</span>' +
       '</div>' +
       '<div class="book-card-body">' +
@@ -1337,7 +1337,7 @@ function renderVault() {
   vaultEl('vault-grid').hidden = vaultItems.length === 0;
   vaultEl('vault-grid').innerHTML = items.map(item => {
     const complete = vaultProgress.get(item.id) === true;
-    const image = item.thumbnail_url || '/assets/eee/vault.png';
+    const image = item.thumbnail_url || '/assets/covers/vip-vault-recording-cover.png';
     return '<article class="vault-card"><div class="vault-card-media"><img src="' + vaultEscape(image) + '" alt=""><span>' + vaultEscape(item.topic || 'Speaker session') + '</span></div><div class="vault-card-copy"><h2>' + vaultEscape(item.title) + '</h2><p class="vault-speaker">' + vaultEscape(item.speaker || 'Colorado Mastermind') + '</p><p class="vault-description">' + vaultEscape(item.description || '') + '</p><div class="vault-card-actions"><a class="secondary-button" href="' + vaultEscape(item.video_url) + '" target="_blank" rel="noopener"><i data-lucide="play"></i><span>Watch</span></a><button class="secondary-button vault-complete' + (complete ? ' completed' : '') + '" type="button" data-complete-id="' + vaultEscape(item.id) + '"><i data-lucide="' + (complete ? 'check' : 'circle') + '"></i><span>' + (complete ? 'Completed' : 'Mark complete') + '</span></button></div></div></article>';
   }).join('');
   EEEStudio.refreshIcons();

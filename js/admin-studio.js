@@ -1125,7 +1125,7 @@ function openBookEditor(slug) {
         '<p class="enrollment-message" id="book-details-message" role="status"></p>' +
       '</form></section>' +
     '<section class="drawer-section"><h4>Cover</h4>' +
-      '<div class="book-editor-cover"><img id="book-edit-cover-preview" src="' + safeAttr(book.cover_url || '/assets/eee/vault.png') + '" alt="Current cover">' +
+      '<div class="book-editor-cover"><img id="book-edit-cover-preview" src="' + safeAttr(book.cover_url || '/assets/covers/library-book-cover.png') + '" alt="Current cover">' +
       '<div><p>PNG, JPEG or WebP, up to 5 MB. Portrait works best; it is shown whole, never cropped.</p>' +
       '<input id="book-edit-cover" type="file" accept="image/png,image/jpeg,image/webp">' +
       '<button class="secondary-button" type="button" id="book-cover-save">Upload new cover</button>' +
