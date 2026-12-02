@@ -408,6 +408,20 @@
         padding: 22px 18px;
       }
     }
+    /* WBR-477 header (2026-12-01): hidden header links stay hidden, header
+       buttons keep their own width on phones, and the brand gives way first. */
+    .studio-header .header-actions [hidden] { display: none !important; }
+    .studio-header .header-actions { flex-shrink: 0; }
+    .studio-header .studio-brand { flex: 1 1 auto; overflow: hidden; }
+    .studio-header .studio-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 780px) {
+      .studio-header .header-actions .secondary-button { width: auto; }
+    }
+    @media (max-width: 480px) {
+      .studio-header .header-actions { gap: 6px; }
+      #network-studio-link span, #network-admin-link span { display: none; }
+      #network-signin-link svg { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -420,8 +434,9 @@
       </span>
     </a>
     <div class="header-actions">
-      <a class="secondary-button" href="/"><i data-lucide="layout-grid"></i><span>My Studio</span></a>
-      <a class="secondary-button" href="/admin#network-directory"><i data-lucide="shield-check"></i><span>Admin</span></a>
+      <a class="secondary-button" id="network-signin-link" href="/?next=/network"><i data-lucide="log-in"></i><span>Sign in</span></a>
+      <a class="secondary-button" id="network-studio-link" href="/" aria-label="My Studio" hidden><i data-lucide="layout-grid"></i><span>My Studio</span></a>
+      <a class="secondary-button" id="network-admin-link" href="/admin#network-directory" aria-label="Admin" hidden><i data-lucide="shield-check"></i><span>Admin</span></a>
       <button class="icon-button" id="theme-button" type="button" title="Change color theme" aria-label="Change color theme">
         <i data-lucide="sun" class="theme-sun-icon"></i>
         <i data-lucide="moon" class="theme-moon-icon"></i>
@@ -602,6 +617,6 @@
     <p style="margin-top: 24px; text-align: center"><a href="/terms#network-cards">Terms</a></p>
   </main>
 
-  <script src="/js/network.js?v=cards-7"></script>
+  <script src="/js/network.js?v=cards-9"></script>
 </body>
 </html>
