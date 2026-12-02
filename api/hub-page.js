@@ -3,6 +3,13 @@ import { join } from 'node:path';
 
 export const config = { maxDuration: 15 };
 
+// Only these two public Tools guides are authorized for self-serve routing.
+// Codes are deliberately public claim links, never webhook/admin credentials.
+const FREE_GUIDES = {
+  'ez-8-steps': ['STUDIO_EZ_8_STEPS_PUBLIC_CLAIM', 'ez8steps'],
+  'six-fix': ['STUDIO_SIX_FIX_PUBLIC_CLAIM', '10'],
+};
+
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
 
@@ -200,6 +207,23 @@ export default async function handler(req, res) {
   }
 
   const tool = String((req.query && req.query.tool) || '').toLowerCase();
+  if (tool === 'free-guide') {
+    const guide = req.query.guide;
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      res.setHeader('Allow', 'GET, HEAD');
+      return res.status(405).send('Method not allowed.');
+    }
+    if (typeof guide !== 'string' || !Object.hasOwn(FREE_GUIDES, guide)) {
+      return res.status(404).send('Guide not found.');
+    }
+    const [key, legacy] = FREE_GUIDES[guide];
+    const code = process.env[key];
+    const location = typeof code === 'string' && /^[a-f0-9]{18,64}$/.test(code)
+      ? '/vault?claim=' + code
+      : 'https://coloradomastermind.onlinecoursehost.com/courses/' + legacy + '?couponCode=MASTERMIND';
+    res.setHeader('Location', location);
+    return res.status(302).send('');
+  }
   if (!TOOLS.has(tool)) {
     res.status(404).send('Not found.');
     return;

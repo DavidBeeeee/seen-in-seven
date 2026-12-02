@@ -11,17 +11,18 @@ const librarySwaps = new Map([
   ['8 Step EZ Start For Your Business', 'ez-8-steps'],
   ['6 Steps to Increase Your Credit Score', 'six-fix'],
 ]);
+const cards = [...html.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)].map(m=>m[0]);
 for(const c of source.cards){
   assert.ok(html.includes(esc(c.title)),c.title);
+  const card = cards.find(article=>article.includes('>'+esc(c.title)+'</a>'));
+  assert.ok(card, c.title + ' card exists');
   const slug = librarySwaps.get(c.title);
   if(slug){
-    const card = [...html.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)].map(m=>m[0]).find(article=>article.includes(c.title));
-    assert.ok(card, c.title + ' card exists');
-    assert.ok(card.includes('https://studio.coloradomastermind.com/vault?book=' + slug), c.title + ' Studio destination');
-    assert.ok(card.includes('Read it in your Studio Library using the email address that has access.'), 'No obsolete coupon promise');
+    assert.equal(card.split('href="/free-guides/' + slug + '"').length, 3, c.title + ' title and CTA point to the same claim entry');
+    assert.ok(card.includes('If you land on the original course site, use code MASTERMIND.'), 'Legacy fallback instructions');
   } else {
-    assert.ok(html.includes(c.description),c.title+' exact description');
-    if(c.title!=='Unlimited Teamwork With Bee'&&c.title!=='Mastermind VIP Access')for(const link of c.links)assert.ok(html.includes(esc(link)),link);
+    assert.ok(card.includes(c.description),c.title+' exact description');
+    if(c.title!=='Unlimited Teamwork With Bee'&&c.title!=='Mastermind VIP Access')for(const link of c.links)assert.ok(card.includes('href="'+esc(link)+'"'),c.title+' retains '+link);
   }
 }
 for(const g of source.groups)assert.ok(html.includes(esc(g)),g);

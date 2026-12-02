@@ -118,6 +118,10 @@
       "destination": "/api/hub-page?tool=navigator"
     },
     {
+      "source": "/free-guides/:guide",
+      "destination": "/api/hub-page?tool=free-guide&guide=:guide"
+    },
+    {
       "source": "/vault",
       "destination": "/api/hub-page?tool=vault"
     },
