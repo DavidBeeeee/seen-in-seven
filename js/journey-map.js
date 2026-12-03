@@ -163,7 +163,10 @@ Write one short paragraph: ${number === 2 ? 'what I am committing to say publicl
 ${helperQuestionBlock(number, partQuestions)}
 
 DRAFT FIRST, THEN ONE REVISION
-Show your first pass as plain paragraphs labeled "Draft of part 2" and so on (never "PART 2"), followed by this short check:
+Start the draft with:
+**DRAFT (DO NOT PASTE YET):** Skim this first, then see the bottom for your next step.
+
+Then show plain paragraphs labeled "Draft of part 2" and so on (never "PART 2"), followed by this short check:
 What I was after: [line]
 The belief that kept it out of reach: [line]
 The first crack (Part 3): [moment only]
@@ -171,11 +174,15 @@ The fall (Part 5): [what ended, the undoable moment, and an attempt to fix it th
 The truth (Part 6): [what I do now and why sensible people argue]
 What I bring back (Part 7): [what I give and visibly do now]
 
-End with: "That's the draft. Reply revise and I'll do one revision pass to make it stronger."
+End with \`---\` and:
+**WHAT TO DO NEXT:** That's the draft. Reply revise and I'll do one revision pass to make it stronger, or tell me what to tweak first.
 
 When I reply, fix any weak spots as a strict editor: swap summaries for scenes; Take the bolder version; fix Part 5 if it lacks one loss with an attempt to fix it that failed or disconnected from Parts 2-4; separate Part 6 if Part 6 says the same thing as Part 3; ensure Parts 2-7 never share an event or contradict each other.
 
-Then give the final notes inside one plain-text code block, formatted exactly like this:
+Above the final code block, write:
+**READY TO PASTE:** Copy the box below, go back to SeenInSeven, and paste it into the import box.
+
+Then give the final notes inside one plain-text code block, formatted like this:
 
 \`\`\`
 PART 1
