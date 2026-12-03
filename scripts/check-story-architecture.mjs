@@ -1283,5 +1283,32 @@ console.log('Phase 8 checks: slim AI prompt intake, RAW STORY FACTS for older ma
     cleanHook.startsWith('Why do we save our best writing'),
     'generateFinalHook must reject vague stand-ins and 5-word Meat copies, keeping only the plain clean hook.'
   );
+  const voiceLeaks = [
+    ["I'm not afraid of the camera. I'm afraid of the part of myself I like.", 'false-balance'],
+    ['The camera was never the problem... hiding my writing has been.', 'false-balance'],
+    ["You don't get good and then share. You share until it works.", 'false-balance'],
+    ["It wasn't meant for a single soul.", 'single soul']
+  ];
+  for (const [badLine, label] of voiceLeaks) {
+    const res = engine.validateOutput(
+      `[HOOK]\nWhy do we wait to start writing?\n\n[OPEN LOOP]\nMy sister asked a simple question at dinner and waiting left me stuck.\n\n[MEAT]\nI worked at an office counter while keeping drafts locked in a drawer. ${badLine}\n\n[CONCLUSION]\nSilence kept my stories unseen.\n\n[CTA]\nIf you've ever kept your best work hidden away, follow along in video 2 of 7 of this 7 Video Challenge because the next video shows where that habit started.`,
+      2,
+      1,
+      '',
+      promptText
+    );
+    assert(res.issues.length > 0, `validateOutput missed ${label}: ${badLine}`);
+  }
+  const repeatedHookCta = engine.validateOutput(
+    "[HOOK]\nHave you ever recorded a video of yourself talking and deleted it?\n\n[OPEN LOOP]\nI set my phone by the sugar jar trying to say my daughter's name.\n\n[MEAT]\nI stood in the kitchen last week trying to speak cleanly for my daughter.\n\n[CONCLUSION]\nSilence cost me more than stammering ever did.\n\n[CTA]\nIf you have ever recorded a video of yourself talking and paused too long, follow along in this 7 Video Challenge because the next video goes back to where it began.",
+    1,
+    1,
+    '',
+    promptText
+  );
+  assert(
+    repeatedHookCta.issues.some(i => i.includes('CTA repeats a phrase from HOOK')),
+    'validateOutput must flag 5-word Hook phrases repeated inside CTA.'
+  );
 }
-console.log('Phase 11 hardening checks: 5-word Hook copy, 6-word Open Loop copy, vague stand-in rejection, and CTA "because" placement hold.');
+console.log('Phase 11 hardening checks: 5-word Hook copy, 6-word Open Loop copy, vague stand-in rejection, CTA-echo guard, false-balance patterns, and CTA "because" placement hold.');

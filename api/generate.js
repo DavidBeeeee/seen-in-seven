@@ -93,6 +93,7 @@ HOW TO BUILD IT:
 - DETAILS THAT CARRY IT names two to four concrete details, each with the reason the turn needs it. Choose the ones a listener will picture and remember. Let every other good detail go, since in a short video a detail that does not serve the turn makes the story harder to follow.
 - CALLBACK names one concrete detail, object, person, or recurring series question carried forward from SERIES SPINE (or, on Video 1, the single connecting question this seven-video series carries) so the seven chapters belong to one lived journey without recapping. Leave it brief ("None needed" only if there is no natural fit).
 - BEATS lists four to six beats in the order the MEAT tells them, one line each, saying what happens and what it does for the viewer. Open with the situation a stranger needs in plain words: the first beat says what the speaker was doing and the person, place, or project the story is about. Every beat happens inside THE MOMENT or grows out of it. What came before is the one clause of setup in the first beat, and what this video's answers say came after it, such as months of going back, is told in a beat or two at the end. Follow the active video blueprint's order for this chapter.
+- Keep physical locations and chronology logically sound: never place the speaker standing on a job site they lost the bid on; if later beats move to the next morning or weeks later, RESERVED CONCLUSION stays in that later moment instead of flashing back to holding a prop from the earlier scene; and when bridging two separate times (such as months later), include a brief honest transition rather than teleporting between scenes.
 - RESERVED CONCLUSION states the one meaning this chapter's Conclusion delivers. It belongs to the Conclusion alone.
 - HELD BACK names what this video leaves for its Conclusion and for later videos, from the blueprint's WHAT BELONGS TO LATER VIDEOS.
 - VOICE SIGNALS keeps the speaker's own vocabulary, rhythm, humor, roughness, and emotionally charged phrasing, including what is uncomfortable.
@@ -124,6 +125,9 @@ RETURN REQUIREMENTS:
 - Keep every heading tight (2 to 4 plain sentences per heading, never a long essay) and avoid vague filler nouns (thing, something, someone, somebody, everyone, everything, nothing, for years, version).
 - MOMENT THAT SHOWS IT NOW grounds "I used to / Now I" in one specific, observable present-day behavior or quiet scene joined to Video 6 and current Video 7 answers. For Level 2, let the earned professional difference show through action without stating a positioning claim, superiority claim, service pitch, or offer.
 - Make the whole piece independently clear to a cold stranger who saw none of Videos 1 to 6 while rewarding returning viewers with concrete recognition. Never announce video numbers, walk sequentially through chapters, or write a list of lessons.
+- A cold stranger has never seen Videos 1 through 6, so EVERY callback person or object in Video 7 must carry a brief plain-word intro ("my coworker Dana" rather than bare "Dana", "a shoebox of poems" rather than bare "the shoebox", and "the poem I wrote for my mom" rather than ambiguous "my mom's poem").
+- Preserve exact fact ownership on every callback: never reassign another person's action or near-miss to the speaker (if an apprentice's hand was an inch from a live wire, keep it the apprentice's hand, never "my own hand").
+- Every theme, person, or callback that RESERVED RETURN lands on must already appear in EXPECTED VERSUS ACTUAL or MOMENT THAT SHOWS IT NOW; never drop an unintroduced earlier-video theme or person into the Conclusion.
 - When the first and second epiphanies came from independent experiences, preserve that independence rather than inventing false causality.
 - RESERVED RETURN states only the one homecoming meaning in I/me/my perspective that answers the Open Loop in one to three plain sentences. Do not recap chapters, diagnose the viewer, claim superiority, or turn the return into an offer or promise to teach, guide, coach, or rescue the viewer.
 - HONEST REMAINDER AND HORIZON names the unresolved flaw, fear, or habit that keeps the speaker human (placed at the end of MEAT), followed by the continuing relational direction whose final line feels like a door opening (reserved for CTA). Recognition and continued human connection must be the reason to stay, never an offer or artificial urgency.
@@ -138,7 +142,7 @@ export const EPISODE_STAGE_SCHEMAS = {
   2: `STAGE 2, ORDINARY WORLD AND REFUSAL: plan one ordinary identity bind. The routine, the private thread that survived inside it, and one moment the speaker kept it contained, told from who they were then.`,
   3: `STAGE 3, FIRST EPIPHANY: plan one belief collision. Open on the situation in plain words. Show the old belief only through what the speaker did or expected, never by naming it as an assumption or something they thought, then one moment it cannot explain. The BEATS end with both truths in conflict, and the answer stays in RESERVED CONCLUSION.`,
   4: `STAGE 4, ROAD OF TRIALS: plan one recoverable trial. One changed action, one moment the old way pulled hard, the choice made before proof, stopping before the result the Conclusion reveals.`,
-  5: `STAGE 5, FALL OR ORDEAL: plan one causal descent. What was real enough to lose, the speaker's own choice, the collapse moment given the most room, and the way back that failed. The lowest-point belief stays in RESERVED CONCLUSION.`,
+  5: `STAGE 5, FALL OR ORDEAL: plan one causal descent. What was real enough to lose, the speaker's own choice, the collapse moment given the most room, and the way back that failed. Own only the specific choice, delay, or blind spot that was actually the speaker's; never blame the speaker for an illness, death, or outside loss they did not cause. The lowest-point belief stays in RESERVED CONCLUSION.`,
   6: `STAGE 6, SECOND EPIPHANY OR ELIXIR: plan one evidence-to-truth thread. Open on the situation in plain words. Show the belief in play, one aftermath moment it cannot explain with who was there, and one visible change. The BEATS end with the contradiction open, and the truth stays in RESERVED CONCLUSION.`,
   7: `STAGE 7, RETURN: plan the return from the six final scripts, as the Video 7 blueprint describes.`
 };
@@ -393,7 +397,7 @@ export function withholdRealization(context) {
 // appears once, for the reason to follow (an earlier "hidden because you thought" failed a Video 3).
 export function ctaFormLine(video) {
   const number = Number(video);
-  return 'THIS IS VIDEO ' + number + ' OF 7. When the CTA names a place in the series, it names this video, ' + number + ' of 7, and it calls the one after it "the next video," never by its number. The CTA uses the word "because" exactly once, for the reason to follow, so anywhere else in the CTA it says the same thing another way.';
+  return 'THIS IS VIDEO ' + number + ' OF 7. Never say "follow along for video ' + number + ' of 7" or "follow along in video ' + number + ' of 7" (the viewer just watched this video); invite them to follow along with this 7 Video Challenge for "the next video," never naming the next video by number. The CTA uses the word "because" exactly once, for the reason to follow, so anywhere else in the CTA it says the same thing another way.';
 }
 
 async function writeEpiphanyClose(draft, context, systemPrompt, level, video, callModelFn) {
@@ -411,7 +415,7 @@ async function writeEpiphanyClose(draft, context, systemPrompt, level, video, ca
     'RESERVED CONCLUSION (private, the meaning the Conclusion delivers):', answer, '',
     nextPartLine(context).trim(), '',
     'FINISHED MEAT (read-only):', sections.MEAT, '',
-    'Write the [CONCLUSION] and the [CTA] for this MEAT. The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT, then delivers the RESERVED CONCLUSION once, in plain words, as the turn the story has earned. The CTA carries that turn into the follow request. Return exactly two labeled sections, [CONCLUSION] and [CTA], and nothing else.'
+    'Write the [CONCLUSION] and the [CTA] for this MEAT. The CONCLUSION opens with one sentence that grows out of the last sentence of the MEAT, then delivers the RESERVED CONCLUSION once, in plain words, as the turn the story has earned. The CTA carries that turn into the follow request, and uses plain everyday words rather than vague blueprint phrasing such as "tested this idea against real decisions." Return exactly two labeled sections, [CONCLUSION] and [CTA], and nothing else.'
   ].filter(line => line !== undefined).join('\n');
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = String(await callModelFn(draftWriterSystem(systemPrompt, { placeholders:false }), request, attempt ? 0.3 : 0.6, 900) || '');
@@ -453,7 +457,7 @@ async function writeCta(draft, context, systemPrompt, level, video, callModelFn)
     'FINISHED MEAT (read-only):', sections.MEAT, '',
     'FINISHED CONCLUSION (read-only):', sections.CONCLUSION, '',
     'DRAFT CTA (replace it):', sections.CTA || '(none)', '',
-    'Write the [CTA] for this finished story. It carries the Conclusion\'s turn into the follow request and points at the next video the way the CTA guidance says, withholding what it says to withhold. Place "because" AFTER the follow request so it directly gives the reason to follow (never inside the opening "If..." clause). Speak from where the speaker is right now talking to camera, never pretending they are still standing inside a past scene holding a prop (such as "while I\'m still holding this napkin"), and use plain everyday words rather than blueprint jargon such as "a belief starting to crack" or "living by this new rule." Return exactly one labeled section, [CTA], and nothing else.'
+    'Write the [CTA] for this finished story. It carries the Conclusion\'s turn into the follow request and points at the next video the way the CTA guidance says, withholding what it says to withhold. Place "because" AFTER the follow request so it directly gives the reason to follow (never inside the opening "If..." clause). Speak from where the speaker is right now talking to camera, never pretending they are still standing inside a past scene holding a prop (such as "while I\'m still holding this napkin"), never mix a physical container with an abstract noun (such as "a shoebox full of a skill"), never echo the HOOK\'s wording, and name the concrete human tension in plain everyday words rather than blueprint jargon such as "a belief starting to crack," "living by this new rule," or "tested this idea against real decisions and the resistance that came with it." Return exactly one labeled section, [CTA], and nothing else.'
   ].join('\n');
   for (let attempt = 0; attempt < 2; attempt++) {
     const reply = String(await callModelFn(draftWriterSystem(systemPrompt, { placeholders:false }), request, attempt ? 0.3 : 0.6, 400) || '');
@@ -831,35 +835,35 @@ I taught fourth grade for eleven years, which meant my evenings belonged to a st
 [CONCLUSION]
 I drove home that evening still thinking about the copier instead of what she said. As far as I could tell, being good with kids was simply the job, and the job ended at the parking lot.
 [CTA]
-If you've ever brushed off the one skill people keep thanking you for as just doing your job, follow along in video 2 of 7 of this 7 Video Challenge, because the next video is where one Tuesday afternoon made that excuse a lot harder to keep.`,
+If you've ever brushed off the one skill people keep thanking you for as just doing your job, follow along with this 7 Video Challenge, because the next video is where one Tuesday afternoon made that excuse a lot harder to keep.`,
 
   3: `[MEAT]
 If you ever stand behind a hardware store paint counter on a Saturday morning, you'll watch grown adults panic over two squares of white cardboard that look identical to the naked eye. I mixed cans behind that counter for six summers, and every weekend couples would argue over "linen mist" and "warm plaster" under buzzing fluorescent lights, holding those little chips up against a yellow cinderblock wall like it was going to tell them how their living room felt. Then a retired carpenter named Hal leaned over the shaker, (he'd painted half the houses in our county), and muttered, "Take two scraps of drywall out to the sidewalk in the shade," while watching another couple squint at the shelf. You pick the color under a spotlight at noon, and then spend ten winters living inside it at dusk.
 [CONCLUSION]
 Watching that couple walk out to the curb with two painted scraps settled a pattern I'd watched go sideways for six summers. The paint chips were fine... the store lighting was lying to them.
 [CTA]
-If you've ever made a big decision under the wrong kind of light, follow me through video 3 of 7 in my 7 Video Challenge, because the next chapter is what happened when I finally tried trusting my own eyes instead of the showroom.`,
+If you've ever made a big decision under the wrong kind of light, follow along with my 7 Video Challenge, because the next video is what happened when I finally tried trusting my own eyes instead of the showroom.`,
 
   4: `[MEAT]
 My old plastic stopwatch had pool water fogged up behind the glass at five-thirty on a wet Tuesday morning, while our relay team was three weeks behind schedule and shivering on the deck. When Leo, our quietest sophomore, asked between sets if he could try the shorter flip-turn I'd sketched on a folded heat sheet, I gave him ten laps and watched the clock without breathing, until he hit the wall half a body-length ahead of his best time, (still dripping, eyes wide under foggy goggles). You probably know that quick rush when a hunch you haven't proven yet actually holds up once, right before your stomach drops thinking about Friday's meet.
 [CONCLUSION]
 Standing on that wet deck gave me my first real reason to believe the change might work, without giving me any guarantee it would hold. One good Tuesday morning feels great for ten seconds, while knowing how fast a real race can wipe it out.
 [CTA]
-If you know what it feels like to finally get a small win you're still afraid to trust, follow along for video 4 of 7 in my 7 Video Challenge, because the next chapter is where pushing too hard on a fragile lead cost me the whole season.`,
+If you know what it feels like to finally get a small win you're still afraid to trust, follow along with my 7 Video Challenge, because the next video is where pushing too hard on a fragile lead cost me the whole season.`,
 
   5: `[MEAT]
 The light over our pressing table always flickered twice before dying, which left the back room half-dark at nine-fifteen on the night we lost the hotel account. Three Mondays earlier, when the hotel manager called to ask why six jacket hems came back uneven, I blamed the humidity instead of admitting I'd left an untrained nephew to finish Friday's batch alone while I went to a ballgame. By nine-thirty the boiler had gone cold, the last driver had locked the back door, and the open ledger was still sitting on the counter under a twenty-watt bulb.
 [CONCLUSION]
 Flipping off that switch left me with an empty rack and rent due on the first. Every shortcut had looked harmless while the checks were clearing, and owning my part left me staring at an empty shop with nowhere left to hide.
 [CTA]
-If you've ever watched a good stretch fall apart by your own hand, follow me into the next part of video 5 of 7 in this 7 Video Challenge, because what I finally understood after that night would have sounded backwards to me in that dark room.`,
+If you've ever watched a good stretch fall apart by your own hand, follow along into the next video of this 7 Video Challenge, because what I finally understood after that night would have sounded backwards to me in that dark room.`,
 
   6: `[MEAT]
 A spotless spreadsheet in a warm office will convince almost any manager that a fleet of city buses is running fine. Last winter I wrecked three weeks of night-shift routes by trusting our maintenance log without walking down to the garage once, until our head mechanic Earl dropped a grease rag onto my clipboard, (still warm from the pit), and asked, "Does this clipboard leak diesel, or do the seals under Bay Four?" Walking out onto cold concrete at four in the morning ends polite guessing fast, since you either kneel beside a warm axle yourself or keep signing off on breakdowns from a swivel chair.
 [CONCLUSION]
 Wiping black oil off my cuff under those bay lights ended every neat excuse I used to bring to the morning meeting. Clean paperwork kept a bad brake line on the road, and the real answer only lives down beside the grease you've been stepping over.
 [CTA]
-If you've ever trusted a tidy report over what's actually happening on the ground, follow along in video 6 of 7 of this 7 Video Challenge, because the final video shows how that hard rule changed the way I run the shop today.`,
+If you've ever trusted a tidy report over what's actually happening on the ground, follow along for the final video of this 7 Video Challenge, because it shows how that hard rule changed the way I run the shop today.`,
 
   7: `[MEAT]
 When I first pulled open my cedar workbench drawer back in January, I pictured myself finishing glossy oak dining tables by summer like a furniture catalog come to life. What actually happened between that cold morning with my crooked hand plane and tonight looked a lot smaller, (more sawdust in my cuffs, three warped boards stacked behind the water heater, and two neighbors dropping by to talk while coffee cooled on the sawhorse). Even now my joints still come out a hairline wide whenever rain swells the garage door, although the panic I used to feel when a cut went wrong has settled into plain curiosity about what the wood is going to ask for next.

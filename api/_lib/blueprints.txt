@@ -326,7 +326,7 @@ The story. For Videos 1 through 6, one moment told fully, opening with the situa
 The turn this chapter owns. It opens with a sentence that grows out of the MEAT, then reveals the RESERVED CONCLUSION and fulfills the expectation the Open Loop created.
 
 [CTA]
-The next action, as one connected sentence: a concrete thought carried from the CONCLUSION, a natural hinge, the follow request, the series orientation, and one reason, using "because" exactly once. For Videos 1-6, the reason points at the story's next unresolved movement. For Video 7, it acknowledges the seventh and final video and points late viewers back to Video 1. The first CTA word is not "This," "That," "Video," "Part," "Follow," "Comment," "Share," "DM," or "Watch."
+The next action, as one connected sentence: a concrete thought carried from the CONCLUSION, a natural hinge, the follow request, the series orientation, and one reason, using "because" exactly once AFTER the follow request (never inside an opening "If..." clause), in plain everyday words rather than blueprint jargon. For Videos 1-6, the reason points at the story's next unresolved movement. For Video 7, it acknowledges the seventh and final video and points late viewers back to Video 1. The first CTA word is not "This," "That," "Video," "Part," "Follow," "Comment," "Share," "DM," or "Watch."
 
 IMPORTANT FORMATTING RULES:
 - Each section label must be exactly: [HOOK], [OPEN LOOP], [MEAT], [CONCLUSION], [CTA], with no variations

@@ -249,7 +249,7 @@ function recoverableGenerationError(message, code) {
     }
     // Phase 3, 2026-11-21, from the Phase 3 runs: "Good enough was never the requirement. Being
     // willing to be seen was." and "being inside the problem, not the finished success, is..."
-    if (/\b(?:was|is|were|are)\s+never\b[^.!?]{1,120}[.!?]\s+[^.!?]{1,100}\s(?:was|is|were|are)[.!?]/i.test(normalized)) {
+    if (/\b(?:was|is|were|are)\s+never\b[^.!?]{1,120}(?:\.\.\.|[.!?])\s*[^.!?]{1,120}\b(?:was|is|were|are|has been|have been)\b/i.test(normalized)) {
       issues.push('Remove the false-balance construction "X was never it. Y was." and state the actual point directly.');
     }
     if (/,\s+not\s+(?:the|a|an|my|your|their|his|her|our)\b[^,.!?]{1,60},\s+(?:is|was|are|were)\b/i.test(normalized)) {
@@ -260,6 +260,15 @@ function recoverableGenerationError(message, code) {
     const didNot = normalized.match(/\b(?:didn't|did not|doesn't|does not|don't|do not|won't|will not)\s+([a-z]{3,})\b[^.!?]{0,140}[.!?]\s+(?:it|this|that|i|you|we|they|he|she)\s+(?:only\s+|just\s+|actually\s+|really\s+)?([a-z]{3,})/i);
     if (didNot && didNot[1].slice(0, 3).toLowerCase() === didNot[2].slice(0, 3).toLowerCase()) {
       issues.push('Remove the false-balance construction "it did not X... it X-ed" and state the actual point directly.');
+    }
+    if (/\bi(?:'m| am| was)\s+not\s+[^.!?]{1,100}[.!?]\s*i(?:'m| am| was)\b/i.test(normalized)) {
+      issues.push('Remove the false-balance construction "I\'m not X. I\'m Y" and state what you actually felt or feared directly.');
+    }
+    if (/\byou\s+(?:don't|do not)\s+[^.!?]{1,100}[.!?]\s*you\s+[a-z]{3,}\b/i.test(normalized)) {
+      issues.push('Remove the false-balance construction "You don\'t X. You Y" and state the point directly.');
+    }
+    if (/\ba (?:single |living |another )?soul\b|\bnot a single person\b/i.test(normalized)) {
+      issues.push('Remove stiff stand-in phrasing ("a single soul" / "not a single person") and say it in plain spoken English.');
     }
     return issues;
   }
@@ -586,6 +595,10 @@ function recoverableGenerationError(message, code) {
         }
       }
     }
+    const repeatedHookInCta = repeatedSectionPhrase(sections.HOOK, sections.CTA, 5);
+    if (repeatedHookInCta) {
+      addIssue('CTA', 'CTA repeats a phrase from HOOK: "' + repeatedHookInCta + '..." Bridge from the CONCLUSION in fresh words instead of echoing the HOOK.');
+    }
     Object.keys(sections).forEach(section => {
       findVoiceIssues(sections[section], styleGuideSource).forEach(message => addIssue(section, message));
     });
@@ -706,11 +719,13 @@ function recoverableGenerationError(message, code) {
     'You write one final SeenInSeven OPEN LOOP from an approved Zeigarnik contract.',
     'The viewer has just heard the HOOK. Pick up from it in two plain moves (25 to 45 spoken words, two or three connected sentences): first step into one concrete, human fact from KNOWN BEFORE PAYOFF using everyday nouns rather than vague abstractions, then end on the unresolved RETENTION QUESTION or one crisp unresolved teaser naming what is at stake.',
     'Use fresh words rather than repeating or explaining the HOOK.',
-    'Never replay or summarize the MEAT\'s turning action, exact dialogue, or mid-scene beats (for example, do not tell what the speaker did mid-scene or quote what they said out loud); step straight into the starting tension and stop before the scene plays out.',
+    'Never replay or summarize the MEAT\'s turning action, exact dialogue, or mid-scene beats (for example, do not tell what the speaker did mid-scene or quote what they said out loud); step straight into the starting tension and stop before the scene plays out. Even when replacing a proper name with a role, never play out the MEAT\'s opening scene action, exact location setup, or another person\'s mid-scene reaction (such as "an older electrician crossed his arms" or "I\'d just admitted mine") before the MEAT tells it; keep the Open Loop on the starting belief or tension before the scene begins so the MEAT moves forward instead of restarting or contradicting the timeline.',
     'Do not repeat the same concrete noun or location phrase across the sentences of the Open Loop (for example, do not say "front desk" in the first sentence and "under a desk" in the second); use a fresh concrete image or pronoun instead.',
     'Build strictly from KNOWN BEFORE PAYOFF and the opening premise, stopping at the MEAT BOUNDARY, so every word makes complete sense to a cold stranger before the story begins.',
     'Give a stranger the minimum subject or conflict they need to feel the question, in plain words, since they hear this before the Meat.',
     'Keep every QUARANTINED DETAIL completely out, never state or imply how the story resolves, and never hint at mid-story climax details the viewer has not heard yet.',
+    'Never repeat a climax reaction, request, or outcome (such as a stranger asking to keep a poem) inside the Open Loop even if the HOOK hinted at it, and never refer to an unintroduced event as "that wedding" or "that night" before the MEAT tells it; keep the Open Loop focused strictly on the starting tension before the climax.',
+    'Use "a" rather than "that" for any object or event the HOOK has not named yet (say "a poem," never "that poem"), and keep the activity faithful to KNOWN BEFORE PAYOFF (never swap reading poems for "telling jokes on stage").',
     'When the story shows a decision, ask why it mattered or what it cost, not what was decided.',
     'The viewer has met only the people in the HOOK, so refer to everyone else strictly by role (such as a regular customer, a coworker, or my supervisor), never by proper name.',
     'Avoid fortune-cookie or abstract phrasing ("the answer I kept circling," "what was waiting in the room," "what that would make me"). State the real human tension plainly.',
@@ -1002,7 +1017,8 @@ function recoverableGenerationError(message, code) {
     'THEN WRITE FOUR HOOKS FOR THIS VIDEO\'S HOOK JOB using the FOUR CANDIDATES list in the user prompt, built from your tension notes and acts — not from the story\'s events as a summary, and never from euphemisms.',
     'STRANGER TEST: for each hook, imagine what a bored stranger scrolling would say back. If the honest reply is "okay" or it reads like a therapy slogan or textbook lesson, throw it out and rewrite from the sharper pull. Keep it only when a stranger would react "wait, why?", "ouch", or "no, that\'s wrong."',
     'RULES OF THE EAR: write each hook as one complete, connected sentence (8 to 24 words), with concrete people and objects rather than abstract nouns ("someone," "something," "a personal skill"). Start recognition questions with "Have you ever..." rather than "Do you ever...". Never attack the viewer, and never tell them what they do, why they do it, or how they feel outside a "Have you ever..." question. Never jump from "If you..." into a past-tense "I..." clause.',
-    'Never hide the real topic behind awkward stand-ins ("your own quiet act," "one folded page," "a written page") or sneak unexplained story props ("under a desk," "in a shoebox," "in a box") into a hook a stranger cannot picture cold. Either name the ordinary topic plainly (such as writing, poems, painting, or music) or keep the hook completely universal.',
+    'Never hide the real topic behind awkward stand-ins ("your own quiet act," "one folded page," "a written page"), sneak unexplained story props ("under a desk," "in a shoebox," "in a box") into a hook, or use unexplained insider catchphrases or workplace rules ("the meter stays on for questions," "the check you made a rule for") that a stranger cannot picture cold. Either name the ordinary topic or rule in plain everyday words a stranger gets instantly (such as writing, poems, paying your crew for time spent asking questions, or skipping your own final inspection) or keep the hook completely universal.',
+    'Never invent an unnamed "They told me..." when the story is about a rule the speaker imposed on themselves; name who actually said it or own the belief directly.',
     'Write in this video\'s TONE. Read EARLIER HOOKS IN THIS SERIES and open differently from them. Use your own words and not the script\'s sentences. Keep "keep_shut" (scene props, names, climax events, and conclusion answers you must hold back) clear. Claim only facts, credentials, results, and figures the story gives, and forbid BANNED TERMS.',
     'Return JSON only: {"notes":{"answer":"","turn":"","keep_shut":["name or climax detail"],"pulls":[["",""],["",""],["",""]],"belief":"","verdict":"","acts":["","",""],"figures":[]},"candidates":[{"kind":"recognition","line":"","back":""}]}'
   ].join('\n');
@@ -1018,7 +1034,7 @@ function recoverableGenerationError(message, code) {
 
   const HOOK_LISTENER_SYSTEM = [
     'You are scrolling on your phone, bored, thumb moving. You do not know any of these speakers. Each line is the first thing a different stranger says. You will stop for very few.',
-    'For each numbered line, say in a few plain words what you heard. Set "lost" to true when you cannot picture what it means without knowing the hidden story, when the words read like nonsense or awkward mashups, or when it is vague word salad with no human picture. Also set "lost" to true when the line relies on a strange stand-in ("your own quiet act," "one folded page," "a written page") or a random unexplained prop ("in a box," "in a shoebox," "under a desk") that only makes sense once you know the speaker\'s hidden hobby or story. Wanting to know who, why, or what happened next is curiosity (the reason to watch), so never mark curiosity as "lost". Set "accuses" to true only when the line, outside a "Have you ever..." question, tells you, the listener, what you do, why you do it, or how you feel.',
+    'For each numbered line, say in a few plain words what you heard. Set "lost" to true when you cannot picture what it means without knowing the hidden story, when the words read like nonsense or awkward mashups, or when it is vague word salad with no human picture. Also set "lost" to true when the line relies on a strange stand-in ("your own quiet act," "one folded page," "a written page"), a random unexplained prop ("in a box," "in a shoebox," "under a desk"), or an unexplained private phrase or insider workplace rule ("the meter stays on for questions," "the check you made a rule for") that a stranger cannot decode without already knowing the speaker\'s hidden hobby or story. Wanting to know who, why, or what happened next is curiosity (the reason to watch), so never mark curiosity as "lost". Set "accuses" to true only when the line, outside a "Have you ever..." question, tells you, the listener, what you do, why you do it, or how you feel.',
     'Then put every line number in order, from the one that most makes you stop and listen to the one you scroll right past. What stops you: one sharp picture you immediately recognize, a gut-punch confession that makes two things refuse to add up, or a blunt challenge you want to argue with. What you scroll past: abstract workplace advice, a motivational poster slogan, filler phrases, or a sad summary that already gives away the ending.',
     'Return JSON only: {"lines":[{"number":1,"heard":"","lost":false,"accuses":false}],"order":[3,1,2]}'
   ].join('\n');
@@ -1575,7 +1591,7 @@ function recoverableGenerationError(message, code) {
     'You fix single sentences in a spoken video script. Everything else in the script stays exactly as it is.',
     'For each numbered passage, return a replacement that keeps its meaning, its facts, its place in the story, its tense and person, and the speaker\'s voice, and fixes every problem listed for it.',
     'The whole script is supplied, read-only, so each replacement fits the story around it.',
-    'When a banned word is listed, put the specific person, place, object, or action it stood for in its place, taken from the story, or reword the sentence so the word is not needed at all. When the word stood for the speaker, say it in the first person or with what the story already says about the speaker, and never give the speaker a gender, age, job, or role the story has not given. Say the same thing in other words; never add a new idea or a stronger claim. A placeholder such as "a person," "a thing," or "a single act" is not a fix.',
+    'When a banned word is listed, put the specific person, place, object, or action it stood for in its place, taken from the story, or reword the sentence so the word is not needed at all. When the word stood for the speaker, say it in the first person or with what the story already says about the speaker, and never give the speaker a gender, age, job, or role the story has not given. When replacing banned vague pronouns ("no one," "nobody," "anyone," "everyone") or "a single soul," rewrite around the concrete person, group, or self-directed action (such as "just for myself," "kept it to myself," "my coworkers," or "my family"); never swap in another banned pronoun or "a single soul." Say the same thing in other words; never add a new idea or a stronger claim. A placeholder such as "a person," "a thing," or "a single act" is not a fix.',
     'When false balance is listed, say the real point directly, once, without first saying what it is not.',
     'Keep each replacement about the same length, one sentence or two. Use no em dashes and none of the banned terms supplied.',
     'Return JSON only, in this shape: {"replacements":{"1":"replacement passage","2":"replacement passage"}}'
