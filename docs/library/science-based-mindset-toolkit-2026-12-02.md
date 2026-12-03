@@ -1,0 +1,24 @@
+# Science Based Mindset Toolkit [Advanced Course]: OCH lesson text, Dec 2
+
+WBR-499 / WBR-501. Pulled from David's existing signed-in OnlineCourseHost admin session (/courses/sciencebasedtools), no new sign-in. Machine copy: `docs/library/och-lesson-text-2026-12-02.json`. Migration: `supabase_migrations/2026-12-02-classroom-och-lesson-text.sql` (generated, additive, NOT applied; branch `wbr-499-evening-20261202`). The course stays unpublished; nothing here changes status, price or grants.
+
+**Finding:** smt-01 is a 1:03 welcome video with no notes; the other nine are short reading blurbs that sit under each video. OCH also lists attachments that are not yet in Studio (named below, not linked or copied).
+
+| Studio id | OCH lesson | Body |
+| --- | --- | --- |
+| smt-01 | 1/lessons/1 | Watch the welcome video above to start the course. |
+| smt-02 | 1/lessons/2 | The contents of this training, such as text, graphics, images and other material are intended for informational and educational purposes and not for the purpose of rendering medical advice. The contents of this training are not intended to substitute for professional medical advice, diagnosis, and/or treatment. Please consult your medical professional before making changes to your diet, exercise routine, medical regimen. lifestyle, and / or mental health care. |
+| smt-03 | 2/lessons/1 | If you do have any questions or need any support I'm 100% here for you. As an additional benefit you can call, text, or email me literally anytime. I'm honored that you've chosen me to take this journey with you. |
+| smt-04 | 2/lessons/2 | Here, we cover our first tool, and discuss a new language of how our mind unconsciously responds to stress. Previously, I'd studied much on this topic, but this was unlike anything I'd heard before. This is the foundation for everything coming next. (OCH attachments: Greater Than Less Than Exercise Worksheet, Greater Than Less Than Audio Transcription) |
+| smt-05 | 3/lessons/1 | Expanding our depth of knowledge with more useful language to identify unconscious reactions. Without defined words, it's impossible to analyze subconscious behavior. Here we cover how to start recognizing patterns in others; using our second tool. (OCH attachments: Ego States Exercise Booklet) |
+| smt-06 | 4/lessons/1 | This is where everything comes together and we see exactly how our past has unconsciously shaped us. This is not about blaming our caretakers or discussing how we should cope with previous events; this is about expanding awareness in the present day. This is a deep and powerful exercise. You really need to watch the video and be fully present while you go through this session. |
+| smt-07 | 4/lessons/2 | Now that we covered the language of unconscious reactions, and potentially have the tools to fight self-sabotage, it's time for the most important lesson you may ever discover. This tool shows in real time how our psyche tricks us into failure. (OCH attachments: Family Dynamics Exercise) |
+| smt-08 | 5/lessons/1 | This is might be the best tool developed to understand our response to stress, and why we react to certain things. Likely, you've never heard of this before, and afterwards you may never be interested in another "personality test" again. (OCH attachments: Original Paper Test, Online Test) |
+| smt-09 | 6/lessons/1 | Congratulations on making it this far in the program! You've already explored the major ways we react to stress and how these reactions influence every aspect of our lives. Now, it's time to dive deeper into understanding how stress specifically impacts our financial choices. Financial success is a crucial part of overall well-being, but typical advice often fails to address individual differences. By examining our hidden financial habits and their effects on wealth, we can see why one-size-fits-all strategies often fall short. In this next section, we will explore four common money behavior types, assess their benefits and drawbacks, and provide practical guidance for overcoming the challenges related to each type. |
+| smt-10 | 6/lessons/2 | Financial success is often a key measure of overall success. Yet, much of the so-called expert advice tends to offer a universal solution that doesn’t cater to individual needs. To achieve genuine financial success, it’s crucial to understand our subconscious money behaviors and how they influence our wealth. Without this understanding, any budget or strategy is likely to fail. In this discussion, we will delve into the four common financial behavior types, highlight their strengths and weaknesses, and offer practical tips to overcome the challenges associated with each type. |
+
+## Before this course is published
+
+1. Apply the migration and read the lesson bodies back from production.
+2. Recover the named OCH attachments into Studio, or accept shipping without them.
+3. Decide who gets access (buyer mapping); publishing is a customer-access change.
