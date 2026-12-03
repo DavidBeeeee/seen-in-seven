@@ -1,0 +1,31 @@
+{
+  "pulledAt": "2026-12-02T22:50:00-05:00",
+  "source": "David's existing signed-in OnlineCourseHost admin session in Chrome; no new sign-in",
+  "courses": {
+    "science-based-mindset-toolkit": {
+      "och": "/courses/sciencebasedtools",
+      "lessons": [
+        {"id": "smt-01", "och": "1/lessons/1", "videoOnly": true, "body": "Watch the welcome video above to start the course."},
+        {"id": "smt-02", "och": "1/lessons/2", "body": "The contents of this training, such as text, graphics, images and other material are intended for informational and educational purposes and not for the purpose of rendering medical advice. The contents of this training are not intended to substitute for professional medical advice, diagnosis, and/or treatment. Please consult your medical professional before making changes to your diet, exercise routine, medical regimen. lifestyle, and / or mental health care."},
+        {"id": "smt-03", "och": "2/lessons/1", "body": "If you do have any questions or need any support I'm 100% here for you. As an additional benefit you can call, text, or email me literally anytime. I'm honored that you've chosen me to take this journey with you."},
+        {"id": "smt-04", "och": "2/lessons/2", "body": "Here, we cover our first tool, and discuss a new language of how our mind unconsciously responds to stress. Previously, I'd studied much on this topic, but this was unlike anything I'd heard before. This is the foundation for everything coming next.", "ochAttachments": ["Greater Than Less Than Exercise Worksheet", "Greater Than Less Than Audio Transcription"]},
+        {"id": "smt-05", "och": "3/lessons/1", "body": "Expanding our depth of knowledge with more useful language to identify unconscious reactions. Without defined words, it's impossible to analyze subconscious behavior. Here we cover how to start recognizing patterns in others; using our second tool.", "ochAttachments": ["Ego States Exercise Booklet"]},
+        {"id": "smt-06", "och": "4/lessons/1", "body": "This is where everything comes together and we see exactly how our past has unconsciously shaped us. This is not about blaming our caretakers or discussing how we should cope with previous events; this is about expanding awareness in the present day.\n\nThis is a deep and powerful exercise. You really need to watch the video and be fully present while you go through this session."},
+        {"id": "smt-07", "och": "4/lessons/2", "body": "Now that we covered the language of unconscious reactions, and potentially have the tools to fight self-sabotage, it's time for the most important lesson you may ever discover. This tool shows in real time how our psyche tricks us into failure.", "ochAttachments": ["Family Dynamics Exercise"]},
+        {"id": "smt-08", "och": "5/lessons/1", "body": "This is might be the best tool developed to understand our response to stress, and why we react to certain things. Likely, you've never heard of this before, and afterwards you may never be interested in another \"personality test\" again.", "ochAttachments": ["Original Paper Test", "Online Test"]},
+        {"id": "smt-09", "och": "6/lessons/1", "body": "Congratulations on making it this far in the program! You've already explored the major ways we react to stress and how these reactions influence every aspect of our lives. Now, it's time to dive deeper into understanding how stress specifically impacts our financial choices. Financial success is a crucial part of overall well-being, but typical advice often fails to address individual differences. By examining our hidden financial habits and their effects on wealth, we can see why one-size-fits-all strategies often fall short. In this next section, we will explore four common money behavior types, assess their benefits and drawbacks, and provide practical guidance for overcoming the challenges related to each type."},
+        {"id": "smt-10", "och": "6/lessons/2", "body": "Financial success is often a key measure of overall success. Yet, much of the so-called expert advice tends to offer a universal solution that doesn’t cater to individual needs. To achieve genuine financial success, it’s crucial to understand our subconscious money behaviors and how they influence our wealth. Without this understanding, any budget or strategy is likely to fail. In this discussion, we will delve into the four common financial behavior types, highlight their strengths and weaknesses, and offer practical tips to overcome the challenges associated with each type."}
+      ]
+    },
+    "3-reasons-youve-failed": {
+      "och": "/courses/3reasonswhy",
+      "lessons": [
+        {"id": "3r-01", "och": "Introduction", "videoOnly": true, "ochVadoo": "u0cNIA3J5H4VIijkkHhez94C7gwLfz2B", "body": "Watch the lesson video above."},
+        {"id": "3r-02", "och": "Lesson 01 - Internal Scripts", "videoOnly": true, "ochVadoo": "Gel4UQ00E0sBwM2X7IZHle47moI5cjY0", "body": "Watch the lesson video above."},
+        {"id": "3r-03", "och": "Lesson 02 - Core Values", "videoOnly": true, "ochVadoo": "KOW1Evy1ncO4CXS8YU7xMpiTPAnigKtk", "body": "Watch the lesson video above."},
+        {"id": "3r-04", "och": "Lesson 03 - Human Needs", "videoOnly": true, "ochVadoo": "wBbriNhUI9rxscBrHtBE78oF4KDbZhej", "body": "Watch the lesson video above."},
+        {"id": "3r-05", "och": "Lesson 04 - The Extreme", "videoOnly": true, "ochVadoo": "vsL6KhHzyiuHM6jAuxG2IqoAVJn0bhXE", "body": "Watch the lesson video above."}
+      ]
+    }
+  }
+}
