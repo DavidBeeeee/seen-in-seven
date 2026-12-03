@@ -6,6 +6,10 @@ let vaultItems = [];
 let vaultProgress = new Map();
 let vaultBooks = [];
 let activeBook = null;
+let vaultCourses = [];
+let activeCourse = null;
+let currentCourseLessonIdx = 0;
+let courseLastSavedLesson = null;
 
 // Reader state
 let pdfDoc = null;
@@ -30,18 +34,24 @@ function vaultEscape(value) {
 /* ── Section switching ──────────────────────────────────────────────── */
 function showSection(section) {
   const isBooks = section === 'books';
+  const isCourses = section === 'courses';
+  const isVideos = section === 'videos';
   const booksSec = vaultEl('vault-books-section');
+  const coursesSec = vaultEl('vault-courses-section');
   const videosSec = vaultEl('vault-videos-section');
   const tabBooks = vaultEl('tab-books');
+  const tabCourses = vaultEl('tab-courses');
   const tabVideos = vaultEl('tab-videos');
 
   if (booksSec) booksSec.hidden = !isBooks;
-  if (videosSec) videosSec.hidden = isBooks;
+  if (coursesSec) coursesSec.hidden = !isCourses;
+  if (videosSec) videosSec.hidden = !isVideos;
 
   if (tabBooks) tabBooks.classList.toggle('active', isBooks);
-  if (tabVideos) tabVideos.classList.toggle('active', !isBooks);
+  if (tabCourses) tabCourses.classList.toggle('active', isCourses);
+  if (tabVideos) tabVideos.classList.toggle('active', isVideos);
 
-  if (!isBooks && vaultItems.length === 0) {
+  if (isVideos && vaultItems.length === 0) {
     loadVault().catch(console.error);
   }
 
@@ -84,21 +94,47 @@ function renderBookShelf() {
     return;
   }
 
-  if (countEl) countEl.textContent = vaultBooks.length + ' title' + (vaultBooks.length === 1 ? '' : 's');
-
   if (!vaultBooks.length) {
+    if (countEl) countEl.textContent = '0 titles';
     grid.innerHTML = '';
     if (empty) empty.hidden = false;
     return;
   }
 
   if (empty) empty.hidden = true;
-  grid.innerHTML = vaultBooks.map(book => {
-    const isWeb = book.format === 'web';
+  // Worksheets sit on their own shelf below the books (David, 2026-11-29).
+  // A book row carries shelf = 'books' or 'worksheets'; anything else is a book.
+  const worksheets = vaultBooks.filter(book => book.shelf === 'worksheets');
+  const books = vaultBooks.filter(book => book.shelf !== 'worksheets');
+  if (countEl) {
+    if (worksheets.length && books.length) {
+      countEl.textContent = books.length + ' book' + (books.length === 1 ? '' : 's') +
+        ' · ' + worksheets.length + ' worksheet' + (worksheets.length === 1 ? '' : 's');
+    } else {
+      countEl.textContent = vaultBooks.length + ' title' + (vaultBooks.length === 1 ? '' : 's');
+    }
+  }
+  const shelfHeading = label => '<h2 class="book-shelf-heading">' + label + '</h2>';
+  grid.innerHTML =
+    (worksheets.length && books.length ? shelfHeading('Books') : '') +
+    books.map(bookCardHtml).join('') +
+    (worksheets.length ? shelfHeading('Worksheets') + worksheets.map(bookCardHtml).join('') : '');
+
+  EEEStudio.refreshIcons();
+}
+
+function usesWebFallback(book) {
+  return Boolean(book && book.format === 'pdf' && !book.content_path && Array.isArray(book.chapters) && book.chapters.length > 0);
+}
+
+function bookCardHtml(book) {
+  {
+    const isWeb = book.format === 'web' || usesWebFallback(book);
     const isInteractive = book.format === 'interactive';
-    const badge = book.admin_preview ? 'Admin preview' : (isInteractive ? 'Interactive' : isWeb ? 'Web book' : 'PDF book');
+    const isWorksheet = book.shelf === 'worksheets';
+    const badge = book.admin_preview ? 'Admin preview' : (isInteractive ? 'Interactive' : isWorksheet ? 'Worksheet' : isWeb ? 'Web book' : 'PDF book');
     let progressHtml = '';
-    let actionLabel = 'Read book';
+    let actionLabel = isWorksheet ? 'Open worksheet' : 'Read book';
     if (isInteractive) {
       const items = ((book.interactive && book.interactive.items) || []).filter(item => !item.hidden);
       const answers = (book.progress && book.progress.answers) || {};
@@ -125,7 +161,7 @@ function renderBookShelf() {
 
     return '<article class="book-card" data-book-slug="' + vaultEscape(book.slug) + '">' +
       '<div class="book-card-cover">' +
-        '<img src="' + vaultEscape(book.cover_url || '/assets/eee/vault.png') + '" alt="Cover of ' + vaultEscape(book.title) + '">' +
+        '<img src="' + vaultEscape(book.cover_url || '/assets/covers/library-book-cover.png') + '" alt="Cover of ' + vaultEscape(book.title) + '">' +
         '<span class="book-format-badge">' + badge + '</span>' +
       '</div>' +
       '<div class="book-card-body">' +
@@ -141,9 +177,7 @@ function renderBookShelf() {
         '</div>' +
       '</div>' +
     '</article>';
-  }).join('');
-
-  EEEStudio.refreshIcons();
+  }
 }
 
 async function loadBooks() {
@@ -160,6 +194,489 @@ async function loadBooks() {
   }
   renderBookShelf();
   return booksState === 'ready';
+}
+
+/* ── Classroom (Courses & Lesson Player) ───────────────────────────── */
+let coursesState = 'ready';
+
+function parseLessonDurationSeconds(raw) {
+  if (!raw) return 0;
+  const str = String(raw).trim();
+  const hMatch = str.match(/(\d+)\s*h/i);
+  const mMatch = str.match(/(\d+)\s*m/i);
+  if (hMatch || mMatch) {
+    return (hMatch ? Number(hMatch[1]) * 3600 : 0) + (mMatch ? Number(mMatch[1]) * 60 : 0);
+  }
+  const parts = str.split(':').map(Number);
+  if (parts.length === 2 && parts.every(Number.isFinite)) {
+    return parts[0] * 60 + parts[1];
+  }
+  if (parts.length === 3 && parts.every(Number.isFinite)) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  return 0;
+}
+
+function formatCourseDuration(lessons) {
+  const totalSec = lessons.reduce((sum, l) => sum + parseLessonDurationSeconds(l && l.duration), 0);
+  if (totalSec <= 0) return '';
+  if (totalSec < 3600) {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return mins > 0 && secs > 0 && totalSec < 600
+      ? mins + ':' + String(secs).padStart(2, '0')
+      : Math.max(1, Math.round(totalSec / 60)) + ' min';
+  }
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.round((totalSec % 3600) / 60);
+  return mins > 0 ? hours + 'h ' + mins + 'm' : hours + 'h';
+}
+
+function summarizeCourseOutline(lessons) {
+  const modules = [];
+  lessons.forEach(l => {
+    const m = l && l.module ? String(l.module) : '';
+    if (m && !modules.includes(m)) modules.push(m);
+  });
+  return {
+    lessonCount: lessons.length,
+    moduleCount: modules.length,
+    durationLabel: formatCourseDuration(lessons)
+  };
+}
+
+function renderClassroom() {
+  const grid = vaultEl('vault-courses-grid');
+  const empty = vaultEl('vault-courses-empty');
+  const countEl = vaultEl('vault-courses-count');
+  if (!grid) return;
+
+  if (countEl) {
+    countEl.textContent = vaultCourses.length + ' course' + (vaultCourses.length === 1 ? '' : 's');
+  }
+
+  if (!vaultCourses.length) {
+    grid.innerHTML = '';
+    if (empty) empty.hidden = false;
+    return;
+  }
+
+  if (empty) empty.hidden = true;
+  grid.innerHTML = vaultCourses.map(course => {
+    const lessons = Array.isArray(course.lessons) ? course.lessons : [];
+    const progress = course.progress || {};
+    const doneIds = Array.isArray(progress.completed_lesson_ids) ? progress.completed_lesson_ids : [];
+    const badge = course.admin_preview ? 'Admin preview' : 'Course';
+    const outline = summarizeCourseOutline(lessons);
+    let progressHtml = '';
+    let continueLine = '';
+    let actionLabel = 'Start course';
+
+    const metaParts = [
+      '<span class="course-card-meta-item"><i data-lucide="layers"></i><span>' + outline.lessonCount + ' lesson' + (outline.lessonCount === 1 ? '' : 's') + '</span></span>'
+    ];
+    if (outline.moduleCount > 1) {
+      metaParts.push('<span class="course-card-meta-item"><i data-lucide="folder"></i><span>' + outline.moduleCount + ' modules</span></span>');
+    }
+    if (outline.durationLabel) {
+      metaParts.push('<span class="course-card-meta-item"><i data-lucide="clock"></i><span>' + vaultEscape(outline.durationLabel) + '</span></span>');
+    }
+    const metaHtml = lessons.length ? '<div class="course-card-meta">' + metaParts.join('') + '</div>' : '';
+
+    if (progress.completed) {
+      progressHtml = '<span class="book-progress-chip"><i data-lucide="check-circle"></i><span>Completed</span></span>';
+      continueLine = '<p class="course-continue-line"><strong>Completed:</strong> All ' + lessons.length + ' lessons finished</p>';
+      actionLabel = 'Open again';
+    } else if (progress.last_lesson_id) {
+      const idx = lessons.findIndex(l => l.id === progress.last_lesson_id);
+      const currentLesson = idx >= 0 ? lessons[idx] : null;
+      const lessonLabel = idx >= 0
+        ? 'Lesson ' + (idx + 1) + ' of ' + lessons.length + (doneIds.length ? ' (' + doneIds.length + ' done)' : '')
+        : (doneIds.length + ' of ' + lessons.length + ' done');
+      progressHtml = '<span class="book-progress-chip"><i data-lucide="bookmark"></i><span>' + vaultEscape(lessonLabel) + '</span></span>';
+      if (currentLesson && currentLesson.title) {
+        continueLine = '<p class="course-continue-line"><strong>Continue where you left off:</strong> ' + vaultEscape(currentLesson.title) + '</p>';
+      }
+      actionLabel = 'Continue course';
+    } else if (lessons.length && lessons[0] && lessons[0].title) {
+      continueLine = '<p class="course-continue-line"><strong>Up next:</strong> ' + vaultEscape(lessons[0].title) + '</p>';
+    }
+
+    return '<article class="book-card" data-course-slug="' + vaultEscape(course.slug) + '">' +
+      '<div class="book-card-cover course-card-cover">' +
+        '<img src="' + vaultEscape(course.cover_url || '/assets/eee/vault.png') + '" alt="Cover of ' + vaultEscape(course.title) + '">' +
+        '<span class="book-format-badge">' + badge + '</span>' +
+      '</div>' +
+      '<div class="book-card-body">' +
+        '<h2>' + vaultEscape(course.title) + '</h2>' +
+        '<p class="book-card-subtitle">' + vaultEscape(course.subtitle || '') + '</p>' +
+        metaHtml +
+        '<p class="book-card-desc">' + vaultEscape(course.description || '') + '</p>' +
+        progressHtml +
+        continueLine +
+        '<div class="book-card-actions">' +
+          '<button class="primary-button" type="button" data-course-slug="' + vaultEscape(course.slug) + '">' +
+            '<i data-lucide="play-circle"></i><span>' + actionLabel + '</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }).join('');
+
+  EEEStudio.refreshIcons();
+}
+
+async function loadCourses() {
+  coursesState = 'loading';
+  try {
+    const { data, error } = await vaultContext.sb.rpc('my_classroom_courses');
+    if (error || !Array.isArray(data)) throw error || new Error('Unexpected classroom response');
+    vaultCourses = data;
+    coursesState = 'ready';
+  } catch (err) {
+    vaultCourses = [];
+    coursesState = 'error';
+  }
+  renderClassroom();
+  return coursesState === 'ready';
+}
+
+function getCourseCompletedIds(course) {
+  const ids = course && course.progress && Array.isArray(course.progress.completed_lesson_ids)
+    ? course.progress.completed_lesson_ids
+    : [];
+  return Array.from(new Set(ids.map(String)));
+}
+
+function saveCourseProgress(course, lessonId, doneIds, isCompleted) {
+  if (!course || course.admin_preview) return;
+  const slug = course.slug;
+  const statusEl = vaultEl('course-save-status');
+  vaultContext.sb.rpc('save_classroom_progress', {
+    target_course_slug: slug,
+    target_lesson_id: lessonId,
+    target_completed_lesson_ids: doneIds,
+    target_completed: isCompleted
+  }).then(({ data, error }) => {
+    if (error) {
+      if (statusEl && activeCourse && activeCourse.slug === slug) {
+        statusEl.textContent = 'Progress could not be saved right now. You can keep going.';
+      }
+      return;
+    }
+    course.progress = Object.assign({}, course.progress || {}, {
+      last_lesson_id: (data && data.last_lesson_id) || lessonId,
+      completed_lesson_ids: (data && data.completed_lesson_ids) || doneIds,
+      completed: data && typeof data.completed === 'boolean' ? data.completed : isCompleted
+    });
+  });
+}
+
+function vadooEmbedUrl(rawUrl) {
+  if (!rawUrl || !/^https:\/\//i.test(rawUrl)) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname !== 'api.vadoo.tv') return null;
+    const vid = parsed.searchParams.get('vid') || parsed.searchParams.get('id');
+    if (!vid || !/^[A-Za-z0-9_-]{8,80}$/.test(vid)) return null;
+    return 'https://api.vadoo.tv/iframe_test?id=' + encodeURIComponent(vid);
+  } catch (e) {
+    return null;
+  }
+}
+
+function renderCourseRail(course, activeIdx) {
+  const listEl = vaultEl('course-lesson-list');
+  if (!listEl) return;
+  const lessons = Array.isArray(course.lessons) ? course.lessons : [];
+  const doneSet = new Set(getCourseCompletedIds(course));
+  const progressEl = vaultEl('course-rail-progress');
+  if (progressEl) {
+    const doneCount = lessons.filter(l => doneSet.has(String(l.id))).length;
+    progressEl.textContent = lessons.length ? (doneCount + ' of ' + lessons.length + ' done') : '';
+  }
+  listEl.textContent = '';
+
+  const moduleCounts = new Map();
+  lessons.forEach(l => {
+    const m = l && l.module ? String(l.module) : '';
+    if (!m) return;
+    const entry = moduleCounts.get(m) || { total: 0, done: 0 };
+    entry.total += 1;
+    if (doneSet.has(String(l.id))) entry.done += 1;
+    moduleCounts.set(m, entry);
+  });
+
+  let lastModule = null;
+  lessons.forEach((lesson, idx) => {
+    const modName = lesson.module ? String(lesson.module) : '';
+    if (modName && modName !== lastModule) {
+      lastModule = modName;
+      const modLi = document.createElement('li');
+      modLi.className = 'course-module-heading';
+      const modTitle = document.createElement('span');
+      modTitle.textContent = modName;
+      const stats = moduleCounts.get(modName) || { total: 1, done: 0 };
+      const modCount = document.createElement('span');
+      modCount.className = 'course-module-count';
+      modCount.textContent = stats.done > 0
+        ? (stats.done + '/' + stats.total)
+        : (stats.total + ' lesson' + (stats.total === 1 ? '' : 's'));
+      modLi.appendChild(modTitle);
+      modLi.appendChild(modCount);
+      listEl.appendChild(modLi);
+    }
+
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.lessonIdx = String(idx);
+    btn.className = 'course-lesson-item' +
+      (idx === activeIdx ? ' is-active' : '') +
+      (doneSet.has(String(lesson.id)) ? ' is-done' : '');
+
+    const num = document.createElement('span');
+    num.className = 'course-lesson-num';
+    num.textContent = doneSet.has(String(lesson.id)) ? '✓' : String(idx + 1);
+
+    const label = document.createElement('span');
+    label.className = 'course-lesson-title';
+    label.textContent = lesson.title || ('Lesson ' + (idx + 1));
+
+    btn.appendChild(num);
+    btn.appendChild(label);
+    if (lesson.duration) {
+      const dur = document.createElement('span');
+      dur.className = 'course-lesson-time';
+      dur.textContent = String(lesson.duration);
+      btn.appendChild(dur);
+    }
+    li.appendChild(btn);
+    listEl.appendChild(li);
+  });
+}
+
+function showCourseLesson(idx, options) {
+  if (!activeCourse) return;
+  const lessons = Array.isArray(activeCourse.lessons) ? activeCourse.lessons : [];
+  if (!lessons.length) return;
+  const clamped = Math.max(0, Math.min(lessons.length - 1, idx));
+  currentCourseLessonIdx = clamped;
+  const lesson = lessons[clamped];
+
+  const selectEl = vaultEl('course-lesson-select');
+  if (selectEl) selectEl.value = String(clamped);
+
+  const moduleEl = vaultEl('course-lesson-module');
+  if (moduleEl) {
+    moduleEl.textContent = lesson.module || '';
+    moduleEl.hidden = !lesson.module;
+  }
+
+  const durEl = vaultEl('course-lesson-duration');
+  if (durEl) {
+    durEl.textContent = lesson.duration ? String(lesson.duration) : '';
+    durEl.hidden = !lesson.duration;
+  }
+
+  vaultEl('course-lesson-heading').textContent = lesson.title || ('Lesson ' + (clamped + 1));
+
+  const mediaEl = vaultEl('course-lesson-media');
+  if (mediaEl) {
+    mediaEl.textContent = '';
+    const videoUrl = lesson.video_url && /^https:\/\//i.test(lesson.video_url) ? lesson.video_url : '';
+    const embedUrl = videoUrl ? vadooEmbedUrl(videoUrl) : null;
+    const resources = [];
+    if (Array.isArray(lesson.resources)) {
+      lesson.resources.forEach(r => {
+        if (r && r.url && /^https:\/\//i.test(r.url)) {
+          resources.push({ title: r.title || 'Open lesson resource', url: r.url });
+        }
+      });
+    }
+    if (lesson.asset_url && /^https:\/\//i.test(lesson.asset_url) && !resources.some(r => r.url === lesson.asset_url)) {
+      resources.push({ title: lesson.asset_label || 'Open lesson resource', url: lesson.asset_url });
+    }
+
+    if (embedUrl) {
+      const frameWrap = document.createElement('div');
+      frameWrap.className = 'course-video-frame';
+      const iframe = document.createElement('iframe');
+      iframe.src = embedUrl;
+      iframe.title = lesson.title || 'Lesson video';
+      iframe.loading = 'lazy';
+      iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = 'no-referrer-when-downgrade';
+      frameWrap.appendChild(iframe);
+      mediaEl.appendChild(frameWrap);
+
+      const actions = document.createElement('div');
+      actions.className = 'course-video-actions';
+      const link = document.createElement('a');
+      link.className = 'secondary-button';
+      link.href = videoUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open video in new tab';
+      actions.appendChild(link);
+      mediaEl.appendChild(actions);
+    } else if (videoUrl) {
+      const lowerUrl = videoUrl.toLowerCase().split('?')[0];
+      const isDirectVideo = lowerUrl.endsWith('.mp4') || lowerUrl.endsWith('.webm') || lowerUrl.endsWith('.m3u8');
+      if (isDirectVideo) {
+        const probe = document.createElement('video');
+        const canPlay = lowerUrl.endsWith('.m3u8')
+          ? Boolean(probe.canPlayType && probe.canPlayType('application/vnd.apple.mpegurl'))
+          : true;
+        if (canPlay) {
+          const frameWrap = document.createElement('div');
+          frameWrap.className = 'course-video-frame';
+          probe.controls = true;
+          probe.playsInline = true;
+          probe.preload = 'metadata';
+          probe.src = videoUrl;
+          probe.title = lesson.title || 'Lesson video';
+          frameWrap.appendChild(probe);
+          mediaEl.appendChild(frameWrap);
+        }
+      }
+      const actions = document.createElement('div');
+      actions.className = 'course-video-actions';
+      const link = document.createElement('a');
+      link.className = 'secondary-button';
+      link.href = videoUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open lesson video';
+      actions.appendChild(link);
+      mediaEl.appendChild(actions);
+    }
+
+    if (resources.length) {
+      const resWrap = document.createElement('div');
+      resWrap.className = 'course-resource-list';
+      resources.forEach(item => {
+        const link = document.createElement('a');
+        link.className = 'secondary-button';
+        link.href = item.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = item.title;
+        resWrap.appendChild(link);
+      });
+      mediaEl.appendChild(resWrap);
+    }
+
+    mediaEl.hidden = !videoUrl && resources.length === 0;
+  }
+
+  const bodyEl = vaultEl('course-lesson-body');
+  bodyEl.textContent = '';
+  for (const para of String(lesson.body || lesson.content || '').split(/\n\s*\n/).filter(Boolean)) {
+    const p = document.createElement('p');
+    p.textContent = para.trim();
+    bodyEl.appendChild(p);
+  }
+
+  const doneIds = getCourseCompletedIds(activeCourse);
+  const isDone = doneIds.includes(String(lesson.id));
+  const completeBtn = vaultEl('course-complete-btn');
+  if (completeBtn) {
+    completeBtn.classList.toggle('primary-button', isDone);
+    completeBtn.classList.toggle('secondary-button', !isDone);
+    const labelSpan = completeBtn.querySelector('span');
+    if (labelSpan) labelSpan.textContent = isDone ? 'Lesson completed' : 'Mark complete';
+  }
+
+  vaultEl('course-prev-lesson').disabled = clamped === 0;
+  vaultEl('course-next-lesson').disabled = clamped === lessons.length - 1;
+  renderCourseRail(activeCourse, clamped);
+
+  const skipSave = options && options.skipSave;
+  if (!skipSave && lesson.id && lesson.id !== courseLastSavedLesson) {
+    courseLastSavedLesson = lesson.id;
+    const allDone = lessons.length > 0 && lessons.every(l => doneIds.includes(String(l.id)));
+    saveCourseProgress(activeCourse, String(lesson.id), doneIds, allDone);
+  }
+  if (!skipSave && window.scrollY > 120) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+function toggleCurrentLessonComplete() {
+  if (!activeCourse) return;
+  const lessons = Array.isArray(activeCourse.lessons) ? activeCourse.lessons : [];
+  const lesson = lessons[currentCourseLessonIdx];
+  if (!lesson || !lesson.id) return;
+
+  const doneSet = new Set(getCourseCompletedIds(activeCourse));
+  const id = String(lesson.id);
+  if (doneSet.has(id)) {
+    doneSet.delete(id);
+  } else {
+    doneSet.add(id);
+  }
+  const doneIds = Array.from(doneSet);
+  const allDone = lessons.length > 0 && lessons.every(l => doneSet.has(String(l.id)));
+
+  activeCourse.progress = Object.assign({}, activeCourse.progress || {}, {
+    last_lesson_id: id,
+    completed_lesson_ids: doneIds,
+    completed: allDone
+  });
+
+  saveCourseProgress(activeCourse, id, doneIds, allDone);
+  showCourseLesson(currentCourseLessonIdx, { skipSave: true });
+}
+
+function openCourse(course) {
+  activeCourse = course;
+  const player = vaultEl('vault-course-player');
+  const coursesSec = vaultEl('vault-courses-section');
+  const booksSec = vaultEl('vault-books-section');
+  const videosSec = vaultEl('vault-videos-section');
+  const tabs = vaultEl('vault-tabs');
+  if (coursesSec) coursesSec.hidden = true;
+  if (booksSec) booksSec.hidden = true;
+  if (videosSec) videosSec.hidden = true;
+  if (tabs) tabs.hidden = true;
+  if (player) player.hidden = false;
+  showVaultLinkNotice('');
+
+  vaultEl('course-player-title').textContent = course.title;
+  vaultEl('course-player-subtitle').textContent = course.subtitle || '';
+  const statusEl = vaultEl('course-save-status');
+  if (statusEl) statusEl.textContent = '';
+
+  const lessons = Array.isArray(course.lessons) ? course.lessons : [];
+  const selectEl = vaultEl('course-lesson-select');
+  if (selectEl) {
+    selectEl.textContent = '';
+    lessons.forEach((l, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = (idx + 1) + '. ' + (l.title || ('Lesson ' + (idx + 1)));
+      selectEl.appendChild(opt);
+    });
+  }
+
+  const savedId = course.progress && course.progress.last_lesson_id;
+  courseLastSavedLesson = savedId || null;
+  const startIdx = savedId ? Math.max(0, lessons.findIndex(l => l.id === savedId)) : 0;
+  showCourseLesson(startIdx, { skipSave: true });
+  EEEStudio.refreshIcons();
+  window.scrollTo(0, 0);
+}
+
+function closeCoursePlayer() {
+  const player = vaultEl('vault-course-player');
+  if (player) player.hidden = true;
+  activeCourse = null;
+  const tabs = vaultEl('vault-tabs');
+  if (tabs && tabs.dataset.forcedHidden !== 'true') tabs.hidden = false;
+  showSection('courses');
+  renderClassroom();
 }
 
 const BOOK_FILE_BYTES = 505492;
@@ -199,6 +716,7 @@ function openPdfReader(book) {
   const videosSec = vaultEl('vault-videos-section');
   const tabs = vaultEl('vault-tabs');
   if (booksSec) booksSec.hidden = true;
+  if (vaultEl('vault-courses-section')) vaultEl('vault-courses-section').hidden = true;
   if (videosSec) videosSec.hidden = true;
   if (tabs) tabs.hidden = true;
   if (reader) reader.hidden = false;
@@ -300,6 +818,10 @@ function renderPdfPage(num) {
   pdfRendering = true;
   const token = pdfLoadToken;
   vaultEl('pdf-page-num').value = num;
+  const prevBtn = vaultEl('pdf-prev');
+  const nextBtn = vaultEl('pdf-next');
+  if (prevBtn) prevBtn.disabled = num <= 1;
+  if (nextBtn) nextBtn.disabled = num >= pdfDoc.numPages;
 
   pdfDoc.getPage(num).then(page => {
     if (token !== pdfLoadToken) return;
@@ -462,6 +984,7 @@ function openWebReader(book) {
   const videosSec = vaultEl('vault-videos-section');
   const tabs = vaultEl('vault-tabs');
   if (booksSec) booksSec.hidden = true;
+  if (vaultEl('vault-courses-section')) vaultEl('vault-courses-section').hidden = true;
   if (videosSec) videosSec.hidden = true;
   if (tabs) tabs.hidden = true;
   if (reader) reader.hidden = false;
@@ -511,7 +1034,7 @@ function showWebChapter(idx) {
   // Plain text only: paragraphs are text nodes, so no markup in content runs.
   const bodyEl = vaultEl('web-body-text');
   bodyEl.textContent = '';
-  for (const para of String(ch.content || '').split(/\n\s*\n/).filter(Boolean)) {
+  for (const para of String(ch.content || ch.body || '').split(/\n\s*\n/).filter(Boolean)) {
     const p = document.createElement('p');
     p.textContent = para.trim();
     bodyEl.appendChild(p);
@@ -792,7 +1315,7 @@ function viOpenAll() {
 
 function openBook(book) {
   if (book.format === 'interactive') openInteractiveReader(book);
-  else if (book.format === 'web') openWebReader(book);
+  else if (book.format === 'web' || usesWebFallback(book)) openWebReader(book);
   else openPdfReader(book);
 }
 
@@ -814,7 +1337,7 @@ function renderVault() {
   vaultEl('vault-grid').hidden = vaultItems.length === 0;
   vaultEl('vault-grid').innerHTML = items.map(item => {
     const complete = vaultProgress.get(item.id) === true;
-    const image = item.thumbnail_url || '/assets/eee/vault.png';
+    const image = item.thumbnail_url || '/assets/covers/vip-vault-recording-cover.png';
     return '<article class="vault-card"><div class="vault-card-media"><img src="' + vaultEscape(image) + '" alt=""><span>' + vaultEscape(item.topic || 'Speaker session') + '</span></div><div class="vault-card-copy"><h2>' + vaultEscape(item.title) + '</h2><p class="vault-speaker">' + vaultEscape(item.speaker || 'Colorado Mastermind') + '</p><p class="vault-description">' + vaultEscape(item.description || '') + '</p><div class="vault-card-actions"><a class="secondary-button" href="' + vaultEscape(item.video_url) + '" target="_blank" rel="noopener"><i data-lucide="play"></i><span>Watch</span></a><button class="secondary-button vault-complete' + (complete ? ' completed' : '') + '" type="button" data-complete-id="' + vaultEscape(item.id) + '"><i data-lucide="' + (complete ? 'check' : 'circle') + '"></i><span>' + (complete ? 'Completed' : 'Mark complete') + '</span></button></div></div></article>';
   }).join('');
   EEEStudio.refreshIcons();
@@ -908,6 +1431,30 @@ function wireEvents() {
 
   const pdfNext = vaultEl('pdf-next');
   if (pdfNext) pdfNext.addEventListener('click', () => goToPdfPage(currentPdfPage + 1));
+
+  // Swipe to turn the page on a phone (WBR-500, David 2026-11-29: page by
+  // page, like a book). A clear sideways swipe turns; a vertical drag still
+  // scrolls, and when the page is zoomed wider than the screen a sideways
+  // drag pans the page instead of turning it.
+  const pdfWrap = vaultEl('pdf-canvas-wrap');
+  if (pdfWrap) {
+    let swipeStart = null;
+    pdfWrap.addEventListener('touchstart', event => {
+      swipeStart = event.touches.length === 1
+        ? { x: event.touches[0].clientX, y: event.touches[0].clientY, t: Date.now() }
+        : null;
+    }, { passive: true });
+    pdfWrap.addEventListener('touchend', event => {
+      if (!swipeStart || !pdfDoc || event.changedTouches.length !== 1) { swipeStart = null; return; }
+      const dx = event.changedTouches[0].clientX - swipeStart.x;
+      const dy = event.changedTouches[0].clientY - swipeStart.y;
+      const quick = Date.now() - swipeStart.t < 800;
+      swipeStart = null;
+      const pansSideways = pdfWrap.scrollWidth > pdfWrap.clientWidth + 2;
+      if (!quick || pansSideways || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      goToPdfPage(currentPdfPage + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  }
 
   const pdfPageInput = vaultEl('pdf-page-num');
   if (pdfPageInput) {
@@ -1005,8 +1552,60 @@ function wireEvents() {
       } else if (event.key === 'Escape') {
         closeWebReader();
       }
+      return;
+    }
+    const coursePlayer = vaultEl('vault-course-player');
+    if (coursePlayer && !coursePlayer.hidden) {
+      if (event.key === 'ArrowLeft') {
+        showCourseLesson(currentCourseLessonIdx - 1);
+      } else if (event.key === 'ArrowRight') {
+        showCourseLesson(currentCourseLessonIdx + 1);
+      } else if (event.key === 'Escape') {
+        closeCoursePlayer();
+      }
     }
   });
+
+  // Classroom events
+  const tabCourses = vaultEl('tab-courses');
+  if (tabCourses) tabCourses.addEventListener('click', () => showSection('courses'));
+
+  const coursesGrid = vaultEl('vault-courses-grid');
+  if (coursesGrid) {
+    coursesGrid.addEventListener('click', event => {
+      const btn = event.target.closest('[data-course-slug]');
+      if (!btn) return;
+      const course = vaultCourses.find(c => c.slug === btn.dataset.courseSlug);
+      if (course) openCourse(course);
+    });
+  }
+
+  const courseBack = vaultEl('course-back-btn');
+  if (courseBack) courseBack.addEventListener('click', closeCoursePlayer);
+
+  const courseSelect = vaultEl('course-lesson-select');
+  if (courseSelect) {
+    courseSelect.addEventListener('change', () => {
+      showCourseLesson(Number(courseSelect.value));
+    });
+  }
+
+  const courseList = vaultEl('course-lesson-list');
+  if (courseList) {
+    courseList.addEventListener('click', event => {
+      const item = event.target.closest('[data-lesson-idx]');
+      if (item) showCourseLesson(Number(item.dataset.lessonIdx));
+    });
+  }
+
+  const coursePrev = vaultEl('course-prev-lesson');
+  if (coursePrev) coursePrev.addEventListener('click', () => showCourseLesson(currentCourseLessonIdx - 1));
+
+  const courseNext = vaultEl('course-next-lesson');
+  if (courseNext) courseNext.addEventListener('click', () => showCourseLesson(currentCourseLessonIdx + 1));
+
+  const courseComplete = vaultEl('course-complete-btn');
+  if (courseComplete) courseComplete.addEventListener('click', toggleCurrentLessonComplete);
 
   // Video Room events
   const searchEl = vaultEl('vault-search');
@@ -1055,24 +1654,48 @@ EEEStudio.initialize(async context => {
   // hiding books the person may own.
   const hasBooks = !booksLoaded || vaultBooks.length > 0;
 
+  await loadCourses();
+  const hasCourses = vaultCourses.length > 0;
+
   const tabs = vaultEl('vault-tabs');
   const booksSec = vaultEl('vault-books-section');
+  const coursesSec = vaultEl('vault-courses-section');
   const videosSec = vaultEl('vault-videos-section');
+  const tabBooks = vaultEl('tab-books');
+  const tabCourses = vaultEl('tab-courses');
+  const tabVideos = vaultEl('tab-videos');
   const params = new URLSearchParams(window.location.search);
   const targetSlug = (params.get('book') || '').toLowerCase();
+  const targetCourseSlug = (params.get('course') || '').toLowerCase();
+  const sectionParam = (params.get('section') || '').toLowerCase();
 
-  if (hasVideos && hasBooks) {
+  if (tabBooks) tabBooks.hidden = !hasBooks;
+  if (tabCourses) tabCourses.hidden = !hasCourses;
+  if (tabVideos) tabVideos.hidden = !hasVideos;
+
+  const sectionCount = [hasBooks, hasCourses, hasVideos].filter(Boolean).length;
+  if (sectionCount >= 2) {
     tabs.hidden = false;
     delete tabs.dataset.forcedHidden;
-    if (window.location.hash === '#videos' || params.get('section') === 'video') {
+    if (hasVideos && (window.location.hash === '#videos' || params.get('section') === 'video' || sectionParam === 'videos')) {
       showSection('videos');
-    } else {
+    } else if (hasCourses && (window.location.hash === '#classroom' || window.location.hash === '#courses' || sectionParam === 'classroom' || sectionParam === 'courses')) {
+      showSection('courses');
+    } else if (hasBooks) {
       showSection('books');
+    } else if (hasCourses) {
+      showSection('courses');
+    } else {
+      showSection('videos');
     }
   } else if (hasBooks) {
     tabs.hidden = true;
     tabs.dataset.forcedHidden = 'true';
     showSection('books');
+  } else if (hasCourses) {
+    tabs.hidden = true;
+    tabs.dataset.forcedHidden = 'true';
+    showSection('courses');
   } else if (hasVideos) {
     tabs.hidden = true;
     tabs.dataset.forcedHidden = 'true';
@@ -1080,6 +1703,7 @@ EEEStudio.initialize(async context => {
   } else {
     tabs.hidden = true;
     if (booksSec) booksSec.hidden = true;
+    if (coursesSec) coursesSec.hidden = true;
     if (videosSec) videosSec.hidden = true;
     EEEStudio.showGate('access');
     return;
@@ -1093,7 +1717,7 @@ EEEStudio.initialize(async context => {
       : 'That gift link is no longer active. Ask David for the current one. Everything already on your shelf is still here.');
   }
 
-  // A direct book link opens that book. If this account does not hold it,
+  // A direct book or course link opens that item. If this account does not hold it,
   // say so plainly instead of showing anything else in its place.
   if (targetSlug && booksLoaded) {
     const targetBook = vaultBooks.find(b => b.slug === targetSlug);
@@ -1101,6 +1725,14 @@ EEEStudio.initialize(async context => {
       openBook(targetBook);
     } else {
       showVaultLinkNotice('That book is not in the library for ' + (context.profile && context.profile.email ? context.profile.email : 'this account') +
+        '. If it was sent to a different email address, sign out and sign in with that one.');
+    }
+  } else if (targetCourseSlug && coursesState === 'ready') {
+    const targetCourse = vaultCourses.find(c => c.slug === targetCourseSlug);
+    if (targetCourse) {
+      openCourse(targetCourse);
+    } else {
+      showVaultLinkNotice('That course is not in the classroom for ' + (context.profile && context.profile.email ? context.profile.email : 'this account') +
         '. If it was sent to a different email address, sign out and sign in with that one.');
     }
   }

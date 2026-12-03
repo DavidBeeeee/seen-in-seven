@@ -6,7 +6,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/vault.svg"><meta name="description" content="Your Digital Library of Expert Answers.">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
   <script>try{if(localStorage.getItem('sis_theme_v1')==='light')document.documentElement.classList.add('studio-light')}catch(e){}</script>
-  <link rel="stylesheet" href="/css/hub-theme.css"><link rel="stylesheet" href="/css/studio.css"><link rel="stylesheet" href="/css/eee.css"><link rel="stylesheet" href="/css/vault.css?v=solution-vault-books-v5">
+  <link rel="stylesheet" href="/css/hub-theme.css"><link rel="stylesheet" href="/css/studio.css"><link rel="stylesheet" href="/css/eee.css"><link rel="stylesheet" href="/css/vault.css?v=library-polish-v2">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/egress-report.js?v=1"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -34,9 +34,10 @@
       <button data-eee-sign-out type="button"><i data-lucide="log-out"></i><span>Sign out</span></button>
     </div>
 
-    <!-- Section navigation: visible only when member holds both books and video access -->
+    <!-- Section navigation: visible when member holds two or more library sections -->
     <nav class="vault-tabs" id="vault-tabs" hidden>
       <button class="vault-tab active" id="tab-books" type="button"><i data-lucide="book-open"></i><span>Book Shelf</span></button>
+      <button class="vault-tab" id="tab-courses" type="button"><i data-lucide="graduation-cap"></i><span>Classroom</span></button>
       <button class="vault-tab" id="tab-videos" type="button"><i data-lucide="video"></i><span>Video Room</span></button>
     </nav>
 
@@ -60,6 +61,7 @@
         <h2>Your bookshelf is waiting for its first title.</h2>
         <p>Books and practical guides you receive or unlock will appear here with your saved reading progress.</p>
       </section>
+      <p class="vault-terms" style="text-align:center;margin:24px 0 0"><a href="/terms">Terms</a></p>
     </main>
 
     <!-- SECTION 2: IN-STUDIO PDF READER -->
@@ -126,6 +128,63 @@
       <article class="vi-page" id="vi-page"></article>
     </section>
 
+    <!-- SECTION: CLASSROOM -->
+    <main class="vault-main" id="vault-courses-section" hidden>
+      <section class="eee-page-head">
+        <div>
+          <p class="eyebrow">Solution Vault &middot; Classroom</p>
+          <h1>Classroom</h1>
+          <p>Your courses, one lesson at a time</p>
+        </div>
+        <span class="eee-member-chip"><i data-lucide="graduation-cap"></i><span id="vault-courses-count">0 courses</span></span>
+      </section>
+
+      <section class="book-shelf-grid course-shelf-grid" id="vault-courses-grid"></section>
+      <div class="vault-empty eee-panel" id="vault-courses-empty" hidden>
+        <p>Your Classroom holds the courses granted to your account. Nothing has been added here yet.</p>
+      </div>
+    </main>
+
+    <!-- SECTION: COURSE PLAYER -->
+    <div class="vault-reader-wrap" id="vault-course-player" hidden>
+      <header class="reader-bar">
+        <div class="reader-bar-left">
+          <button class="secondary-button" id="course-back-btn" type="button"><i data-lucide="arrow-left"></i><span>Back to Classroom</span></button>
+          <div class="reader-title-group">
+            <strong id="course-player-title">Course Title</strong>
+            <span id="course-player-subtitle"></span>
+          </div>
+        </div>
+        <div class="reader-bar-right">
+          <select id="course-lesson-select" aria-label="Select lesson"></select>
+          <button class="secondary-button" id="course-complete-btn" type="button"><i data-lucide="check-circle"></i><span>Mark complete</span></button>
+        </div>
+      </header>
+      <div class="course-player-layout">
+        <aside class="course-lesson-rail eee-panel" aria-label="Course lessons">
+          <div class="course-rail-head">
+            <p class="course-rail-label">Lessons in order</p>
+            <span class="course-rail-progress" id="course-rail-progress"></span>
+          </div>
+          <ol class="course-lesson-list" id="course-lesson-list"></ol>
+        </aside>
+        <article class="web-content-wrap course-lesson-card">
+          <div class="course-lesson-meta-row">
+            <p class="course-module-badge" id="course-lesson-module" hidden></p>
+            <span class="course-lesson-duration" id="course-lesson-duration" hidden></span>
+          </div>
+          <h1 id="course-lesson-heading">Lesson Title</h1>
+          <div class="course-lesson-media" id="course-lesson-media" hidden></div>
+          <div class="web-body-text" id="course-lesson-body"></div>
+          <p class="course-save-status" id="course-save-status" role="status"></p>
+          <footer class="web-chapter-nav">
+            <button class="secondary-button" id="course-prev-lesson" type="button"><i data-lucide="chevron-left"></i><span>Previous Lesson</span></button>
+            <button class="primary-button" id="course-next-lesson" type="button"><span>Next Lesson</span><i data-lucide="chevron-right"></i></button>
+          </footer>
+        </article>
+      </div>
+    </div>
+
     <!-- SECTION 4: VIDEO ROOM -->
     <main class="vault-main" id="vault-videos-section" hidden>
       <section class="eee-page-head">
@@ -162,10 +221,11 @@
         <h2>The speaker library is being moved into Studio.</h2>
         <p>The search and progress system are ready. Recordings will appear here as the existing archive is imported.</p>
       </section>
+      <p class="vault-terms" style="text-align:center;margin:24px 0 0"><a href="/terms">Terms</a></p>
     </main>
   </div>
 
   <script src="/js/eee-common.js?v=egress-v1"></script>
-  <script src="/js/vault.js?v=egress-v1"></script>
+  <script src="/js/vault.js?v=library-polish-v1"></script>
 </body>
 </html>

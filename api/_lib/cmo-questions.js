@@ -36,6 +36,108 @@ function projectRow(row) {
   };
 }
 
+function projectDeskItem(item) {
+  return {
+    key: String(item?.key || ''),
+    track: item?.track ? String(item.track) : null,
+    task: String(item?.task || ''),
+    nextAction: String(item?.nextAction || ''),
+    owner: String(item?.owner || ''),
+    status: String(item?.status || 'open'),
+    sourceUpdatedAt: item?.sourceUpdatedAt ?? null,
+    stale: Boolean(item?.stale),
+    blocked: Boolean(item?.blocked),
+    evidenceLatest: String(item?.evidenceLatest || ''),
+  };
+}
+
+function projectDeskReceipt(receipt) {
+  return {
+    at: receipt?.at ?? null,
+    mode: String(receipt?.mode || ''),
+    museRead: String(receipt?.museRead || ''),
+    track: String(receipt?.track || ''),
+    task: String(receipt?.task || ''),
+    decision: String(receipt?.decision || ''),
+    action: String(receipt?.action || ''),
+    evidence: String(receipt?.evidence || ''),
+    blocker: receipt?.blocker ? String(receipt.blocker) : null,
+    nextOwner: String(receipt?.nextOwner || ''),
+  };
+}
+
+function projectEmployee(entry) {
+  const waitingOnSupervisor = Array.isArray(entry?.waitingOnSupervisor) ? entry.waitingOnSupervisor.map(projectDeskItem) : [];
+  const waitingOnEmployee = Array.isArray(entry?.waitingOnEmployee) ? entry.waitingOnEmployee.map(projectDeskItem) : [];
+  const waitingOnDavid = Array.isArray(entry?.waitingOnDavid) ? entry.waitingOnDavid.map(projectDeskItem) : [];
+  const doneItems = Array.isArray(entry?.doneItems) ? entry.doneItems.map(projectDeskItem) : [];
+  const receipts = Array.isArray(entry?.receipts) ? entry.receipts.map(projectDeskReceipt) : [];
+  const sop = entry?.sop && typeof entry.sop === 'object' ? entry.sop : {};
+  const lastCheck = entry?.lastCheck && typeof entry.lastCheck === 'object' ? entry.lastCheck : {};
+  return {
+    id: String(entry?.id || ''),
+    name: String(entry?.name || ''),
+    role: String(entry?.role || ''),
+    supervisor: String(entry?.supervisor || ''),
+    sop: {
+      version: sop.version ?? null,
+      status: sop.status ?? null,
+      acknowledged: Boolean(sop.acknowledged),
+      acknowledgedAt: sop.acknowledgedAt ?? null,
+      executable: sop.executable ?? null,
+    },
+    allowedActions: Array.isArray(entry?.allowedActions) ? entry.allowedActions.map((a) => String(a || '')).filter(Boolean) : [],
+    lastCheck: {
+      at: lastCheck.at ?? null,
+      museLastEntry: lastCheck.museLastEntry ?? null,
+      lastWorkerBeeEntry: lastCheck.lastWorkerBeeEntry ?? null,
+      mode: lastCheck.mode ?? null,
+      nextOwner: lastCheck.nextOwner ?? null,
+    },
+    counts: {
+      waitingOnSupervisor: waitingOnSupervisor.length,
+      waitingOnEmployee: waitingOnEmployee.length,
+      waitingOnDavid: waitingOnDavid.length,
+      done: doneItems.length,
+    },
+    waitingOnSupervisor,
+    waitingOnEmployee,
+    waitingOnDavid,
+    doneItems,
+    receipts,
+  };
+}
+
+export function projectEmployeeDesk(rawDesk) {
+  const desk = rawDesk && typeof rawDesk === 'object' ? rawDesk : null;
+  if (!desk || !Array.isArray(desk.roster)) {
+    return {
+      status: 'unavailable',
+      schemaVersion: 1,
+      sourceFile: 'state/MUSE_OPERATIONS.json',
+      sourceUpdatedAt: null,
+      lastCheckAt: null,
+      publishedAt: null,
+      outboxPendingCount: null,
+      error: 'AI employee desk data is not published in the database yet (migration 2026-12-01-workerbee-cmo-desk.sql pending integration).',
+      roster: [],
+    };
+  }
+  const roster = desk.roster.filter((entry) => entry && entry.id).map(projectEmployee);
+  roster.sort((left, right) => (left.id === 'muse' ? -1 : right.id === 'muse' ? 1 : 0));
+  return {
+    status: 'ready',
+    schemaVersion: Number(desk.schemaVersion || 1),
+    sourceFile: String(desk.sourceFile || 'state/MUSE_OPERATIONS.json'),
+    sourceUpdatedAt: desk.sourceUpdatedAt ?? null,
+    lastCheckAt: desk.lastCheckAt ?? null,
+    publishedAt: desk.publishedAt ?? null,
+    outboxPendingCount: Number.isFinite(Number(desk.outboxPendingCount)) ? Number(desk.outboxPendingCount) : null,
+    error: null,
+    roster,
+  };
+}
+
 export function projectCmoQuestions(artifact) {
   const source = artifact && typeof artifact === 'object' ? artifact : {};
   const metaApps = Array.isArray(source.apps) ? source.apps : [];
@@ -83,6 +185,7 @@ export function projectCmoQuestions(artifact) {
     scoredAgainst: source.scoredAgainst ?? null,
     lists,
     apps,
+    employeeDesk: projectEmployeeDesk(source.employeeDesk),
   };
 }
 

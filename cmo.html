@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#111716">
-  <title>CMO · Momentum 300</title>
+  <title>CMO · AI Employee Desk &amp; Momentum 300</title>
   <link rel="icon" href="/assets/workerbee-mark.svg">
-  <link rel="stylesheet" href="/css/workerbee.css">
+  <link rel="stylesheet" href="/css/workerbee.css?v=cmo-desk-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body data-workerbee-surface="cmo">
   <header class="wb-header todo-header">
-    <span class="wb-brand"><img src="/assets/workerbee-mark.svg" alt=""><span><small>CMO</small><strong>Momentum 300</strong></span></span>
+    <span class="wb-brand"><img src="/assets/workerbee-mark.svg" alt=""><span><small>CMO</small><strong>AI Employee Desk</strong></span></span>
     <div class="header-actions"><button class="quiet-button" id="cmo-sign-out" type="button" hidden>Sign out</button></div>
   </header>
   <main class="todo-main">
     <section class="auth-card" id="cmo-auth-card">
       <p class="eyebrow">CMO Access</p>
-      <h1>Sign in to read the Momentum 300.</h1>
-      <p>Read-only access to the product question sets and current scores.</p>
+      <h1>Sign in to open the CMO desk.</h1>
+      <p>Read-only access to the AI employee open-items desk and Momentum 300 scores.</p>
       <form id="cmo-auth-form">
         <label for="cmo-auth-email">Email</label>
         <input id="cmo-auth-email" type="email" autocomplete="email" required>
@@ -33,7 +33,7 @@
     <section class="auth-card" id="cmo-recovery-card" hidden>
       <p class="eyebrow">CMO Access</p>
       <h1>Set your CMO password.</h1>
-      <p>Choose a password to sign in to the Momentum 300 view.</p>
+      <p>Choose a password to sign in to the CMO desk and Momentum 300 view.</p>
       <form id="cmo-recovery-form">
         <label for="cmo-new-password">New password</label>
         <input id="cmo-new-password" type="password" autocomplete="new-password" minlength="8" required>
@@ -44,33 +44,85 @@
       </form>
     </section>
 
-    <section id="cmo-loading" class="loading-card" hidden>Loading the Momentum 300...</section>
+    <section id="cmo-loading" class="loading-card" hidden>Loading the CMO desk and Momentum 300...</section>
     <section id="cmo-error-card" class="error-card" hidden>
-      <h1>Could not open the Momentum 300.</h1>
+      <h1>Could not open the CMO desk.</h1>
       <p id="cmo-error-message"></p>
     </section>
 
     <div id="cmo-app" hidden>
-      <p class="analytics-note" id="cmo-note"></p>
-      <div class="period-tabs" id="cmo-apps" role="tablist" aria-label="App filter"></div>
-      <div class="analytics-grid" id="cmo-cards"></div>
-      <section class="card analytics-trend">
-        <div class="done-filters">
-          <input id="cmo-search" type="search" autocomplete="off" placeholder="Search questions" aria-label="Search questions">
-          <select id="cmo-verdict" aria-label="Score filter">
-            <option value="all">Every score</option>
-            <option value="PASS">PASS</option>
-            <option value="FAIL">FAIL</option>
-            <option value="LIVE">LIVE</option>
-            <option value="N/A">N/A</option>
-            <option value="UNSCORED">UNSCORED</option>
-          </select>
-          <select id="cmo-list" aria-label="Hundred filter">
-            <option value="all">All questions</option>
-          </select>
+      <section class="panel cmo-desk-panel" id="cmo-desk" aria-labelledby="cmo-desk-heading">
+        <div class="cmo-desk-head">
+          <div>
+            <p class="eyebrow">AI Employee Framework</p>
+            <h1 id="cmo-desk-heading">Open items and roster</h1>
+            <p class="cmo-desk-timestamps" id="cmo-desk-timestamps"></p>
+          </div>
+          <div class="cmo-desk-controls">
+            <span class="status-chip cmo-stale-badge" id="cmo-desk-stale" hidden>Stale</span>
+            <button class="quiet-button" id="cmo-refresh" type="button">Refresh</button>
+          </div>
         </div>
-        <p class="analytics-sub" id="cmo-count"></p>
-        <div id="cmo-rows"></div>
+
+        <div class="cmo-desk-alert" id="cmo-desk-error" role="alert" hidden></div>
+        <div class="cmo-roster" id="cmo-roster" role="tablist" aria-label="AI employee roster"></div>
+        <div class="cmo-employee-meta" id="cmo-employee-meta"></div>
+
+        <div class="cmo-desk-columns" id="cmo-desk-columns">
+          <section class="cmo-desk-column" id="cmo-col-supervisor" aria-labelledby="cmo-col-supervisor-title">
+            <header class="cmo-col-head">
+              <div>
+                <h2 id="cmo-col-supervisor-title">Waiting on WorkerBee</h2>
+                <p class="cmo-col-time" id="cmo-col-supervisor-time"></p>
+              </div>
+              <span class="count-badge" id="cmo-col-supervisor-count">0</span>
+            </header>
+            <div class="cmo-desk-list" id="cmo-col-supervisor-list"></div>
+          </section>
+
+          <section class="cmo-desk-column" id="cmo-col-employee" aria-labelledby="cmo-col-employee-title">
+            <header class="cmo-col-head">
+              <div>
+                <h2 id="cmo-col-employee-title">Waiting on Muse</h2>
+                <p class="cmo-col-time" id="cmo-col-employee-time"></p>
+              </div>
+              <span class="count-badge" id="cmo-col-employee-count">0</span>
+            </header>
+            <div class="cmo-desk-list" id="cmo-col-employee-list"></div>
+          </section>
+        </div>
+
+        <section class="cmo-david-strip" id="cmo-waiting-david" hidden></section>
+
+        <details class="cmo-done-details" id="cmo-desk-done" hidden>
+          <summary id="cmo-desk-done-summary">Completed items</summary>
+          <div class="cmo-desk-list" id="cmo-desk-done-list"></div>
+        </details>
+      </section>
+
+      <section class="cmo-m300-section" id="cmo-m300" aria-labelledby="cmo-m300-heading">
+        <h2 class="cmo-m300-heading" id="cmo-m300-heading">Momentum 300 questions and scores</h2>
+        <p class="analytics-note" id="cmo-note"></p>
+        <div class="period-tabs" id="cmo-apps" role="tablist" aria-label="App filter"></div>
+        <div class="analytics-grid" id="cmo-cards"></div>
+        <section class="card analytics-trend">
+          <div class="done-filters">
+            <input id="cmo-search" type="search" autocomplete="off" placeholder="Search questions" aria-label="Search questions">
+            <select id="cmo-verdict" aria-label="Score filter">
+              <option value="all">Every score</option>
+              <option value="PASS">PASS</option>
+              <option value="FAIL">FAIL</option>
+              <option value="LIVE">LIVE</option>
+              <option value="N/A">N/A</option>
+              <option value="UNSCORED">UNSCORED</option>
+            </select>
+            <select id="cmo-list" aria-label="Hundred filter">
+              <option value="all">All questions</option>
+            </select>
+          </div>
+          <p class="analytics-sub" id="cmo-count"></p>
+          <div id="cmo-rows"></div>
+        </section>
       </section>
     </div>
   </main>

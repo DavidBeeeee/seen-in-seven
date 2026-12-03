@@ -19,7 +19,7 @@
     })();
   </script>
   <link rel="stylesheet" href="/css/hub-theme.css">
-  <link rel="stylesheet" href="/css/studio.css?v=cards-6">
+  <link rel="stylesheet" href="/css/studio.css?v=cards-7">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/egress-report.js?v=1"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -408,6 +408,20 @@
         padding: 22px 18px;
       }
     }
+    /* WBR-477 header (2026-12-01): hidden header links stay hidden, header
+       buttons keep their own width on phones, and the brand gives way first. */
+    .studio-header .header-actions [hidden] { display: none !important; }
+    .studio-header .header-actions { flex-shrink: 0; }
+    .studio-header .studio-brand { flex: 1 1 auto; overflow: hidden; }
+    .studio-header .studio-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 780px) {
+      .studio-header .header-actions .secondary-button { width: auto; }
+    }
+    @media (max-width: 480px) {
+      .studio-header .header-actions { gap: 6px; }
+      #network-studio-link span, #network-admin-link span { display: none; }
+      #network-signin-link svg { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -420,8 +434,9 @@
       </span>
     </a>
     <div class="header-actions">
-      <a class="secondary-button" href="/"><i data-lucide="layout-grid"></i><span>My Studio</span></a>
-      <a class="secondary-button" href="/admin#network-directory"><i data-lucide="shield-check"></i><span>Admin</span></a>
+      <a class="secondary-button" id="network-signin-link" href="/?next=/network"><i data-lucide="log-in"></i><span>Sign in</span></a>
+      <a class="secondary-button" id="network-studio-link" href="/" aria-label="My Studio" hidden><i data-lucide="layout-grid"></i><span>My Studio</span></a>
+      <a class="secondary-button" id="network-admin-link" href="/admin#network-directory" aria-label="Admin" hidden><i data-lucide="shield-check"></i><span>Admin</span></a>
       <button class="icon-button" id="theme-button" type="button" title="Change color theme" aria-label="Change color theme">
         <i data-lucide="sun" class="theme-sun-icon"></i>
         <i data-lucide="moon" class="theme-moon-icon"></i>
@@ -436,7 +451,7 @@
       <p>Share what you are building, where people can find you, and who you would like to meet. Your card shows up right away.</p>
     </section>
 
-    <aside class="network-preview-banner" id="network-preview-banner" aria-label="Preview mode controls">
+    <aside class="network-preview-banner" id="network-preview-banner" aria-label="Preview mode controls" hidden>
       <div>
         <strong>Preview mode:</strong> New cards wait for David's approval before they appear on the Business Cards page.
       </div>
@@ -575,6 +590,8 @@
             <i data-lucide="arrow-right"></i>
           </button>
 
+          <p class="network-hint network-account-note" id="network-account-note">No account needed first. If this email has no Colorado Mastermind Studio login yet, sending your card sets one up and emails you a sign-in link.</p>
+
           <div class="network-status" id="network-form-status" role="status" aria-live="polite" hidden></div>
         </form>
       </section>
@@ -583,9 +600,9 @@
         <div class="network-directory-head">
           <div>
             <h2 id="directory-heading">Community Business Cards</h2>
-            <p class="network-panel-sub" style="margin-bottom: 0;">Gray cards are new and not yet verified by David.</p>
+            <p class="network-panel-sub" id="network-unverified-note" style="margin-bottom: 0;" hidden>Gray cards are new and not yet verified by David.</p>
           </div>
-          <span class="network-count" id="network-directory-count">0 approved</span>
+          <span class="network-count" id="network-directory-count">Loading cards</span>
         </div>
 
         <div class="network-cards" id="network-directory-list" aria-live="polite"></div>
@@ -597,8 +614,9 @@
         </section>
       </section>
     </div>
+    <p style="margin-top: 24px; text-align: center"><a href="/terms#network-cards">Terms</a></p>
   </main>
 
-  <script src="/js/network.js?v=cards-6"></script>
+  <script src="/js/network.js?v=cards-9"></script>
 </body>
 </html>

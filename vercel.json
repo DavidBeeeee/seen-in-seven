@@ -26,6 +26,14 @@
   ],
   "rewrites": [
     {
+      "source": "/tools",
+      "destination": "/tools.html"
+    },
+    {
+      "source": "/tools/",
+      "destination": "/tools.html"
+    },
+    {
       "source": "/api/cmo-questions",
       "destination": "/api/workerbee?channel=cmo-questions"
     },
@@ -108,6 +116,10 @@
     {
       "source": "/navigator/",
       "destination": "/api/hub-page?tool=navigator"
+    },
+    {
+      "source": "/free-guides/:guide",
+      "destination": "/api/hub-page?tool=free-guide&guide=:guide"
     },
     {
       "source": "/vault",

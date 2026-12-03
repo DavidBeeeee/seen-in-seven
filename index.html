@@ -71,6 +71,7 @@
           <summary class="nav-item"><i data-lucide="library"></i><span>Solution Vault</span></summary>
           <div class="studio-nav-children">
             <a class="nav-item" id="vault-nav-books" href="/vault?section=books" hidden><span>Book Shelf</span></a>
+            <a class="nav-item" id="vault-nav-courses" href="/vault?section=classroom" hidden><span>Classroom</span></a>
             <a class="nav-item" id="vault-nav-videos" href="/vault?section=video" hidden><span>Video Room</span></a>
           </div>
         </details>
@@ -113,6 +114,33 @@
           <h1>Come on in and look around.</h1>
           <p class="intro-copy">Start your first video in SeenInSeven, browse the shelf in The Library, and meet the people who've been in the room with me. You don't need an account to begin. 😊</p>
         </section>
+
+        <!-- Business Cards first for visitors with no account (David 2026-11-19 capture). -->
+        <article class="app-card" id="fd-cards-card">
+          <div class="app-preview">
+            <img src="/assets/business-cards/cards-preview.svg" alt="A spread of Colorado Mastermind business cards">
+          </div>
+          <div class="app-details">
+            <div class="app-title-row">
+              <div>
+                <span class="access-label unlocked">Colorado Mastermind</span>
+                <h3>Community Business Cards</h3>
+              </div>
+              <span class="app-icon"><i data-lucide="contact"></i></span>
+            </div>
+            <p>Leave your card for the people you met at Colorado Mastermind, and find theirs: what they do, one link, and whether they're up for working together.</p>
+            <div class="app-status unlocked">
+              <i data-lucide="badge-check"></i>
+              <span>Cards show right away; David verifies each one.</span>
+            </div>
+            <div class="app-actions">
+              <a class="primary-button" id="fd-cards-open-button" href="/network">
+                <span>Open Community Business Cards</span>
+                <i data-lucide="arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </article>
 
         <div class="front-door-tabs" role="tablist" aria-label="Studio front door">
           <button class="front-door-tab" type="button" role="tab" id="fd-tab-seeninseven" data-fd-tab="seeninseven" aria-controls="fd-panel-seeninseven" aria-selected="true">
@@ -161,15 +189,17 @@
               <p>Short books I wrote about getting on camera and making content that sounds like a person. Members read them right here in the Studio.</p>
             </div>
             <div class="library-shelf">
-              <article class="library-book">
+              <article class="library-book" id="fd-library-book-content-lies">
                 <img src="/assets/vault/content-lies-cover.png" alt="Cover of The Stupidest Lies You Were Told About Making Content" loading="lazy">
                 <h3>The Stupidest Lies You Were Told About Making Content</h3>
                 <p>Ten rules you probably still follow. Call each one before you read it. 😏</p>
+                <button class="library-book-read" type="button" data-library-read>Sign in to read this book</button>
               </article>
-              <article class="library-book">
+              <article class="library-book" id="fd-library-book-5e">
                 <img src="/assets/vault/the-5e-framework-cover.png" alt="Cover of The 5E Framework" loading="lazy">
                 <h3>The 5E Framework</h3>
                 <p>How human content builds trust with the one client who needs your help.</p>
+                <button class="library-book-read" type="button" data-library-read>Sign in to read this book</button>
               </article>
             </div>
             <div class="app-actions">
@@ -312,6 +342,33 @@
           <span class="app-count" id="studio-app-count">2 apps</span>
         </div>
 
+        <!-- Community Business Cards sits first (David 2026-11-19 capture). -->
+        <article class="app-card" id="cards-card" hidden>
+          <div class="app-preview">
+            <img src="/assets/business-cards/cards-preview.svg" alt="A spread of Colorado Mastermind business cards">
+          </div>
+          <div class="app-details">
+            <div class="app-title-row">
+              <div>
+                <span class="access-label unlocked">Colorado Mastermind</span>
+                <h3>Community Business Cards</h3>
+              </div>
+              <span class="app-icon"><i data-lucide="contact"></i></span>
+            </div>
+            <p>Leave your card for the people you met at Colorado Mastermind, and find theirs: what they do, one link, and whether they're up for working together.</p>
+            <div class="app-status unlocked">
+              <i data-lucide="badge-check"></i>
+              <span>Cards show right away; David verifies each one.</span>
+            </div>
+            <div class="app-actions">
+              <a class="primary-button" id="cards-open-button" href="/network">
+                <span>Open Community Business Cards</span>
+                <i data-lucide="arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </article>
+
         <article class="app-card" id="seeninseven-card">
           <div class="app-preview">
             <img src="/assets/seeninseven-preview.jpg" alt="SeenInSeven app dashboard preview">
@@ -357,32 +414,6 @@
             <div class="app-actions">
               <a class="primary-button" id="eee-open-button" href="/eee" hidden><span>Open Momentum Hub Workspace</span><i data-lucide="arrow-right"></i></a>
               <a class="secondary-button" id="eee-request-button" href="https://content.coloradomastermind.com/yeees"><i data-lucide="external-link"></i><span>View The Momentum Hub</span></a>
-            </div>
-          </div>
-        </article>
-
-        <article class="app-card" id="cards-card" hidden>
-          <div class="app-preview">
-            <img src="/assets/business-cards/cards-preview.svg" alt="A spread of Colorado Mastermind business cards">
-          </div>
-          <div class="app-details">
-            <div class="app-title-row">
-              <div>
-                <span class="access-label unlocked">Colorado Mastermind</span>
-                <h3>Community Business Cards</h3>
-              </div>
-              <span class="app-icon"><i data-lucide="contact"></i></span>
-            </div>
-            <p>Leave your card for the people you met at Colorado Mastermind, and find theirs: what they do, one link, and whether they're up for working together.</p>
-            <div class="app-status unlocked">
-              <i data-lucide="badge-check"></i>
-              <span>Cards show right away; David verifies each one.</span>
-            </div>
-            <div class="app-actions">
-              <a class="primary-button" id="cards-open-button" href="/network">
-                <span>Open Community Business Cards</span>
-                <i data-lucide="arrow-right"></i>
-              </a>
             </div>
           </div>
         </article>

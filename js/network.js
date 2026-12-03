@@ -46,8 +46,18 @@ function refreshIcons() {
   }
 }
 
+// WBR-477 (2026-11-30): on the real site the practice list must never stand in
+// for the live cards. A second Studio tab seeding this storage key used to
+// repaint an open /network tab with practice cards and no banner (reproduced
+// in two tabs, and what Muse saw on her first desktop load).
+function isLiveNetworkHost() {
+  const host = String((window.location && window.location.hostname) || '').toLowerCase();
+  return /(^|\.)coloradomastermind\.com$/.test(host) || /\.vercel\.app$/.test(host);
+}
+
 function loadLocalEntries() {
   // WBR-477: once the live table answers, the local preview list is unused.
+  if (isLiveNetworkHost()) return [];
   try {
     const raw = localStorage.getItem(NETWORK_STORAGE_KEY);
     if (!raw) {
@@ -71,10 +81,25 @@ let directoryState = {
   entries: loadLocalEntries()
 };
 
+// On the live site a failed load says so instead of showing practice cards.
+function showDirectoryLoadError() {
+  directoryState.mode = 'load-failed';
+  directoryState.entries = [];
+  const countEl = netEl('network-directory-count');
+  if (countEl) countEl.textContent = '';
+  const listEl = netEl('network-directory-list');
+  if (listEl) listEl.innerHTML = '<div class="network-empty" role="status">Cards could not load. Refresh to try again.</div>';
+}
+
 async function fetchDirectoryEntries() {
   const local = loadLocalEntries();
+  if (isLiveNetworkHost() && !networkSb) {
+    showDirectoryLoadError();
+    return;
+  }
   if (!networkSb) {
     directoryState.entries = local;
+    showPreviewBanner();
     renderDirectory();
     return;
   }
@@ -86,9 +111,14 @@ async function fetchDirectoryEntries() {
       .in('status', ['approved', 'pending'])
       .order('created_at', { ascending: false });
 
+    if (error && isLiveNetworkHost()) {
+      showDirectoryLoadError();
+      return;
+    }
     if (error) {
       directoryState.mode = 'preview-stub';
       directoryState.entries = local;
+      showPreviewBanner();
     } else {
       directoryState.mode = 'live-table';
       directoryState.entries = Array.isArray(data) ? data : [];
@@ -98,8 +128,13 @@ async function fetchDirectoryEntries() {
       if (netEl('network-preview-banner')) netEl('network-preview-banner').hidden = true;
     }
   } catch (err) {
+    if (isLiveNetworkHost()) {
+      showDirectoryLoadError();
+      return;
+    }
     directoryState.mode = 'preview-stub';
     directoryState.entries = local;
+    showPreviewBanner();
   }
 
   renderDirectory();
@@ -135,6 +170,15 @@ function shortLink(url) {
   return String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
 }
 
+// WBR-477 follow-up (2026-11-28): the preview banner starts hidden in the
+// markup, so a visitor never sees "New cards wait for David's approval" flash
+// while the live table is loading. It appears only in the local preview
+// fallback, where that sentence is true.
+function showPreviewBanner() {
+  const banner = netEl('network-preview-banner');
+  if (banner) banner.hidden = false;
+}
+
 function renderDirectory() {
   const all = directoryState.entries || [];
   // Cards show the moment they are sent (David 2026-11-14). New ones render
@@ -151,6 +195,12 @@ function renderDirectory() {
   if (badgeEl) {
     badgeEl.textContent = String(pending.length);
   }
+
+  // The gray-card note only makes sense when a gray card is on the page
+  // (Muse cold read 2026-11-28: the note beside two verified cards read as a
+  // contradiction).
+  const unverifiedNote = netEl('network-unverified-note');
+  if (unverifiedNote) unverifiedNote.hidden = !pending.length;
 
   const listEl = netEl('network-directory-list');
   if (listEl) {
@@ -192,7 +242,35 @@ function renderDirectory() {
   }
 
   renderAdminPreviewList(all);
+  markClippedCards();
   refreshIcons();
+}
+
+// A clamped card says so: a newcomer will not guess a card opens (Muse cold
+// read 2026-11-28). Only cards whose text is actually cut get the cue.
+function markClippedCards() {
+  const listEl = netEl('network-directory-list');
+  if (!listEl || typeof window.requestAnimationFrame !== 'function') return;
+  window.requestAnimationFrame(() => {
+    listEl.querySelectorAll('.network-card').forEach(card => {
+      const existing = card.querySelector('.network-card-more');
+      if (card.classList.contains('is-expanded')) {
+        if (existing) existing.textContent = 'Show less';
+        return;
+      }
+      const clipped = [...card.querySelectorAll('.network-card-bio, .network-card-looking')]
+        .some(el => el.scrollHeight > el.clientHeight + 1);
+      if (clipped && !existing) {
+        const more = document.createElement('span');
+        more.className = 'network-card-more';
+        more.textContent = 'Tap to read more';
+        const links = card.querySelector('.network-card-links');
+        card.insertBefore(more, links || null);
+      } else if (!clipped && existing) {
+        existing.remove();
+      }
+    });
+  });
 }
 
 function renderAdminPreviewList(all) {
@@ -557,7 +635,8 @@ if (netEl('network-admin-list')) {
 }
 
 window.addEventListener('storage', event => {
-  if (event.key === NETWORK_STORAGE_KEY) {
+  // Only the local preview list follows other tabs; live cards never do.
+  if (event.key === NETWORK_STORAGE_KEY && directoryState.mode === 'preview-stub' && !isLiveNetworkHost()) {
     directoryState.entries = loadLocalEntries();
     renderDirectory();
   }
@@ -570,10 +649,46 @@ if (netEl('network-directory-list')) {
     const card = event.target.closest('.network-card');
     if (card) {
       card.classList.toggle('is-expanded');
-      card.setAttribute('aria-expanded', String(card.classList.contains('is-expanded')));
+      const expanded = card.classList.contains('is-expanded');
+      card.setAttribute('aria-expanded', String(expanded));
+      const more = card.querySelector('.network-card-more');
+      if (more) more.textContent = expanded ? 'Show less' : 'Tap to read more';
     }
   });
 }
+let clipResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(clipResizeTimer);
+  clipResizeTimer = setTimeout(markClippedCards, 150);
+});
+// WBR-477 header (2026-12-01): a visitor sees Sign in, never Admin. A signed-in
+// member sees My Studio, and Admin shows only on an admin profile. The admin
+// area stays gated on its own; this only stops showing visitors a door they
+// cannot use.
+async function updateNetworkHeader() {
+  const signIn = netEl('network-signin-link');
+  const studio = netEl('network-studio-link');
+  const admin = netEl('network-admin-link');
+  if (!signIn || !studio || !admin) return;
+  let signedIn = false;
+  let isAdmin = false;
+  try {
+    if (networkSb) {
+      const { data } = await networkSb.auth.getSession();
+      const user = data && data.session && data.session.user;
+      signedIn = Boolean(user);
+      if (user) {
+        const { data: profile } = await networkSb.from('users').select('is_admin').eq('auth_id', user.id).maybeSingle();
+        isAdmin = Boolean(profile && profile.is_admin === true);
+      }
+    }
+  } catch (e) {}
+  signIn.hidden = signedIn;
+  studio.hidden = !signedIn;
+  admin.hidden = !isAdmin;
+}
+
 setupNetworkFormToggle();
+updateNetworkHeader();
 fetchDirectoryEntries();
 refreshIcons();
