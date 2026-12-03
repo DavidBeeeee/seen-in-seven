@@ -222,17 +222,22 @@ const state = {
     commitmentPainTitle:'',
     commitmentPainText:'',
     commitmentPainType:'',
+    commitmentPains:[],
     commitmentDesire:null,
     commitmentDesireCustom:'',
     commitmentDesireTitle:'',
     commitmentDesireText:'',
     commitmentDesireType:'',
+    commitmentDesires:[],
     commitmentReasons:[],
     commitmentDeclaration:'',
     missionStatement:'',
     missionGeneratedAt:'',
     mvoMode:'simple',
     storyDirection:'',
+    storyDirections:[],
+    postedSelections:[],
+    blockers:[],
     storyDiscoveryMode:'',
     storyMapImportedAt:'',
     firstVideoNote:'',
@@ -381,17 +386,22 @@ function resetPhase2() {
     commitmentPainTitle:'',
     commitmentPainText:'',
     commitmentPainType:'',
+    commitmentPains:[],
     commitmentDesire:null,
     commitmentDesireCustom:'',
     commitmentDesireTitle:'',
     commitmentDesireText:'',
     commitmentDesireType:'',
+    commitmentDesires:[],
     commitmentReasons:[],
     commitmentDeclaration:'',
     missionStatement:'',
     missionGeneratedAt:'',
     mvoMode:'simple',
     storyDirection:'',
+    storyDirections:[],
+    postedSelections:[],
+    blockers:[],
     storyDiscoveryMode:'',
     storyMapImportedAt:'',
     firstVideoNote:'',
@@ -416,17 +426,22 @@ function ensurePhase2() {
     commitmentPainTitle:'',
     commitmentPainText:'',
     commitmentPainType:'',
+    commitmentPains:[],
     commitmentDesire:null,
     commitmentDesireCustom:'',
     commitmentDesireTitle:'',
     commitmentDesireText:'',
     commitmentDesireType:'',
+    commitmentDesires:[],
     commitmentReasons:[],
     commitmentDeclaration:'',
     missionStatement:'',
     missionGeneratedAt:'',
     mvoMode:'simple',
     storyDirection:'',
+    storyDirections:[],
+    postedSelections:[],
+    blockers:[],
     storyDiscoveryMode:'',
     storyMapImportedAt:'',
     firstVideoNote:''
@@ -434,6 +449,36 @@ function ensurePhase2() {
   state.phase2.custom = Object.assign({}, state.phase2.custom || {});
   state.phase2.commitmentReasons = Array.isArray(state.phase2.commitmentReasons) ? state.phase2.commitmentReasons : [];
   state.phase2.skippedJourneyParts = Array.isArray(state.phase2.skippedJourneyParts) ? state.phase2.skippedJourneyParts : [];
+  state.phase2.storyDirections = Array.isArray(state.phase2.storyDirections)
+    ? state.phase2.storyDirections.filter(Boolean)
+    : [];
+  if (!state.phase2.storyDirections.length && state.phase2.storyDirection) {
+    state.phase2.storyDirections = [state.phase2.storyDirection];
+  }
+  state.phase2.postedSelections = Array.isArray(state.phase2.postedSelections)
+    ? state.phase2.postedSelections.filter(Boolean)
+    : [];
+  if (!state.phase2.postedSelections.length && state.posted) {
+    state.phase2.postedSelections = String(state.posted).split(',').map(v => v.trim()).filter(Boolean);
+  }
+  state.phase2.blockers = Array.isArray(state.phase2.blockers)
+    ? state.phase2.blockers.filter(v => v && v !== 'custom')
+    : [];
+  if (!state.phase2.blockers.length && state.blocker && state.blocker !== 'custom') {
+    state.phase2.blockers = String(state.blocker).split(',').map(v => v.trim()).filter(v => v && v !== 'custom');
+  }
+  state.phase2.commitmentPains = Array.isArray(state.phase2.commitmentPains)
+    ? state.phase2.commitmentPains.filter(v => v && v !== 'custom')
+    : [];
+  if (!state.phase2.commitmentPains.length && state.phase2.commitmentPain && state.phase2.commitmentPain !== 'custom') {
+    state.phase2.commitmentPains = String(state.phase2.commitmentPain).split(',').map(v => v.trim()).filter(v => v && v !== 'custom');
+  }
+  state.phase2.commitmentDesires = Array.isArray(state.phase2.commitmentDesires)
+    ? state.phase2.commitmentDesires.filter(v => v && v !== 'custom')
+    : [];
+  if (!state.phase2.commitmentDesires.length && state.phase2.commitmentDesire && state.phase2.commitmentDesire !== 'custom') {
+    state.phase2.commitmentDesires = String(state.phase2.commitmentDesire).split(',').map(v => v.trim()).filter(v => v && v !== 'custom');
+  }
   // A map saved before journey-import-2 kept the ai mode, which reopens an empty
   // paste box over seven saved answers. Choosing AI again clears the timestamp.
   if (state.phase2.storyDiscoveryMode === 'ai' && state.phase2.storyMapImportedAt) state.phase2.storyDiscoveryMode = 'imported';
@@ -570,10 +615,18 @@ function goNext() {
     if (!signedIn) state.journeyMaps = {1:[],2:[]};
     maxProgressPct = 0;
     maxProgressL2Pct = 0;
-    const storyDirection = ensurePhase2().storyDirection;
+    const prevPhase2 = ensurePhase2();
+    const storyDirection = prevPhase2.storyDirection;
+    const storyDirections = prevPhase2.storyDirections.slice();
+    const contentIntent = prevPhase2.contentIntent;
+    const contentIntentTitle = prevPhase2.contentIntentTitle;
     resetPhase2();
-    ensurePhase2().storyDirection = storyDirection;
-    state.level = storyDirection === 'expertise' ? 2 : 1;
+    const freshPhase2 = ensurePhase2();
+    freshPhase2.storyDirections = storyDirections;
+    freshPhase2.storyDirection = storyDirection;
+    freshPhase2.contentIntent = contentIntent;
+    freshPhase2.contentIntentTitle = contentIntentTitle;
+    state.level = storyDirections.includes('expertise') || storyDirection === 'expertise' ? 2 : 1;
   }
 
   currentIndex++;
@@ -587,7 +640,8 @@ function goNext() {
     journeyOnboardingIndex = 0;
     renderJourneyMap();
   }
-  if (nextId === 'screen-3') {}
+  if (nextId === 'screen-1') renderStoryDirectionCards();
+  else if (nextId === 'screen-3') renderPostedCards();
   else if (nextId === 'screen-2a') renderChoiceGrid(BLOCKER_OPTIONS, 'blocker', 'blocker-choice-grid');
   else if (nextId === 'screen-commit-desire') renderCommitmentCards('desire');
   else if (nextId === 'screen-6') renderCommitmentDeclaration();
@@ -611,6 +665,8 @@ function goBack() {
     currentIndex--;
     const prevId = screenOrder[currentIndex];
     if (prevId === 'screen-journey-map') renderJourneyMap();
+    else if (prevId === 'screen-1') renderStoryDirectionCards();
+    else if (prevId === 'screen-3') renderPostedCards();
     else if (prevId === 'screen-2a') renderChoiceGrid(BLOCKER_OPTIONS, 'blocker', 'blocker-choice-grid');
     else if (prevId === 'screen-commit-desire') renderCommitmentCards('desire');
     else if (prevId === 'screen-6') renderCommitmentDeclaration();
@@ -1070,21 +1126,104 @@ function autoAdvance(el, key, value) {
   }, 300);
 }
 
-function selectStoryDirection(el, direction) {
+const STORY_DIRECTION_LABELS = {
+  story: 'I want to share my story.',
+  expertise: 'I want to share what I know.',
+  chapter: 'I am living a chapter right now.',
+  voice: 'I want to find my voice as I go.'
+};
+
+function formatMultiValue(raw, labelsMap, separator = ' ') {
+  const items = Array.isArray(raw)
+    ? raw
+    : String(raw || '').split(',').map(v => v.trim());
+  const seen = new Set();
+  const out = [];
+  items.forEach(item => {
+    if (!item || seen.has(item)) return;
+    seen.add(item);
+    out.push((labelsMap && labelsMap[item]) || item);
+  });
+  return out.join(separator);
+}
+
+function renderStoryDirectionCards() {
   const p2 = ensurePhase2();
-  p2.storyDirection = direction;
-  p2.contentIntent = direction === 'expertise' ? 'teach' : 'person';
-  p2.contentIntentTitle = direction;
-  const nextLevel = direction === 'expertise' ? 2 : 1;
+  const selected = new Set(p2.storyDirections || []);
+  document.querySelectorAll('#screen-1 .choice-card[data-value]').forEach(card => {
+    card.classList.toggle('selected', selected.has(card.dataset.value));
+  });
+  const btn = document.getElementById('story-direction-continue-btn');
+  if (btn) btn.disabled = selected.size === 0;
+}
+
+function toggleStoryDirection(el, direction) {
+  const p2 = ensurePhase2();
+  const current = new Set(p2.storyDirections || []);
+  if (current.has(direction)) current.delete(direction);
+  else current.add(direction);
+  p2.storyDirections = Array.from(current);
+  p2.storyDirection = p2.storyDirections.includes('expertise')
+    ? 'expertise'
+    : (p2.storyDirections[0] || '');
+  p2.contentIntent = p2.storyDirections.includes('expertise')
+    ? 'teach'
+    : (p2.storyDirections.length ? 'person' : null);
+  p2.contentIntentTitle = formatMultiValue(p2.storyDirections, STORY_DIRECTION_LABELS, ' ');
+  renderStoryDirectionCards();
+  saveProgress();
+}
+
+function continueStoryDirection() {
+  const p2 = ensurePhase2();
+  if (!p2.storyDirections || !p2.storyDirections.length) return;
+  const nextLevel = p2.storyDirections.includes('expertise') ? 2 : 1;
   if (state.level && Number(state.level) !== nextLevel) {
     captureVideoAnswersByLevel();
     archiveActiveJourneyLevel(state.level);
     state.level = nextLevel;
     activateJourneyLevel(nextLevel);
   } else state.level = nextLevel;
-  if (el) el.classList.add('selecting');
   saveProgress();
-  setTimeout(goNext, 300);
+  goNext();
+}
+
+function selectStoryDirection(el, direction) {
+  toggleStoryDirection(el, direction);
+}
+
+function renderPostedCards() {
+  const p2 = ensurePhase2();
+  const selected = new Set(p2.postedSelections || []);
+  document.querySelectorAll('#screen-3 .choice-card[data-value]').forEach(card => {
+    card.classList.toggle('selected', selected.has(card.dataset.value));
+  });
+  const btn = document.getElementById('posted-continue-btn');
+  if (btn) btn.disabled = selected.size === 0;
+}
+
+function togglePostedOption(el, value) {
+  const p2 = ensurePhase2();
+  let current = new Set(p2.postedSelections || []);
+  if (value === 'no') {
+    current = current.has('no') ? new Set() : new Set(['no']);
+  } else {
+    current.delete('no');
+    if (current.has(value)) current.delete(value);
+    else current.add(value);
+  }
+  p2.postedSelections = Array.from(current);
+  state.posted = p2.postedSelections.length ? p2.postedSelections.join(',') : null;
+  renderPostedCards();
+  saveProgress();
+}
+
+function continuePosted() {
+  const p2 = ensurePhase2();
+  if (!p2.postedSelections || !p2.postedSelections.length) return;
+  state.posted = p2.postedSelections.join(',');
+  saveProgress();
+  goNext();
 }
 
 function chooseStoryDiscovery(el, mode) {
@@ -1240,22 +1379,73 @@ function renderContentIntentGrid() {
   grid.appendChild(custom);
 }
 
-// Shared renderer for static autoAdvance choice-card screens (screen-2a,
-// screen-3). Mirrors renderContentIntentGrid()'s DOM-construction style,
-// but wires cards to autoAdvance(this, key, value) instead of a
-// select-and-stay handler, since these screens navigate away immediately
-// on click and don't need to redraw a "selected" state.
+function updateBlockerContinueBtn() {
+  const p2 = ensurePhase2();
+  const hasCard = Array.isArray(p2.blockers) && p2.blockers.length > 0;
+  const hasCustom = !!(p2.custom && String(p2.custom.blocker || '').trim());
+  const btn = document.getElementById('blocker-continue-btn');
+  if (btn) btn.disabled = !(hasCard || hasCustom);
+}
+
+function syncBlockerState() {
+  const p2 = ensurePhase2();
+  const selected = (Array.isArray(p2.blockers) ? p2.blockers : []).filter(Boolean);
+  const customText = String((p2.custom && p2.custom.blocker) || '').trim();
+  const titleParts = selected.map(v => blockerLabels[v] || v);
+  const fullParts = selected.map(v => blockerFullText[v] || blockerLabels[v] || v);
+  if (customText) {
+    titleParts.push(customText);
+    fullParts.push(customText);
+  }
+  state.blocker = selected.length ? selected.join(',') : (customText ? 'custom' : null);
+  p2.commitmentPain = selected.length ? selected.join(',') : (customText ? 'custom' : null);
+  p2.commitmentPainTitle = titleParts.join(' ');
+  p2.commitmentPainText = fullParts.join(' ');
+  p2.commitmentPainType = selected.length && customText ? 'mixed' : (customText ? 'custom' : (selected.length ? 'card' : ''));
+}
+
+function toggleBlockerOption(value, el) {
+  const p2 = ensurePhase2();
+  const current = new Set(p2.blockers || []);
+  if (current.has(value)) current.delete(value);
+  else current.add(value);
+  p2.blockers = Array.from(current);
+  syncBlockerState();
+  if (el) el.classList.toggle('selected', current.has(value));
+  updateBlockerContinueBtn();
+  saveProgress();
+}
+
+function continueBlocker() {
+  const p2 = ensurePhase2();
+  const hasCard = Array.isArray(p2.blockers) && p2.blockers.length > 0;
+  const hasCustom = !!(p2.custom && String(p2.custom.blocker || '').trim());
+  if (!hasCard && !hasCustom) return;
+  syncBlockerState();
+  saveProgress();
+  goNext();
+}
+
 function renderChoiceGrid(options, key, containerId) {
   const grid = document.getElementById(containerId);
   if (!grid) return;
+  const p2 = ensurePhase2();
+  const selected = key === 'blocker' ? new Set(p2.blockers || []) : new Set();
   grid.innerHTML = '';
   options.forEach(o => {
     const c = document.createElement('div');
-    c.className = 'choice-card';
-    c.onclick = function(){ autoAdvance(this, key, o.v); };
+    c.className = 'choice-card' + (selected.has(o.v) ? ' selected' : '');
+    c.onclick = key === 'blocker'
+      ? function(){ toggleBlockerOption(o.v, this); }
+      : function(){ autoAdvance(this, key, o.v); };
     c.innerHTML = '<span class="card-emoji">' + o.e + '</span><div class="card-title">' + escapeHTML(o.t) + '</div><div class="card-sub">' + escapeHTML(o.s) + '</div>';
     grid.appendChild(c);
   });
+  if (key === 'blocker') {
+    const input = document.getElementById('blocker-custom');
+    if (input) input.value = (p2.custom && p2.custom.blocker) || '';
+    updateBlockerContinueBtn();
+  }
 }
 
 function selectContentIntent(option, el) {
@@ -1302,10 +1492,15 @@ function renderChoiceCustom(key, title, copy, buttonText) {
 function setCustomAnswer(key, value) {
   const p2 = ensurePhase2();
   p2.custom[key] = String(value || '').slice(0, 1000);
+  if (key === 'blocker') {
+    syncBlockerState();
+    updateBlockerContinueBtn();
+  }
   saveProgress();
 }
 
 function useCustomRouteAnswer(key, fallbackValue) {
+  if (key === 'blocker') return continueBlocker();
   const p2 = ensurePhase2();
   const text = (p2.custom[key] || '').trim();
   if (!text) return;
@@ -1316,12 +1511,6 @@ function useCustomRouteAnswer(key, fallbackValue) {
     if (fill) fill.textContent = text.toLowerCase();
   } else {
     state[key] = fallbackValue;
-    if (key === 'blocker') {
-      p2.commitmentPain = 'custom';
-      p2.commitmentPainTitle = text;
-      p2.commitmentPainText = text;
-      p2.commitmentPainType = 'custom';
-    }
   }
   saveProgress();
   goNext();
@@ -1330,6 +1519,11 @@ function useCustomRouteAnswer(key, fallbackValue) {
 function setPhase2Field(key, value) {
   const p2 = ensurePhase2();
   p2[key] = String(value || '').slice(0, key === 'knowledgeContext' ? 12000 : 1200);
+  if (key === 'commitmentDesireCustom' || key === 'commitmentPainCustom') {
+    const kind = key === 'commitmentPainCustom' ? 'pain' : 'desire';
+    syncCommitmentState(kind);
+    updateCommitmentContinueBtn(kind);
+  }
   saveProgress();
 }
 
@@ -1423,12 +1617,14 @@ function journeyAnswerRows(value) {
 
 function journeyOnboardingContext() {
   const p2 = ensurePhase2();
+  const postedText = formatMultiValue(state.posted, historyLabels, ' ');
+  const blockerText = formatMultiValue(state.blocker, blockerLabels, ' ');
   return [
     state.name ? 'My name: ' + state.name : '',
-    state.posted ? 'My posting experience: ' + state.posted : '',
+    postedText ? 'My posting experience: ' + postedText : '',
     state.history ? 'My past content experience: ' + state.history : '',
     state.business ? 'My current work or business stage: ' + (businessLabels[state.business] || state.business) : '',
-    state.blocker ? 'What has been getting in my way: ' + (blockerLabels[state.blocker] || state.blocker) : '',
+    blockerText ? 'What has been getting in my way: ' + blockerText : '',
     state.goal ? 'What I want from this experience: ' + state.goal : '',
     state.minigoalText ? 'My immediate goal in my own words: ' + state.minigoalText : '',
     p2.contentIntentTitle ? 'What I want these videos to do: ' + p2.contentIntentTitle : '',
@@ -2160,6 +2356,75 @@ function editJourneyDirection(videoIdx) {
   showScreen('screen-journey-map');
 }
 
+function commitmentSelectionKey(kind) {
+  return kind === 'pain' ? 'commitmentPains' : 'commitmentDesires';
+}
+
+function updateCommitmentContinueBtn(kind) {
+  const p2 = ensurePhase2();
+  const isPain = kind === 'pain';
+  const arr = p2[commitmentSelectionKey(kind)] || [];
+  const customText = String(p2[isPain ? 'commitmentPainCustom' : 'commitmentDesireCustom'] || '').trim();
+  const btn = document.getElementById(isPain ? 'commit-pain-continue-btn' : 'commit-desire-continue-btn');
+  if (btn) btn.disabled = !(arr.length > 0 || customText);
+}
+
+function syncCommitmentState(kind) {
+  const p2 = ensurePhase2();
+  const isPain = kind === 'pain';
+  const arr = (p2[commitmentSelectionKey(kind)] || []).filter(Boolean);
+  const customText = String(p2[isPain ? 'commitmentPainCustom' : 'commitmentDesireCustom'] || '').trim();
+  const cards = [].concat((COMMITMENT_COPY[kind] && COMMITMENT_COPY[kind][1]) || [], (COMMITMENT_COPY[kind] && COMMITMENT_COPY[kind][2]) || []);
+  const titles = [];
+  const fulls = [];
+  arr.forEach(val => {
+    const found = cards.find(card => card.v === val);
+    titles.push(found ? found.t : val);
+    fulls.push(found ? (found.full || found.t) : val);
+  });
+  if (customText) {
+    titles.push(customText);
+    fulls.push(customText);
+  }
+  const joinedValue = arr.length ? arr.join(',') : (customText ? 'custom' : null);
+  const mode = arr.length && customText ? 'mixed' : (customText ? 'custom' : (arr.length ? 'card' : ''));
+  if (isPain) {
+    p2.commitmentPain = joinedValue;
+    p2.commitmentPainTitle = titles.join(' ');
+    p2.commitmentPainText = fulls.join(' ');
+    p2.commitmentPainType = mode;
+  } else {
+    p2.commitmentDesire = joinedValue;
+    p2.commitmentDesireTitle = titles.join(' ');
+    p2.commitmentDesireText = fulls.join(' ');
+    p2.commitmentDesireType = mode;
+  }
+}
+
+function toggleCommitmentCard(kind, value, el) {
+  const p2 = ensurePhase2();
+  const key = commitmentSelectionKey(kind);
+  const current = new Set(p2[key] || []);
+  if (current.has(value)) current.delete(value);
+  else current.add(value);
+  p2[key] = Array.from(current);
+  syncCommitmentState(kind);
+  if (el) el.classList.toggle('selected', current.has(value));
+  updateCommitmentContinueBtn(kind);
+  saveProgress();
+}
+
+function continueCommitment(kind) {
+  const p2 = ensurePhase2();
+  const isPain = kind === 'pain';
+  const arr = p2[commitmentSelectionKey(kind)] || [];
+  const customText = String(p2[isPain ? 'commitmentPainCustom' : 'commitmentDesireCustom'] || '').trim();
+  if (!arr.length && !customText) return;
+  syncCommitmentState(kind);
+  saveProgress();
+  goNext();
+}
+
 function renderCommitmentCards(kind) {
   const p2 = ensurePhase2();
   const isPain = kind === 'pain';
@@ -2167,6 +2432,7 @@ function renderCommitmentCards(kind) {
   if (!grid) return;
   const level = state.level || 1;
   const cards = COMMITMENT_COPY[kind][level] || COMMITMENT_COPY[kind][1];
+  const selectedSet = new Set(p2[commitmentSelectionKey(kind)] || []);
   const subtitle = document.getElementById('commit-pain-subtitle');
   if (isPain && subtitle) {
     subtitle.textContent = level === 2
@@ -2176,13 +2442,13 @@ function renderCommitmentCards(kind) {
   grid.innerHTML = '';
   cards.forEach(cardData => {
     const card = document.createElement('div');
-    const selected = isPain ? p2.commitmentPain === cardData.v : p2.commitmentDesire === cardData.v;
-    card.className = 'choice-card' + (selected ? ' selected' : '');
-    card.onclick = function(){ selectCommitment(kind, cardData.v, true, this); };
+    card.className = 'choice-card' + (selectedSet.has(cardData.v) ? ' selected' : '');
+    card.onclick = function(){ toggleCommitmentCard(kind, cardData.v, this); };
     card.innerHTML = '<span class="card-emoji">' + cardData.e + '</span><div class="card-title">' + escapeHTML(cardData.t) + '</div>';
     grid.appendChild(card);
   });
   grid.after(renderCommitmentCustom(kind));
+  updateCommitmentContinueBtn(kind);
 }
 
 function renderCommitmentCustom(kind) {
@@ -2197,30 +2463,22 @@ function renderCommitmentCustom(kind) {
   wrap.innerHTML =
     '<div class="choice-custom-title">' + (isPain ? 'If none of these is quite right, say it in your own words.' : 'If none of these is quite right, describe the real thing you want.') + '</div>' +
     '<textarea class="text-input" rows="3" maxlength="1000" placeholder="' + (isPain ? "What's the real pain you're carrying?" : 'What would actually change in your life if this worked?') + '" oninput="setPhase2Field(\'' + key + '\', this.value)">' + escapeHTML(p2[key] || '') + '</textarea>' +
-    '<div class="btn-row"><button class="btn-secondary" onclick="selectCommitment(\'' + kind + '\',\'custom\',true)">Use My Words</button></div>';
+    '<div class="btn-row"><button class="btn-secondary" onclick="continueCommitment(\'' + kind + '\')">Continue with My Words →</button></div>';
   return wrap;
 }
 
 function selectCommitment(kind, value, advance = false, el = null) {
   const p2 = ensurePhase2();
-  if (el) el.classList.add('selecting');
-  const cards = COMMITMENT_COPY[kind][state.level || 1] || [];
-  const selected = cards.find(card => card.v === value);
-  if (kind === 'pain') {
-    if (value === 'custom' && !String(p2.commitmentPainCustom || '').trim()) return;
-    p2.commitmentPain = value;
-    p2.commitmentPainTitle = value === 'custom' ? p2.commitmentPainCustom : (selected ? selected.t : value);
-    p2.commitmentPainText = value === 'custom' ? p2.commitmentPainCustom : (selected ? selected.full : value);
-    p2.commitmentPainType = value === 'custom' ? 'custom' : 'card';
-  } else {
-    if (value === 'custom' && !String(p2.commitmentDesireCustom || '').trim()) return;
-    p2.commitmentDesire = value;
-    p2.commitmentDesireTitle = value === 'custom' ? p2.commitmentDesireCustom : (selected ? selected.t : value);
-    p2.commitmentDesireText = value === 'custom' ? p2.commitmentDesireCustom : (selected ? selected.full : value);
-    p2.commitmentDesireType = value === 'custom' ? 'custom' : 'card';
+  if (value === 'custom') {
+    const customText = String(p2[kind === 'pain' ? 'commitmentPainCustom' : 'commitmentDesireCustom'] || '').trim();
+    if (!customText) return;
+    syncCommitmentState(kind);
+    saveProgress();
+    if (advance) setTimeout(() => goNext(), 300);
+    return;
   }
-  saveProgress();
-  if (advance) setTimeout(() => goNext(), 300);
+  toggleCommitmentCard(kind, value, el);
+  if (advance) setTimeout(() => continueCommitment(kind), 300);
 }
 
 function setUserName(value) {
@@ -2321,13 +2579,16 @@ function cleanMissionText(text) {
 function buildMissionUserMessage() {
   const p2 = ensurePhase2();
   const custom = p2.custom || {};
-  const blockerText = custom.blocker || blockerFullText[state.blocker] || blockerLabels[state.blocker] || state.blocker || '';
+  const selectedBlockersText = formatMultiValue(p2.blockers && p2.blockers.length ? p2.blockers : state.blocker, blockerFullText, ' ');
+  const customBlockerText = String(custom.blocker || '').trim();
+  const blockerText = [selectedBlockersText, customBlockerText].filter(Boolean).join(' ');
+  const postedText = formatMultiValue(p2.postedSelections && p2.postedSelections.length ? p2.postedSelections : state.posted, historyLabels, ' ');
   return [
     'Name: ' + (state.name || '(not provided)'),
-    'Posting history: ' + (historyLabels[state.posted] || state.posted || '(not provided)'),
+    'Posting history: ' + (postedText || '(not provided)'),
     'What they are building: ' + (businessLabels[state.business] || state.business || '(not provided)'),
     'How they want to show up: ' + (p2.contentIntentTitle || p2.contentIntent || '(not provided)'),
-    'What has been holding them back: ' + (blockerText || '(not provided)') + ' (source: ' + (custom.blocker ? 'custom' : 'card') + ')',
+    'What has been holding them back: ' + (blockerText || '(not provided)') + ' (source: ' + (customBlockerText ? (selectedBlockersText ? 'mixed' : 'custom') : 'card') + ')',
     'The pain they are running from: ' + (p2.commitmentPainText || '(not provided)') + ' (source: ' + (p2.commitmentPainType || 'card') + ')',
     'The vision they are running toward: ' + (p2.commitmentDesireText || '(not provided)') + ' (source: ' + (p2.commitmentDesireType || 'card') + ')',
     'Why they are committing to finish: ' + ((p2.commitmentReasons || []).join('; ') || '(not provided)'),
@@ -2337,7 +2598,9 @@ function buildMissionUserMessage() {
 
 function buildMissionFallback() {
   const p2 = ensurePhase2();
-  const blocker = (p2.custom && p2.custom.blocker) || blockerFullText[state.blocker] || blockerLabels[state.blocker] || 'waiting until this feels easier';
+  const selectedBlockersText = formatMultiValue(p2.blockers && p2.blockers.length ? p2.blockers : state.blocker, blockerFullText, ' ');
+  const customBlockerText = String((p2.custom && p2.custom.blocker) || '').trim();
+  const blocker = [selectedBlockersText, customBlockerText].filter(Boolean).join(' ') || 'waiting until this feels easier';
   const pain = p2.commitmentPainText || blocker;
   const vision = p2.commitmentDesireText || 'becoming someone who follows through';
   const reasons = naturalList(p2.commitmentReasons) || 'finish what you started';
@@ -2759,6 +3022,16 @@ function phase2ValueText(kind, value, customValue) {
   if (value === 'custom' && customValue) return customValue;
   const data = COMMITMENT_COPY[kind] || {};
   const cards = [].concat(data[1] || [], data[2] || []);
+  const parts = String(value || '').split(',').map(v => v.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    const texts = parts.map(part => {
+      if (part === 'custom') return customValue || '';
+      const match = cards.find(card => card.v === part);
+      return match ? (match.full || match.t || part) : part;
+    }).filter(Boolean);
+    if (customValue && !parts.includes('custom')) texts.push(customValue);
+    return texts.join(' ');
+  }
   const found = cards.find(card => card.v === value);
   if (found) return found.full || found.t || value || '';
   return value || '';
@@ -3351,15 +3624,20 @@ function buildAPIUserMessage(videoIdx) {
   const p2 = ensurePhase2();
   const custom = p2.custom || {};
   const commitment = p2.commitmentDeclaration || buildCommitmentDeclaration();
+  const postedLabel = formatMultiValue(p2.postedSelections && p2.postedSelections.length ? p2.postedSelections : state.posted, historyLabels, ' ');
+  const blockerLabel = formatMultiValue(p2.blockers && p2.blockers.length ? p2.blockers : state.blocker, blockerLabels, ' ');
+  const directionLabel = p2.storyDirections && p2.storyDirections.length
+    ? p2.storyDirections.join(', ')
+    : (p2.storyDirection || '');
   const onboardingLines = SISPromptEngine.buildOnboardingLines({
     name: state.name || '(not provided)',
-    postingExperience: historyLabels[state.posted] || (state.posted === 'no' ? 'No, never' : state.posted || '(not provided)'),
+    postingExperience: postedLabel || (state.posted === 'no' ? 'No, never' : state.posted || '(not provided)'),
     postingHistory: state.history ? (historyLabels[state.history] || state.history) : '',
-    blocker: state.blocker ? (blockerLabels[state.blocker] || state.blocker) : '',
+    blocker: blockerLabel,
     customBlocker: custom.blocker || '',
     businessStage: state.business ? (businessLabels[state.business] || state.business) : '',
     contentIntent: p2.contentIntentTitle || p2.contentIntent || '',
-    storyDirection: p2.storyDirection || '',
+    storyDirection: directionLabel,
     storyDiscoveryMode: p2.storyDiscoveryMode || '',
     contextMode: p2.contentMode === 'extended' ? 'Extended' : 'Simple',
     audienceContext: p2.audienceContext || '',
@@ -6078,6 +6356,8 @@ function _doRerunOnboarding() {
   state.mvoQ2 = null; state.mvoQ3 = null; state.mvoQ4 = null;
   state.topicFreewrite = ''; state.posted = null;
   resetPhase2();
+  renderStoryDirectionCards();
+  renderPostedCards();
   saveProgress();
   ensureFullOnboardingOrder();
   currentIndex = screenOrder.indexOf('screen-1');
@@ -7125,8 +7405,9 @@ function autoPopulateMvoQ2FromOnboarding() {
       before_full: 'I used to have a rhythm. Something broke it and I just never came back. It has been sitting in the back of my mind ever since, this thing I know I let slip away.'
     }
   };
-  if (state.blocker && blockerMap[state.blocker]) {
-    state.mvoQ2 = blockerMap[state.blocker];
+  const primaryBlocker = (ensurePhase2().blockers && ensurePhase2().blockers[0]) || String(state.blocker || '').split(',').map(v => v.trim()).filter(Boolean)[0] || '';
+  if (primaryBlocker && blockerMap[primaryBlocker]) {
+    state.mvoQ2 = blockerMap[primaryBlocker];
     mvoQ2Skipped = true;
   } else if (state.history && historyMap[state.history]) {
     state.mvoQ2 = historyMap[state.history];
@@ -7394,7 +7675,7 @@ function compileMvoBeats() {
     if (sv.v0p2) q4 = Object.assign({}, q4, {crack_full: sv.v0p2});
   }
   if (level === 1) {
-    const isComeback = state.posted === 'consistent' || state.history === 'was';
+    const isComeback = String(state.posted || '').split(',').includes('consistent') || state.history === 'was';
     const hookText = isComeback
       ? 'Hey, I\'m ' + name + '. I\'m back. And I want to be honest with you about the fact that I was here before — and I stopped.'
       : 'Hey, I\'m ' + name + '. And I\'m doing something that honestly scares me a little bit.';
@@ -7721,6 +8002,8 @@ function resumeSavedWorkflow() {
         renderVideoPrompts(currentVideoIndex);
       }
     } else {
+      if (resume.screenId === 'screen-1') renderStoryDirectionCards();
+      if (resume.screenId === 'screen-3') renderPostedCards();
       if (resume.screenId === 'screen-2a') renderChoiceGrid(BLOCKER_OPTIONS, 'blocker', 'blocker-choice-grid');
       if (resume.screenId === 'screen-commit-desire') renderCommitmentCards('desire');
       if (resume.screenId === 'screen-6') renderCommitmentDeclaration();

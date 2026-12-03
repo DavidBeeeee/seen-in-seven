@@ -343,37 +343,40 @@
 <div class="screen" id="screen-1">
   <div class="q1-progress">Question 1: Finding Your Direction</div>
   <h2 class="screen-title">What feels most true about what you want to <span class="accent">make visible?</span></h2>
-  <p class="screen-sub">There is no wrong answer. This simply helps us find the right kind of seven-video story for you.</p>
+  <p class="screen-sub">Select all that apply. There is no wrong answer — this helps shape your seven-video story.</p>
   <div class="choice-grid">
-    <div class="choice-card" onclick="selectStoryDirection(this,'story')">
+    <div class="choice-card" data-value="story" onclick="toggleStoryDirection(this,'story')">
       <span class="card-emoji">🙋</span>
       <div class="card-title">I want to share my story.</div>
       <div class="card-sub">I have lived through something that might help another person feel seen.</div>
     </div>
-    <div class="choice-card" onclick="selectStoryDirection(this,'expertise')">
+    <div class="choice-card" data-value="expertise" onclick="toggleStoryDirection(this,'expertise')">
       <span class="card-emoji">🎯</span>
       <div class="card-title">I want to share what I know.</div>
       <div class="card-sub">Experience has taught me something useful that more people should understand.</div>
     </div>
-    <div class="choice-card" onclick="selectStoryDirection(this,'chapter')">
+    <div class="choice-card" data-value="chapter" onclick="toggleStoryDirection(this,'chapter')">
       <span class="card-emoji">🛤️</span>
       <div class="card-title">I am living a chapter right now.</div>
       <div class="card-sub">I want to document something real as it is happening.</div>
     </div>
-    <div class="choice-card" onclick="selectStoryDirection(this,'voice')">
+    <div class="choice-card" data-value="voice" onclick="toggleStoryDirection(this,'voice')">
       <span class="card-emoji">🧭</span>
       <div class="card-title">I want to find my voice as I go.</div>
       <div class="card-sub">I know I have something in me. I want help bringing it into focus.</div>
     </div>
   </div>
-  <div class="btn-row"><button class="btn-back" onclick="goBack()">Back</button></div>
+  <div class="btn-row">
+    <button class="btn-primary" id="story-direction-continue-btn" onclick="continueStoryDirection()" disabled>Continue →</button>
+    <button class="btn-back" onclick="goBack()">Back</button>
+  </div>
 </div>
 
 <!-- ══ S3 THE FRICTION ══ -->
 <div class="screen" id="screen-2a">
   <div class="q1-progress">Question 3: What Has Been Hard</div>
-  <h2 class="screen-title">What's the main thing holding you back from <span class="accent">posting regularly?</span></h2>
-  <p class="screen-sub">Pick the closest answer, or scroll down and use your own words if none of these quite fit.</p>
+  <h2 class="screen-title">What's holding you back from <span class="accent">posting regularly?</span></h2>
+  <p class="screen-sub">Pick all that apply, or scroll down and add your own words too.</p>
   <div class="choice-grid" id="blocker-choice-grid"></div>
   <div class="scroll-feature-cue">Keep scrolling for the new feature ↓</div>
   <div class="choice-custom first-custom-feature">
@@ -384,23 +387,29 @@
     </div>
     <div class="choice-custom-title">If nothing above is quite how you feel, just say it.</div>
     <textarea class="text-input" id="blocker-custom" rows="3" maxlength="1000" placeholder="What's actually making this hard?" oninput="setCustomAnswer('blocker', this.value)"></textarea>
-    <div class="btn-row"><button class="btn-secondary" onclick="useCustomRouteAnswer('blocker','custom')">Use My Words</button></div>
+    <div class="btn-row"><button class="btn-secondary" onclick="continueBlocker()">Continue with My Words →</button></div>
   </div>
-  <div class="btn-row"><button class="btn-back" onclick="goBack()">Back</button></div>
+  <div class="btn-row">
+    <button class="btn-primary" id="blocker-continue-btn" onclick="continueBlocker()" disabled>Continue →</button>
+    <button class="btn-back" onclick="goBack()">Back</button>
+  </div>
 </div>
 
 <!-- ══ S2 POSTING EXPERIENCE ══ -->
 <div class="screen" id="screen-3">
   <div class="q1-progress">Question 2: Your Starting Point</div>
   <h2 class="screen-title">Have you ever posted a <span class="accent">short-form video</span> online?</h2>
-  <p class="screen-sub">TikTok, Reels, Shorts... anything counts. Even if you deleted it the next day.</p>
+  <p class="screen-sub">Select all that apply. TikTok, Reels, Shorts... anything counts, even if you deleted it the next day.</p>
   <div class="choice-grid">
-    <div class="choice-card" onclick="autoAdvance(this,'posted','no')"><span class="card-emoji">🫣</span><div class="card-title">No, never.</div><div class="card-sub">I have not put myself out there yet.</div></div>
-    <div class="choice-card" onclick="autoAdvance(this,'posted','few')"><span class="card-emoji">📱</span><div class="card-title">Yes, a few times.</div><div class="card-sub">I tried it, but it did not become a habit.</div></div>
-    <div class="choice-card" onclick="autoAdvance(this,'posted','felloff')"><span class="card-emoji">🔄</span><div class="card-title">Yes, but I fell off.</div><div class="card-sub">Life happened, or nerves happened.</div></div>
-    <div class="choice-card" onclick="autoAdvance(this,'posted','consistent')"><span class="card-emoji">🔥</span><div class="card-title">Yes, consistently before.</div><div class="card-sub">I know what posting feels like. I want this time to be different.</div></div>
+    <div class="choice-card" data-value="no" onclick="togglePostedOption(this,'no')"><span class="card-emoji">🫣</span><div class="card-title">No, never.</div><div class="card-sub">I have not put myself out there yet.</div></div>
+    <div class="choice-card" data-value="few" onclick="togglePostedOption(this,'few')"><span class="card-emoji">📱</span><div class="card-title">Yes, a few times.</div><div class="card-sub">I tried it, but it did not become a habit.</div></div>
+    <div class="choice-card" data-value="felloff" onclick="togglePostedOption(this,'felloff')"><span class="card-emoji">🔄</span><div class="card-title">Yes, but I fell off.</div><div class="card-sub">Life happened, or nerves happened.</div></div>
+    <div class="choice-card" data-value="consistent" onclick="togglePostedOption(this,'consistent')"><span class="card-emoji">🔥</span><div class="card-title">Yes, consistently before.</div><div class="card-sub">I know what posting feels like. I want this time to be different.</div></div>
   </div>
-  <div class="btn-row"><button class="btn-back" onclick="goBack()">Back</button></div>
+  <div class="btn-row">
+    <button class="btn-primary" id="posted-continue-btn" onclick="continuePosted()" disabled>Continue →</button>
+    <button class="btn-back" onclick="goBack()">Back</button>
+  </div>
 </div>
 
 <!-- ══ LEGACY CONTENT INTENT ══ -->
@@ -503,9 +512,12 @@
 <div class="screen" id="screen-commit-desire">
   <div class="q1-progress">Question 4: What You Want This To Change</div>
   <h2 class="screen-title">What would you love for these <span class="accent">7 videos</span> to do for you?</h2>
-  <p class="screen-sub">Not the strategy answer that just 'sounds' good. The thing in your life you'd finally have if this actually worked the way you hoped it would.</p>
+  <p class="screen-sub">Select all that apply, or add your own words below. Not the strategy answer that just 'sounds' good — the thing in your life you'd finally have if this worked the way you hoped.</p>
   <div class="choice-grid" id="commit-desire-grid"></div>
-  <div class="btn-row"><button class="btn-back" onclick="goBack()">Back</button></div>
+  <div class="btn-row">
+    <button class="btn-primary" id="commit-desire-continue-btn" onclick="continueCommitment('desire')" disabled>Continue →</button>
+    <button class="btn-back" onclick="goBack()">Back</button>
+  </div>
 </div>
 
 <!-- ══ S-RECAP ══ -->
