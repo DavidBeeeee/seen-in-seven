@@ -485,7 +485,7 @@ CONCLUSION guidance: (20–35 words) open with a sentence that grows out of the 
 CTA guidance: (25–45 words) continue from the conclusion into a follow request. Name the "7 Video Challenge," "7 videos," or "7-video series" so the viewer knows this is a deliberate series. The reason to follow is that the next video shows the person and history underneath this decision.
 HOOK guidance: Written by the Hook Studio once the story is settled. This hook speaks to a viewer who keeps meaning to begin work that matters and has not.
 
-TONE: Elyse Myers nervous voice memo to a friend: warm, slightly embarrassed, self-interrupting mid-thought, sounding like she just hit record in the car before talking herself out of it. (Bon Iver, "Skinny Love": acoustic, raw, voice cracking slightly.)
+TONE: Elyse Myers nervous voice memo to a friend (delivery rhythm only; never write a literal scene about recording a voice memo or sitting alone at a desk at midnight): warm, slightly embarrassed, self-interrupting mid-thought, sounding like she just hit record in the car before talking herself out of it. (Bon Iver, "Skinny Love": acoustic, raw, voice cracking slightly.)
 
 WHAT BELONGS TO LATER VIDEOS: their history (Video 2), what they learned (Videos 3 and 6), and how this turns out (Video 7).
 
@@ -814,7 +814,7 @@ THE PSYCHOLOGY, IN ORDER:
 3. Trust Layer (the declaration, then how they talk): what they cannot stop thinking about. Expertise shows through passion.
 4. Empathy Lock (first line of the MEAT): the gap between what they know and who knows they know it, in their own words. This is the "wait, are you me?" line and the most important line in the script.
 5. Why Now, then Who.
-6. Tension landing (CONCLUSION): they have something real to say, and staying invisible has stopped being neutral.
+6. Tension landing (CONCLUSION): they have something real to say, and staying quiet now costs more than showing up imperfectly (say this in the speaker's own plain words, never a slogan like "staying invisible has stopped being neutral").
 
 THE DECLARATION (inserted by the app, read-only):
 The app inserts the speaker's name introduction and challenge declaration between [OPEN LOOP] and [MEAT]. Treat it as heard by the viewer. Leave the name, the introduction, and the challenge announcement to the declaration. The first sentence of the MEAT picks up where the declaration's last words leave off, so the viewer hears one person still talking, never a new start. The viewer hears: [HOOK] → [OPEN LOOP] → declaration → [MEAT] → [CONCLUSION] → [CTA].
@@ -831,7 +831,7 @@ CONCLUSION guidance: (20–35 words) open with a sentence that grows out of the 
 CTA guidance: (25–45 words) continue from the conclusion into a follow request. Name the "7 Video Challenge," "7 videos," or "7-video series." The reason to follow is that the next video shows the path that formed what they know.
 HOOK guidance: Written by the Hook Studio once the story is settled. This hook speaks to a viewer who is good at their work and unseen for it.
 
-TONE: Elyse Myers nervous voice memo to a friend, with quiet competence underneath: self-interrupting and starting mid-thought, honest and slightly embarrassed about hitting record despite knowing their craft cold. (The National, "I Need My Girl": low-key, every word weighed.)
+TONE: Elyse Myers nervous voice memo to a friend, with quiet competence underneath (delivery rhythm only; never write a literal scene about recording a voice memo or sitting alone at a desk at midnight): self-interrupting and starting mid-thought, honest and slightly embarrassed about hitting record despite knowing their craft cold. (The National, "I Need My Girl": low-key, every word weighed.)
 
 WHAT BELONGS TO LATER VIDEOS: how they came to know what they know (Video 2), what they have learned (Videos 3 and 6), and their way of working. This video makes a viewer curious about the person.
 
