@@ -215,7 +215,7 @@ const viBlock = vaultJs.slice(vaultJs.indexOf('/* ── Interactive Book Reader
 assert.ok(viBlock.length > 1000, 'interactive reader present');
 assert.ok(!/innerHTML/.test(viBlock), 'interactive content is built from text nodes, never innerHTML');
 assert.ok(viBlock.includes("if (!viBook || viBook.admin_preview) return;"), 'admin preview never saves answers');
-assert.ok(/a\.href = close\.button_url/.test(viBlock) && viBlock.includes("/^https:\\/\\//.test(close.button_url || '')"), 'the closing button only links to https');
+assert.ok(/a\.href = exit\.url/.test(viBlock) && viBlock.includes("exit.url === '/vault?tab=books' || /^https:\\/\\//.test(exit.url || '')"), 'closing button is limited to the fixed shelf route or an HTTPS destination');
 assert.ok(hubPageSrc.includes("sb.rpc('claim_solution_vault_book', { p_code: claimCode })") && hubPageSrc.indexOf('claim_solution_vault_book') < hubPageSrc.indexOf("sb.rpc('has_vault_access')"), 'a claim link adds the book before the Vault access check');
 assert.ok(safeNext.test('/vault?claim=0123456789abcdef0123456789abcdef'), 'a claim link survives sign-in');
 assert.ok(adminJs.includes("rpc('admin_save_interactive_content', { p_book_slug: viEdit.slug, p_content: viEdit.content })"), 'admin saves interactive content through the validating function');
