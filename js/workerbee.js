@@ -435,7 +435,18 @@ function renderReportPeriod(label, period, reportDate, defaultOpen = true, run =
   if (handedOff) {
     const receipt = document.createElement('p');
     receipt.className = 'report-handoff';
-    receipt.textContent = `${run.orderId || 'Work order unavailable'} · commit ${run.commit || run.endCommit || 'unavailable'}`;
+    const desk = run.productionReceipt;
+    if (desk?.status === 'ready-for-review' && /^https:\/\/docs\.google\.com\/document\/d\/[A-Za-z0-9_-]+\/edit$/.test(desk.deskUrl || '')) {
+      receipt.textContent = `Verified delivery · ${formatDateTime(desk.receiptAt)} · `;
+      const link = document.createElement('a');
+      link.href = desk.deskUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open private Production Desk';
+      receipt.append(link);
+    } else {
+      receipt.textContent = `${run.orderId || 'Work order unavailable'} · commit ${run.commit || run.endCommit || 'unavailable'}`;
+    }
     card.append(receipt);
   }
   if (period && period.summary) {
@@ -505,7 +516,7 @@ function renderReportPeriod(label, period, reportDate, defaultOpen = true, run =
   // the half David actually asked for: he can read tonight's plan before
   // tonight runs it, in English, instead of decoding Board ids at the point
   // where correcting it is still cheap.
-  if (label === 'CoworkCoffee · 7 a.m.') {
+  if (label === 'CoworkCoffee · 7 a.m.' || label === 'AG Morning · 7 a.m.') {
     const walkthroughs = todaysWalkthroughs(reportDate);
     if (walkthroughs.length) card.append(walkthroughButton(walkthroughs));
   }
@@ -675,9 +686,10 @@ function renderDailyReport() {
     heading.append(label, stamp);
     const grid = document.createElement('div');
     grid.className = 'daily-report-grid';
+    const productionDeskEra = String(reportDate || '') >= '2026-12-02';
     grid.append(
-      renderLane('CoworkCoffee · 7 a.m.', 'morning'),
-      renderLane('AgLiftoff · 10 a.m.', 'lateMorning', 'late_morning'),
+      renderLane(productionDeskEra ? 'AG Morning · 7 a.m.' : 'CoworkCoffee · 7 a.m.', 'morning'),
+      renderLane(productionDeskEra ? 'ClaudeDesk · 10 a.m.' : 'AgLiftoff · 10 a.m.', 'lateMorning', 'late_morning'),
       ...(shown('kimi') ? [renderLane('KimiLunch · 1 p.m.', 'kimi')] : []),
       renderLane('CodexTeaTime · 3 p.m.', 'afternoon'),
       renderReportPeriod('Moltbook', record.metadata.moltbook, reportDate, fold('Moltbook'), runForReportLane(reportDate, 'moltbook')),

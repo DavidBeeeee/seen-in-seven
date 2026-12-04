@@ -18,21 +18,31 @@ console.log('Current plan selection: retired excluded, republications deduplicat
 // Exercise the real report renderer with a tiny DOM, not a source-text assertion.
 const renderCode = source.slice(source.indexOf('function renderDailyReport()'), source.indexOf('\nfunction renderHealth()'));
 const node = () => ({ children: [], append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; } });
-for (const kimi of [undefined, { status: 'built-awaiting-integration', summary: 'The build awaits its database step.' }]) {
+for (const [date, kimi] of [
+  ['2026-10-23', undefined],
+  ['2026-12-01', undefined],
+  ['2026-12-02', { status: 'built-awaiting-integration', summary: 'The build awaits its database step.' }],
+  ['2026-12-04', undefined],
+]) {
   const elements = new Map();
   const lanes = [];
-  const render = new Function('el','dailyReportUpdates','reportDayLabel','formatDate','document','renderReportPeriod', renderCode + '; return renderDailyReport;')(
+  const receipt = { status: 'ready-for-review', summary: 'Production Desk receipt verified.' };
+  const render = new Function('el','dailyReportUpdates','reportDayLabel','formatDate','document','renderReportPeriod','hasPeriodContent','runForReportLane', renderCode + '; return renderDailyReport;')(
     id => { if (!elements.has(id)) elements.set(id, node()); return elements.get(id); },
-    () => [{ metadata: { report_date: '2026-10-23', morning: { status: 'completed', updatedAt: '2026-10-23T12:00Z' }, kimi } }],
+    () => [{ metadata: { report_date: date, morning: { status: 'completed', updatedAt: date + 'T12:00Z' }, late_morning: receipt, kimi } }],
     date => date, date => date, { createElement: node },
-    (label, period) => { lanes.push({ label, period }); return node(); }
+    (label, period) => { lanes.push({ label, period }); return node(); }, Boolean, () => null
   );
   render();
   assert.equal(lanes.length, 6);
+  assert.equal(lanes[0].label, date >= '2026-12-02' ? 'AG Morning · 7 a.m.' : 'CoworkCoffee · 7 a.m.');
+  assert.equal(lanes[1].label, date >= '2026-12-02' ? 'ClaudeDesk · 10 a.m.' : 'AgLiftoff · 10 a.m.');
+  assert.equal(lanes[1].period, receipt);
   assert.equal(lanes[2].label, 'KimiLunch · 1 p.m.');
   assert.equal(lanes[2].period, kimi);
   assert.equal(lanes[3].label, 'CodexTeaTime · 3 p.m.');
 }
+assert.match(source, /label === 'CoworkCoffee · 7 a.m.' \|\| label === 'AG Morning · 7 a.m.'/);
 const statusCode = source.slice(source.indexOf('function statusLabel('), source.indexOf('\nfunction healthUpdate()'));
 const label = new Function(statusCode + '; return statusLabel;')();
 assert.equal(label('built-awaiting-integration'), 'Built, awaiting integration');
