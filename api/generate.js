@@ -490,6 +490,58 @@ export function addWriterContract(preparedContext, video) {
     .join('\n\n');
 }
 
+export const WHOLE_SCRIPT_CLARITY_SYSTEM = `You are the final spoken-clarity editor for SeenInSeven. The assembled script (and the read-only declaration on Video 1) is placed in front of you in the exact order the viewer will hear it. Read it aloud from first word to last word.
+
+Fix ONLY real spoken-clarity problems:
+- Redundancy across sections: when Hook, Open Loop, Meat, Conclusion, or CTA repeat the same thought or wording, tighten so each section makes its own distinct move.
+- Seams and contradictions: smooth jarring transitions (such as the Opening Declaration into [MEAT] on Video 1, or an Open Loop contradicting [MEAT]).
+- Robotic phrasing: fix clunky word-swap artifacts (like doubled words or stiff abstractions) into plain spoken English, with zero em dashes and zero false-balance constructions ("not X, it's Y").
+- Cold-viewer confusion: clarify dangling pronouns or unexplained references.
+
+Preserve everything else:
+- Return exactly [HOOK], [OPEN LOOP], [MEAT], [CONCLUSION], and [CTA] in order, and nothing else.
+- Keep every real fact, person, place, and concrete scene intact; never invent new facts, props, or credentials, never spoil the Conclusion inside [HOOK] or [OPEN LOOP], keep [OPEN LOOP] between 25 and 50 words with fresh wording (not copying [MEAT]), keep [CTA]'s follow request and single "because" placed after follow (and Video 7's final-video / go-back close), and avoid every BANNED TERM.
+- Leave clean lines untouched.`;
+
+export async function polishWholeScriptForClarity({ script, systemPrompt, userMessage = '', level, video, callModelFn = callModel }) {
+  const original = parseSections(script);
+  if (!original) return script;
+  const originalMeatWords = (String(original.MEAT || '').match(/\b[\w’'-]+\b/g) || []).length;
+  const declarationMatch = Number(video) === 1
+    ? String(userMessage || '').match(/^\d+\.\s+Opening declaration \(read-only\):\s*(.+)$/mi)
+    : null;
+  const declarationLine = declarationMatch ? declarationMatch[1].trim() : '';
+  const bannedBlock = extractTaggedSection(String(systemPrompt || ''), 'banned_words');
+  const request = [
+    'LEVEL: ' + Number(level || 1),
+    'VIDEO: ' + Number(video || 1),
+    bannedBlock ? '\nBANNED TERMS (never use):\n' + bannedBlock : '',
+    declarationLine ? '\nREAD-ONLY DECLARATION HEARD BETWEEN [OPEN LOOP] AND [MEAT] (do not output this header; make [MEAT] pick up naturally from its final words):\n' + declarationLine : '',
+    '\nASSEMBLED SCRIPT TO READ ALOUD AND POLISH:\n' + String(script || '').trim()
+  ].filter(Boolean).join('\n');
+
+  try {
+    const reply = String(await callModelFn(WHOLE_SCRIPT_CLARITY_SYSTEM, request, 0.25, 1600) || '').trim();
+    const polished = parseSections(reply);
+    if (!polished) return script;
+    const missingSection = ['HOOK', 'OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA'].some(key => !String(polished[key] || '').trim());
+    if (missingSection) return script;
+    const polishedMeatWords = (String(polished.MEAT || '').match(/\b[\w’'-]+\b/g) || []).length;
+    if (originalMeatWords >= 40 && polishedMeatWords < Math.floor(originalMeatWords * 0.65)) {
+      console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, reason: 'MEAT shortened below 65%' }));
+      return script;
+    }
+    const composed = composeSections(polished);
+    const validation = validateOutput(composed, video, level, userMessage, systemPrompt);
+    if (validation.valid) return composed;
+    console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, issues: validation.issues }));
+    return script;
+  } catch (error) {
+    console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, error: String(error && error.message || error) }));
+    return script;
+  }
+}
+
 // Phase 4, 2026-11-21, second pass. Taking the member's direction away from the writer is what
 // broke continuity in the first Phase 4 run: Phase 3, which kept it, held "my niece's wedding"
 // across the series, and the Phase 4 writer, with only one video's sheet, invented "my wedding"
@@ -1037,6 +1089,15 @@ async function generateScript(input, prompt) {
   let status = 'failed';
   try {
     const result = await generateScriptCore(input, prompt, timings);
+    const systemPrompt = buildSystemPrompt(prompt.prompt, input.level, input.video);
+    result.content = await measureStage(timings, 'clarity-polish', () => polishWholeScriptForClarity({
+      script: result.content,
+      systemPrompt,
+      userMessage: input.userContext,
+      level: input.level,
+      video: input.video,
+      callModelFn: callModel
+    }));
     status = 'completed';
     return result;
   } finally {

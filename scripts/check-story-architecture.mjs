@@ -30,7 +30,8 @@ import {
   VIDEO_SEVEN_RETURN_HEADINGS,
   VIDEO_SEVEN_RETURN_SYSTEM,
   normalizeVideoSevenReturnPacket,
-  videoSevenReturnPacketIssues
+  videoSevenReturnPacketIssues,
+  polishWholeScriptForClarity
 } from '../api/generate.js';
 
 function assert(condition, message) {
@@ -1310,5 +1311,76 @@ console.log('Phase 8 checks: slim AI prompt intake, RAW STORY FACTS for older ma
     repeatedHookCta.issues.some(i => i.includes('CTA repeats a phrase from HOOK')),
     'validateOutput must flag 5-word Hook phrases repeated inside CTA.'
   );
+  {
+    const clarityOriginal = `[HOOK]
+Have you ever erased a note three times before sharing it with anyone?
+
+[OPEN LOOP]
+I spent years keeping my honest drafts hidden inside a locked folder on my desktop because looking unfinished scared me more than staying invisible ever did. So why did posting one rough take change my mind?
+
+[MEAT]
+Last Tuesday morning I stood in my kitchen holding a warm mug while trying to record one honest paragraph for friends who keep asking how I started writing. My sister walked past the counter and asked why I kept deleting every draft after the first ten seconds, when she had already heard me tell that exact story over dinner three nights earlier. Hearing her put it that way finally cut through my excuses cleanly and made every fear of sounding rough feel small.
+
+[CONCLUSION]
+Standing there beside the stove made me realize hiding rough drafts cost more than stumbling on camera ever could.
+
+[CTA]
+If waiting until you feel fearless has kept your best stories locked away, follow along with this 7 Video Challenge because the next video shows where my habit of hiding first started.`;
+
+    const clarityAccepted = `[HOOK]
+Have you ever deleted a message three times before hitting send on a single honest thought?
+
+[OPEN LOOP]
+I kept my honest drafts locked inside a private folder on my laptop because looking unfinished scared me far more than staying unseen ever did. So why did publishing one rough take change how I saw my work?
+
+[MEAT]
+Last Tuesday morning I stood in my kitchen holding a warm mug while trying to record one honest paragraph for friends who keep asking how I started writing. My sister walked past the counter and asked why I kept deleting every take after ten seconds, when she had already heard me tell that exact story at dinner three nights earlier. Hearing her put it plainly cut right through my excuses and made sounding unfinished feel completely manageable.
+
+[CONCLUSION]
+Standing beside the stove made clear that hiding rough work cost me more than stumbling on camera ever could.
+
+[CTA]
+If waiting to feel fearless has kept your own work hidden away, follow along with this 7 Video Challenge because the next video traces where that quiet habit began.`;
+
+    const acceptedResult = await polishWholeScriptForClarity({
+      script: clarityOriginal,
+      systemPrompt: promptText,
+      userMessage: '',
+      level: 1,
+      video: 1,
+      callModelFn: async () => clarityAccepted
+    });
+    assert(acceptedResult === clarityAccepted, 'polishWholeScriptForClarity must accept a clean validated script.');
+
+    const bannedResult = await polishWholeScriptForClarity({
+      script: clarityOriginal,
+      systemPrompt: promptText,
+      userMessage: '',
+      level: 1,
+      video: 1,
+      callModelFn: async () => clarityAccepted.replace('a single honest thought', 'something simple')
+    });
+    assert(bannedResult === clarityOriginal, 'polishWholeScriptForClarity must fall back to original when a banned word appears.');
+
+    const guttedResult = await polishWholeScriptForClarity({
+      script: clarityOriginal,
+      systemPrompt: promptText,
+      userMessage: '',
+      level: 1,
+      video: 1,
+      callModelFn: async () => clarityAccepted.replace(/Last Tuesday[\s\S]*?completely manageable\./, 'I stood in my kitchen trying to record.')
+    });
+    assert(guttedResult === clarityOriginal, 'polishWholeScriptForClarity must fall back to original when MEAT is gutted.');
+
+    const emDashResult = await polishWholeScriptForClarity({
+      script: clarityOriginal,
+      systemPrompt: promptText,
+      userMessage: '',
+      level: 1,
+      video: 1,
+      callModelFn: async () => clarityAccepted.replace('cut right through', 'cut \u2014 right through')
+    });
+    assert(emDashResult === clarityOriginal, 'polishWholeScriptForClarity must fall back to original when an em dash appears.');
+  }
 }
-console.log('Phase 11 hardening checks: 5-word Hook copy, 6-word Open Loop copy, vague stand-in rejection, CTA-echo guard, false-balance patterns, and CTA "because" placement hold.');
+console.log('Phase 11 hardening checks: 5-word Hook copy, 6-word Open Loop copy, vague stand-in rejection, CTA-echo guard, false-balance patterns, CTA "because" placement, and clarity-polish pass hold.');
