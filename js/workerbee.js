@@ -846,6 +846,7 @@ function renderDashboard() {
   renderHealth();
   renderGrade();
   renderDailyReport();
+  renderDashboardRunReview();
   renderJournal();
   icons();
 }
@@ -1116,10 +1117,32 @@ function statCard(label, value, note) {
   return card;
 }
 
-function renderRunReview(feed) {
-  const panel = el('run-review-panel');
-  const list = el('run-review-list');
-  const note = el('run-review-note');
+function isArchivedReview(run) {
+  return ['retired-superseded', 'shipped-archived', 'aged-archived'].includes(run.reviewQueue);
+}
+
+function renderDashboardRunReview() {
+  const report = el('daily-report');
+  if (!report) return;
+  let panel = el('dashboard-run-review');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'dashboard-run-review';
+    panel.className = 'card analytics-trend';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Lane reviews';
+    const note = document.createElement('p');
+    note.id = 'dashboard-run-review-note';
+    const list = document.createElement('div');
+    list.id = 'dashboard-run-review-list';
+    list.className = 'run-review-list';
+    panel.append(heading, note, list);
+    report.after(panel);
+  }
+  renderRunReview(runStatusFeed(), panel, el('dashboard-run-review-list'), el('dashboard-run-review-note'));
+}
+
+function renderRunReview(feed, panel = el('run-review-panel'), list = el('run-review-list'), note = el('run-review-note')) {
   if (!panel || !list || !note) return;
   panel.hidden = !feed.since;
   list.replaceChildren();
@@ -1128,12 +1151,11 @@ function renderRunReview(feed) {
     return;
   }
   const waiting = feed.runs.filter(run => run.status === 'handed-off');
-  note.textContent = `${waiting.length} handed-off run${waiting.length === 1 ? '' : 's'} since ${formatDate(feed.since)}. Delivered, pending review; counted separately from failed and completed.`;
-  if (!waiting.length) {
-    list.append(empty('No lane run is waiting on review in this reporting window.'));
-    return;
-  }
-  waiting.slice().reverse().forEach(run => {
+  const active = waiting.filter(run => !isArchivedReview(run));
+  const archived = waiting.filter(isArchivedReview);
+  note.textContent = `${active.length} waiting on review · ${archived.length} archived. Archived handoffs are not counted as completed.`;
+  if (!active.length) list.append(empty('No lane run is waiting on review in this reporting window.'));
+  const renderCard = run => {
     const card = document.createElement('article');
     card.className = 'run-review-item handed-off';
     card.dataset.runStatus = run.status;
@@ -1142,7 +1164,11 @@ function renderRunReview(feed) {
     title.textContent = laneName(run.lane);
     const status = document.createElement('p');
     status.className = 'run-review-status';
-    status.textContent = `Waiting on review by ${laneName(run.reviewLane)}`;
+    status.textContent = run.reviewQueue === 'retired-superseded' ? 'Superseded · archived'
+      : run.reviewQueue === 'shipped-archived' ? 'Delivery merged · no receiving verdict recorded'
+      : run.reviewQueue === 'aged-archived' ? 'Historical handoff · no receiving verdict recorded'
+      : run.reviewQueue === 'aged-needs-triage' ? `Older handoff needs review by ${laneName(run.reviewLane)}`
+      : `Waiting on review by ${laneName(run.reviewLane)}`;
     const receipt = document.createElement('p');
     receipt.className = 'run-review-commit';
     receipt.textContent = `${run.orderId || 'Work order unavailable'} · commit ${run.commit || run.endCommit || 'unavailable'}`;
@@ -1153,8 +1179,16 @@ function renderRunReview(feed) {
       time.textContent = `Handed off ${formatDateTime(run.finishedAt)}`;
       card.append(time);
     }
-    list.append(card);
-  });
+    return card;
+  };
+  list.append(...active.slice().reverse().map(renderCard));
+  if (archived.length) {
+    const drawer = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `Archive (${archived.length})`;
+    drawer.append(summary, ...archived.slice().reverse().map(renderCard));
+    list.append(drawer);
+  }
 }
 
 function shortAnalyticsLabel(label) {
@@ -1255,13 +1289,13 @@ function renderAnalytics() {
   const runCounts = { completed: 0, handedOff: 0, failed: 0 };
   for (const run of runFeed.runs) {
     if (run.status === 'completed') runCounts.completed += 1;
-    else if (run.status === 'handed-off') runCounts.handedOff += 1;
+    else if (run.status === 'handed-off' && !isArchivedReview(run)) runCounts.handedOff += 1;
     else if (run.status === 'failed') runCounts.failed += 1;
   }
   if (runFeed.since) {
     cards.append(
       statCard('Completed lane runs', runCounts.completed, `Since ${formatDate(runFeed.since)}; handed-off runs are excluded.`),
-      statCard('Waiting on review', runCounts.handedOff, `Handed off since ${formatDate(runFeed.since)}; neither failed nor completed.`),
+      statCard('Waiting on review', runCounts.handedOff, 'Pending reviews only; archived handoffs are listed below.'),
       statCard('Failed lane runs', runCounts.failed, `Since ${formatDate(runFeed.since)}; handed-off runs are excluded.`),
     );
   }
