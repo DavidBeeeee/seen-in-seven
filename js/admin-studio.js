@@ -207,6 +207,8 @@ async function loadStudioAdmin() {
     tableSafe('catalog', 'studio_catalog_settings', 'app_key,catalog_mode,updated_at'),
     tableSafe('books', 'solution_vault_books', 'id,slug,title,subtitle,description,format,status,cover_url,content_path,content_version,page_count,file_size_bytes,sha256,download_enabled,previous_content_path,interactive,updated_at,created_at'),
     tableSafe('bookGrants', 'solution_vault_book_grants', 'id,user_id,book_id,grant_kind,source_kind,source_ref,status,expires_at,granted_at,revoked_at'),
+    tableSafe('courses', 'solution_vault_courses', 'id,slug,title,status'),
+    tableSafe('courseGrants', 'solution_vault_course_grants', 'id,user_id,course_id,grant_kind,source_kind,source_ref,status,expires_at'),
     rpcSafe('networkEntries', 'admin_get_network_directory')
   ]);
   const loaded = Object.fromEntries(results.map(result => [result.name, result]));
@@ -222,6 +224,8 @@ async function loadStudioAdmin() {
   studioAdminState.catalog = loaded.catalog.data;
   studioAdminState.books = loaded.books ? loaded.books.data : [];
   studioAdminState.bookGrants = loaded.bookGrants ? loaded.bookGrants.data : [];
+  studioAdminState.courses = loaded.courses.data;
+  studioAdminState.courseGrants = loaded.courseGrants.data;
   studioAdminState.networkEntries = loadNetworkEntriesForAdmin(loaded.networkEntries ? loaded.networkEntries.data : [], Boolean(loaded.networkEntries && !loaded.networkEntries.error && Array.isArray(loaded.networkEntries.data)));
   studioAdminState.errors = Object.fromEntries(results.filter(result => result.error && result.name !== 'networkEntries').map(result => [result.name, result.error]));
   studioAdminState.rows = buildCustomerRows();
@@ -926,6 +930,24 @@ function customerBookSection(row) {
   }).join('');
 }
 
+function customerCourseSection(row) {
+  const unavailable = studioAdminState.errors.courses || studioAdminState.errors.courseGrants;
+  if (unavailable) return '<p>Classroom access could not load: ' + escapeHtml(unavailable) + '</p>';
+  const courses = (studioAdminState.courses || []).filter(c => c.status === 'published');
+  if (!courses.length) return '<p>No published courses are available to grant.</p>';
+  return courses.map(course => {
+    const grants = (studioAdminState.courseGrants || []).filter(g => g.user_id === row.user.id &&
+      g.course_id === course.id && g.status === 'active' && (!g.expires_at || Date.parse(g.expires_at) > Date.now()));
+    const manualGift = grants.some(g => g.source_kind === 'admin' && g.source_ref === 'admin:manual');
+    const action = manualGift || !row.user.email ? '' :
+      '<div class="drawer-actions"><button class="secondary-button" type="button" data-course-gift="' +
+      escapeHtml(course.slug) + '" data-customer-id="' + escapeHtml(row.user.id) + '">Give course access</button></div>';
+    return '<article class="drawer-app"><div class="drawer-app-head"><strong>' + escapeHtml(course.title) +
+      '</strong><span class="access-badge' + (grants.length ? ' active' : '') + '">' +
+      (grants.length ? 'Has this course' : 'No access') + '</span></div>' + action + '</article>';
+  }).join('');
+}
+
 function openCustomer(userId) {
   const row = studioAdminState.rows.find(item => item.user.id === userId);
   if (!row) return;
@@ -963,6 +985,9 @@ function openCustomer(userId) {
     '</section>' +
     '<section class="drawer-section"><h4>Solution Vault Books</h4>' +
       customerBookSection(row) +
+    '</section>' +
+    '<section class="drawer-section"><h4>Classroom courses</h4>' +
+      customerCourseSection(row) +
     '</section>';
   adminEl('drawer-backdrop').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1010,6 +1035,35 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     closeCustomer();
     adminEl('account-menu').hidden = true;
+  }
+});
+
+adminEl('drawer-backdrop').addEventListener('click', async event => {
+  const button = event.target.closest('[data-course-gift]');
+  if (!button || button.disabled) return;
+  const { courseGift, customerId } = button.dataset;
+  const row = studioAdminState.rows.find(item => item.user.id === customerId);
+  const course = (studioAdminState.courses || []).find(c => c.slug === courseGift && c.status === 'published');
+  if (!row?.user.email || !course) return;
+  button.disabled = true;
+  button.textContent = 'Granting...';
+  try {
+    const { data, error } = await adminSb.rpc('admin_grant_classroom_course', {
+      p_email: row.user.email, p_course_slug: course.slug, p_grant_kind: 'gift', p_source_ref: 'admin:manual'
+    });
+    if (error || data?.ok !== true || data.user_id !== customerId || data.course_slug !== course.slug) {
+      throw new Error(error?.message || 'The course grant was not confirmed for this customer.');
+    }
+    await loadStudioAdmin();
+    if (!adminEl('drawer-backdrop').hidden &&
+        adminEl('drawer-backdrop').querySelector('[data-customer-id="' + CSS.escape(customerId) + '"]')) {
+      openCustomer(customerId);
+    }
+  } catch (error) {
+    alert('Could not confirm course access: ' + error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Give course access';
   }
 });
 

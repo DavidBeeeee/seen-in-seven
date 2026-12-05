@@ -1158,6 +1158,22 @@ function closeInteractiveReader() {
   loadBooks().catch(console.error);
 }
 
+function interactiveBookExit(slug, close, location, referrer) {
+  if (slug !== 'content-lies') return { label: close.button_label, url: close.button_url };
+  const params = new URLSearchParams(location.search);
+  let fromDayOne = false;
+  try {
+    const source = new URL(referrer);
+    fromDayOne = source.origin === 'https://content.coloradomastermind.com' &&
+      source.pathname.replace(/\/$/, '') === '/day1';
+  } catch { /* no usable referrer */ }
+  const direct = params.get('book')?.toLowerCase() === slug;
+  if (direct && (params.get('from') === 'challenge' || fromDayOne)) {
+    return { label: close.button_label, url: close.button_url };
+  }
+  return { label: 'Back to Book Shelf', url: '/vault?tab=books' };
+}
+
 function renderInteractiveBook() {
   const book = viBook;
   const content = book.interactive || {};
@@ -1233,9 +1249,10 @@ function renderInteractiveBook() {
   const closeBox = viNode('div', 'vi-close');
   if (close.heading) closeBox.appendChild(viNode('p', 'vi-close-h', close.heading));
   (close.paragraphs || []).forEach(text => closeBox.appendChild(viRich(viNode('p', 'vi-close-p'), viFill(text, vars))));
-  if (close.button_label && /^https:\/\//.test(close.button_url || '')) {
-    const a = viNode('a', 'vi-btn', close.button_label);
-    a.href = close.button_url;
+  const exit = interactiveBookExit(book.slug, close, window.location, document.referrer);
+  if (exit.label && (exit.url === '/vault?tab=books' || /^https:\/\//.test(exit.url || ''))) {
+    const a = viNode('a', 'vi-btn', exit.label);
+    a.href = exit.url;
     a.rel = 'noopener';
     closeBox.appendChild(a);
   }

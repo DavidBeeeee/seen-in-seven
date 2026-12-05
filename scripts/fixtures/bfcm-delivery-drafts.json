@@ -1,0 +1,26 @@
+{
+  "A": {
+    "subject": "Your free guide is ready 😊",
+    "body": "Hey {first_name},\n\nI just unlocked {guide_title} for you, and it's waiting in your Studio right now 😊\n\nTap here to open it: {access_link}\n\nThat link signs you right in, so you don't need a password. If it ever expires, head to studio.coloradomastermind.com and request a fresh sign-in link with this same email.\n\nWhen I wrote this guide, I put down the exact steps I wish I'd had the first time I tried it 😅 Start with step one and let the rest wait its turn.\n\nHit a snag? Just reply to this email. I read every reply.\n\nTalk soon,\n\nDavid Bee"
+  },
+  "B": {
+    "subject": "{book_title} just landed in your Studio",
+    "body": "Hey {first_name},\n\n{book_title} is officially yours, and it's sitting in your Studio library 😊\n\nOpen it here: {access_link}\n\nKeep this email handy, since it's your fastest way back in. You can also sign in at studio.coloradomastermind.com with this email address whenever you want to pick up where you left off.\n\nI'd love to know which chapter hits you hardest 🤔 Reply and tell me once you've had a look.\n\nDavid Bee"
+  },
+  "C": {
+    "subject": "Your Welcome Package is unlocked 😊",
+    "body": "Hey {first_name},\n\nWelcome in! I just unlocked your Welcome Package, so you now have:\n\n{resource_list}\n\nYour whole package lives in one spot: {access_link}\n\nMy suggestion... start with {first_resource}, since it makes the rest click faster.\n\nThat link signs you in automatically. If it expires, request a new one at studio.coloradomastermind.com using this email.\n\nI'm really glad you're here 😌 If a lesson won't open or a page looks off, reply and I'll fix it myself.\n\nDavid Bee"
+  },
+  "D": {
+    "subject": "{course_title} is unlocked in your Studio 😊",
+    "body": "Hey {first_name},\n\n{course_title} is open for you right now in your Studio Classroom 😊\n\nStart here: {access_link}\n\nThat link signs you right in, no password needed. If it ever expires, go to studio.coloradomastermind.com and request a fresh sign-in link with this same email. Your lessons, books and tools all live behind that one login.\n\nEach lesson is a short video that opens from your Classroom. The videos stream through our video player, Vadoo, so if one spins, refresh the page once. Still stuck? Reply and tell me which lesson, and I'll fix it myself.\n\nMy suggestion... watch the first lesson today, even if it's the only one you get to this week. Momentum starts small 😌\n\nDavid Bee"
+  },
+  "E": {
+    "subject": "Quick question about {guide_title}",
+    "body": "Hey {first_name},\n\nTwo days ago you grabbed {guide_title}. I'm curious... which step did you start on? 🤔\n\nHit reply and tell me the number. One line is plenty.\n\nHaven't opened it yet? That's okay 😅 Here's your link again: {access_link}\n\nPick the first step and give it ten minutes today.\n\nDavid"
+  },
+  "F": {
+    "subject": "What did you finish?",
+    "body": "Hey {first_name},\n\nIt's been five days since you opened {guide_title}, so I'll ask the question I ask at every mastermind table: what did you finish? 😏\n\nReply with one win, even a small one. I read every reply, and I'll answer with your best next move.\n\nIf you want company while you build, here are two easy ways to keep going:\n\n1. Come to the next monthly Colorado Mastermind. In ninety minutes, each person shares what they're building, what's working and where they're stuck, and you leave with three action steps. Details at coloradomastermind.com.\n\n2. When you're ready for weekly help on the real work, look at The Momentum Hub: https://content.coloradomastermind.com/yeees\n\nNo pressure on either one. The guide still works if you keep going on your own 😊\n\nDavid Bee"
+  }
+}
