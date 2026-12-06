@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import cmoHandler, { isCmoEmail, parseCmoEmails, projectCmoQuestions, projectEmployeeDesk } from '../api/_lib/cmo-questions.js';
+import cmoHandler, {
+  isCmoEmail, mergeCmoUpdates, parseCmoEmails, projectCmoQuestions, projectEmployeeDesk, validateCmoWrite,
+} from '../api/_lib/cmo-questions.js';
 import workerbeeHandler from '../api/workerbee.js';
 
 function mockRes() {
@@ -107,6 +109,95 @@ assert.equal(isCmoEmail('davidkamau.t+cmo@gmail.com', parseCmoEmails('davidkamau
 assert.equal(isCmoEmail('member@example.com', parseCmoEmails('davidkamau.t+cmo@gmail.com')), false);
 assert.equal(isCmoEmail('davidkamau.t@gmail.com', parseCmoEmails('davidkamau.t+cmo@gmail.com')), false);
 
+// 2b. WBR-516 write validation: allowed shapes pass, everything else is a 400.
+{
+  assert.deepEqual(validateCmoWrite({ action: 'update_item', payload: { key: 'dec3-comm-promo', status: 'done', blocked: false } }),
+    { action: 'update_item', payload: { key: 'dec3-comm-promo', status: 'done', blocked: false } });
+  assert.deepEqual(validateCmoWrite(JSON.stringify({ action: 'add_receipt_note', payload: { key: 'dec3-comm-promo', note: '  Counted 14 \u0007 replies  ' } })),
+    { action: 'add_receipt_note', payload: { key: 'dec3-comm-promo', note: 'Counted 14  replies' } });
+  assert.deepEqual(validateCmoWrite({ action: 'create_item', payload: { task: 'Draft Jan 7 post' } }),
+    { action: 'create_item', payload: { employeeId: 'muse', column: 'employee', task: 'Draft Jan 7 post' } });
+  const rejects = [
+    ['not an object', 'nope'],
+    ['array', []],
+    ['unknown action', { action: 'delete_item', payload: { key: 'a' } }],
+    ['private action', { action: 'create_task', payload: { title: 'x' } }],
+    ['extra top-level field', { action: 'update_item', payload: { key: 'a', task: 'x' }, table: 'workerbee_tasks' }],
+    ['score field is out of scope', { action: 'update_item', payload: { key: 'a', score: 'PASS' } }],
+    ['owner is not editable', { action: 'update_item', payload: { key: 'a', owner: 'David' } }],
+    ['note on update_item', { action: 'update_item', payload: { key: 'a', note: 'x' } }],
+    ['no change', { action: 'update_item', payload: { key: 'a' } }],
+    ['bad key', { action: 'update_item', payload: { key: '../journal', task: 'x' } }],
+    ['missing key', { action: 'add_receipt_note', payload: { note: 'x' } }],
+    ['empty task', { action: 'update_item', payload: { key: 'a', task: '   ' } }],
+    ['task too long', { action: 'update_item', payload: { key: 'a', task: 'x'.repeat(201) } }],
+    ['nextAction too long', { action: 'update_item', payload: { key: 'a', nextAction: 'x'.repeat(501) } }],
+    ['evidence too long', { action: 'update_item', payload: { key: 'a', evidenceLatest: 'x'.repeat(501) } }],
+    ['note too long', { action: 'add_receipt_note', payload: { key: 'a', note: 'x'.repeat(1001) } }],
+    ['empty note', { action: 'add_receipt_note', payload: { key: 'a', note: '' } }],
+    ['bad status', { action: 'update_item', payload: { key: 'a', status: 'deleted' } }],
+    ['blocked as string', { action: 'update_item', payload: { key: 'a', blocked: 'true' } }],
+    ['task as number', { action: 'update_item', payload: { key: 'a', task: 7 } }],
+    ['create without task', { action: 'create_item', payload: { nextAction: 'x' } }],
+    ['create with key', { action: 'create_item', payload: { key: 'a', task: 'x' } }],
+    ['create bad column', { action: 'create_item', payload: { task: 'x', column: 'david' } }],
+    ['create bad employee', { action: 'create_item', payload: { task: 'x', employeeId: 'Muse Admin' } }],
+    ['oversized body', JSON.stringify({ action: 'add_receipt_note', payload: { key: 'a', note: 'x'.repeat(5000) } })],
+    ['malformed JSON', '{"action":'],
+  ];
+  for (const [label, body] of rejects) {
+    assert.throws(() => validateCmoWrite(body), Error, `validateCmoWrite should reject: ${label}`);
+  }
+}
+
+// 2c. WBR-516 merge precedence: non-null edits win, null keeps the published
+// value, done moves to doneItems, created items land in their column, and a
+// WorkerBee republish newer than the edit is flagged rather than hidden.
+{
+  const edits = [
+    { key: 'dec3-comm-promo', employeeId: 'muse', origin: 'edit', task: 'Count FB replies', nextAction: null, status: null, blocked: true, evidenceLatest: '14 replies', passNotes: [{ at: '2026-12-05T15:00:00Z', by: 'davidkamau.t+cmo@gmail.com', note: 'counted' }], updatedBy: 'davidkamau.t+cmo@gmail.com', updatedAt: '2026-12-05T15:00:00Z' },
+    { key: 'business-cards-newcomer-fixes', employeeId: 'muse', origin: 'edit', task: null, nextAction: null, status: 'done', blocked: false, evidenceLatest: null, passNotes: [], updatedBy: 'davidkamau.t+cmo@gmail.com', updatedAt: '2026-11-30T00:00:00Z' },
+    { key: 'muse-0123456789ab', employeeId: 'muse', column: 'supervisor', origin: 'created', task: 'Approve Jan 7 caption', nextAction: 'Read draft', status: 'open', blocked: false, evidenceLatest: null, passNotes: [], updatedBy: 'davidkamau.t+cmo@gmail.com', updatedAt: '2026-12-05T15:05:00Z', createdAt: '2026-12-05T15:05:00Z' },
+    { key: 'muse-ghost', employeeId: 'nobody', column: 'employee', origin: 'created', task: 'Orphan', status: 'open', updatedBy: 'x', updatedAt: '2026-12-05T15:05:00Z' },
+    { key: 'unknown-base', employeeId: 'muse', origin: 'edit', task: 'Edit with no base', updatedBy: 'x', updatedAt: '2026-12-05T15:05:00Z' },
+  ];
+  const merged = projectCmoQuestions({ ...sampleArtifact, cmoUpdates: edits });
+  assert.deepEqual(merged.cmoEdits, { status: 'ready', count: 5, error: null });
+  const muse = merged.employeeDesk.roster.find((e) => e.id === 'muse');
+  const promo = muse.waitingOnEmployee.find((i) => i.key === 'dec3-comm-promo');
+  assert.equal(promo.task, 'Count FB replies', 'non-null edit wins');
+  assert.equal(promo.nextAction, 'Report count', 'null edit keeps the published value');
+  assert.equal(promo.status, 'active', 'null status keeps the published value');
+  assert.equal(promo.blocked, true);
+  assert.equal(promo.evidenceLatest, '14 replies');
+  assert.equal(promo.edited, true);
+  assert.equal(promo.passNotes.length, 1);
+  assert.equal(promo.baseUpdatedAfterEdit, false);
+  assert.equal(muse.waitingOnSupervisor.some((i) => i.key === 'business-cards-newcomer-fixes'), false, 'done edit leaves the open column');
+  const movedDone = muse.doneItems.find((i) => i.key === 'business-cards-newcomer-fixes');
+  assert.equal(movedDone.status, 'done');
+  assert.equal(movedDone.task, 'Ship header fix');
+  assert.equal(movedDone.baseUpdatedAfterEdit, true, 'newer WorkerBee publish is flagged');
+  const created = muse.waitingOnSupervisor.find((i) => i.key === 'muse-0123456789ab');
+  assert.equal(created.task, 'Approve Jan 7 caption');
+  assert.equal(created.origin, 'created');
+  assert.deepEqual(muse.counts, { waitingOnSupervisor: 1, waitingOnEmployee: 1, waitingOnDavid: 0, done: 2 });
+  assert.doesNotMatch(JSON.stringify(merged), /Orphan|Edit with no base|must-be-stripped/);
+  // Reopening a done item returns it to the employee's column.
+  const reopened = mergeCmoUpdates(projectEmployeeDesk(sampleArtifact.employeeDesk), [
+    { key: 'exact-recruitment-kit', employeeId: 'muse', origin: 'edit', status: 'active', updatedBy: 'x', updatedAt: '2026-12-05T15:00:00Z' },
+  ]);
+  assert.ok(reopened.roster[0].waitingOnEmployee.some((i) => i.key === 'exact-recruitment-kit'));
+  assert.equal(reopened.roster[0].counts.done, 0);
+  // Momentum 300 rows are identical with or without edits.
+  assert.deepEqual(merged.apps, projectCmoQuestions(sampleArtifact).apps);
+  // Before the migration is applied, editing reports unavailable and the desk is untouched.
+  const before = projectCmoQuestions(sampleArtifact);
+  assert.equal(before.cmoEdits.status, 'unavailable');
+  assert.match(before.cmoEdits.error, /2026-12-05-cmo-desk-edits\.sql/);
+  assert.equal(mergeCmoUpdates(projectEmployeeDesk(null), edits).status, 'unavailable');
+}
+
 // 3. Handler authorization matrix: CMO caller, anonymous caller, non-CMO member, admin caller.
 const priorFetch = globalThis.fetch;
 const priorSecret = process.env.WORKERBEE_STUDIO_SECRET;
@@ -119,6 +210,9 @@ const TOKENS = {
   'member-token': { user: { id: 'u-mem', email: 'member@example.com' }, isAdmin: false },
   'admin-token': { user: { id: 'u-adm', email: 'davidkamau.t@gmail.com' }, isAdmin: true },
 };
+
+const writeCalls = [];
+let nextWriteReply = null;
 
 try {
   globalThis.fetch = async (url, options = {}) => {
@@ -136,6 +230,13 @@ try {
       const body = JSON.parse(options.body || '{}');
       assert.equal(body.p_profile, 'cmo-questions');
       return { ok: true, status: 200, text: async () => JSON.stringify(sampleArtifact), json: async () => sampleArtifact };
+    }
+    if (url.endsWith('/rest/v1/rpc/cmo_desk_write')) {
+      const body = JSON.parse(options.body || '{}');
+      writeCalls.push({ token, body });
+      const reply = nextWriteReply || { ok: true, status: 200, data: { key: body.p_payload.key || 'muse-0123456789ab', employeeId: 'muse', origin: 'edit', task: body.p_payload.task ?? null, passNotes: [], updatedBy: body.p_actor, updatedAt: '2026-12-05T15:00:00Z', extra: 'stripped' } };
+      nextWriteReply = null;
+      return { ok: reply.ok, status: reply.status, text: async () => JSON.stringify(reply.data), json: async () => reply.data };
     }
     if (url.endsWith('/rest/v1/rpc/workerbee_bootstrap')) {
       return {
@@ -215,6 +316,81 @@ try {
     assert.equal(cmoAdmin.body.apps[0].key, 'ward');
     assert.equal(cmoAdmin.body.journal, undefined);
   }
+
+  // WBR-516 POST matrix on /api/cmo-questions and the production rewrite path.
+  {
+    const post = (token, body, method = 'POST') => ({ method, headers: token ? { authorization: `Bearer ${token}` } : {}, body });
+    const good = { action: 'update_item', payload: { key: 'dec3-comm-promo', task: 'Count FB replies' } };
+
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      const res = mockRes();
+      await cmoHandler(post('cmo-token', good, method), res);
+      assert.equal(res.statusCode, 405, `${method} is 405`);
+    }
+    for (const token of [null, 'member-token', 'forged-token']) {
+      const res = mockRes();
+      await cmoHandler(post(token, good), res);
+      assert.equal(res.statusCode, 403, `POST by ${token || 'anonymous'} is 403`);
+    }
+    assert.equal(writeCalls.length, 0, 'no RPC write before authorization');
+
+    for (const body of [
+      { action: 'create_task', payload: { title: 'x' } },
+      { action: 'update_item', payload: { key: 'a', score: 'PASS' } },
+      { action: 'add_receipt_note', payload: { key: 'a', note: 'x'.repeat(1001) } },
+      '{"action":',
+      JSON.stringify({ action: 'add_receipt_note', payload: { key: 'a', note: 'x'.repeat(5000) } }),
+    ]) {
+      const res = mockRes();
+      await cmoHandler(post('cmo-token', body), res);
+      assert.equal(res.statusCode, 400, `malformed POST is 400: ${JSON.stringify(body).slice(0, 60)}`);
+    }
+    assert.equal(writeCalls.length, 0, 'no RPC write for invalid payloads');
+
+    {
+      const res = mockRes();
+      await cmoHandler(post('cmo-token', good), res);
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.ok, true);
+      assert.equal(res.body.update.key, 'dec3-comm-promo');
+      assert.equal(res.body.update.extra, undefined, 'RPC reply is projected');
+      const call = writeCalls.at(-1);
+      assert.equal(call.token, 'cmo-token', 'write runs as the signed-in caller');
+      assert.equal(call.body.p_action, 'update_item');
+      assert.equal(call.body.p_actor, 'davidkamau.t+cmo@gmail.com', 'actor comes from the verified session, not the body');
+      assert.equal(call.body.p_server_secret, process.env.WORKERBEE_STUDIO_SECRET);
+      assert.deepEqual(call.body.p_payload, good.payload);
+    }
+    {
+      const res = mockRes();
+      await workerbeeHandler({ method: 'POST', query: { channel: 'cmo-questions' }, headers: { authorization: 'Bearer admin-token' }, body: { action: 'add_receipt_note', payload: { key: 'dec3-comm-promo', note: 'David checked' } } }, res);
+      assert.equal(res.statusCode, 200, 'admin POST through the rewrite path is 200');
+      assert.equal(writeCalls.at(-1).body.p_actor, 'davidkamau.t@gmail.com');
+    }
+    {
+      const res = mockRes();
+      await workerbeeHandler({ method: 'POST', query: { channel: 'cmo-questions' }, headers: { authorization: 'Bearer cmo-token' }, body: { action: 'create_item', payload: { task: 'New CMO item', column: 'supervisor' } } }, res);
+      assert.equal(res.statusCode, 200, 'CMO create_item through the rewrite path is 200');
+      assert.deepEqual(writeCalls.at(-1).body.p_payload, { employeeId: 'muse', column: 'supervisor', task: 'New CMO item' });
+    }
+    for (const [reply, expected] of [
+      [{ ok: false, status: 400, data: { code: '22023', message: 'status is not allowed' } }, 400],
+      [{ ok: false, status: 404, data: { code: 'P0002', message: 'Unknown CMO desk item' } }, 404],
+      [{ ok: false, status: 403, data: { code: '42501', message: 'CMO desk access denied' } }, 403],
+      [{ ok: false, status: 500, data: { code: 'XX000', message: 'boom' } }, 500],
+    ]) {
+      nextWriteReply = reply;
+      const res = mockRes();
+      const prevError = console.error;
+      console.error = () => {};
+      try { await cmoHandler(post('cmo-token', good), res); } finally { console.error = prevError; }
+      assert.equal(res.statusCode, expected, `RPC ${reply.data.code} maps to ${expected}`);
+    }
+    // David's private POST actions stay 403 for the CMO account.
+    const res = mockRes();
+    await workerbeeHandler({ method: 'POST', query: {}, headers: { authorization: 'Bearer cmo-token' }, body: good }, res);
+    assert.equal(res.statusCode, 403);
+  }
 } finally {
   globalThis.fetch = priorFetch;
   if (priorSecret === undefined) delete process.env.WORKERBEE_STUDIO_SECRET;
@@ -238,7 +414,7 @@ assert.doesNotMatch(cmoHtml, /href="\/(dashboard|todo|analytics|momentum300)"/);
 for (const id of ['cmo-desk', 'cmo-refresh', 'cmo-desk-error', 'cmo-roster', 'cmo-employee-meta', 'cmo-col-supervisor-list', 'cmo-col-employee-list', 'cmo-desk-done']) {
   assert.match(cmoHtml, new RegExp(`id="${id}"`), `cmo.html missing #${id}`);
 }
-for (const [label, src] of [['cmo.html', cmoHtml], ['js/cmo.js', cmoJs], ['api/_lib/cmo-questions.js', cmoApi], ['deskMigration', deskMigration]]) {
+for (const [label, src] of [['cmo.html', cmoHtml], ['js/cmo.js', cmoJs], ['api/_lib/cmo-questions.js', cmoApi], ['deskMigration', deskMigration], ['editMigration', read('supabase_migrations/2026-12-05-cmo-desk-edits.sql')]]) {
   assert.doesNotMatch(src, /\u2014/, `${label} must not contain em dashes`);
 }
 assert.doesNotMatch(cmoJs, /\.innerHTML\s*=/);
@@ -250,6 +426,60 @@ assert.ok(vercel.rewrites.some((r) => r.source === '/cmo' && r.destination === '
 assert.match(migration, /elsif p_profile = 'cmo-questions' then/);
 assert.match(deskMigration, /'employeeDesk', desk_data/);
 assert.match(deskMigration, /metadata \? 'ai_employee_desk'/);
+
+// WBR-516 migration and UI boundaries.
+const editMigration = read('supabase_migrations/2026-12-05-cmo-desk-edits.sql');
+const editSql = editMigration.replace(/--[^\n]*/g, '');
+const workerbeeCss = read('css/workerbee.css');
+assert.match(editSql, /create table if not exists public\.cmo_desk_updates/);
+assert.match(editSql, /pass_notes jsonb not null default '\[\]'::jsonb/);
+for (const column of ['item_key', 'task', 'next_action', 'status', 'blocked', 'evidence_latest', 'updated_by', 'updated_at']) {
+  assert.match(editSql, new RegExp(`\\n  ${column} `), `cmo_desk_updates missing ${column}`);
+}
+assert.match(editSql, /alter table public\.cmo_desk_updates enable row level security/);
+assert.match(editSql, /revoke all on table public\.cmo_desk_updates from public, anon, authenticated/);
+assert.match(editSql, /create or replace function public\.cmo_desk_write\(\s*p_action text,\s*p_payload jsonb,\s*p_server_secret text default null,\s*p_actor text default null\s*\)/);
+assert.match(editSql, /security definer set search_path = ''/);
+assert.match(editSql, /if not public\.workerbee_authorized\(p_server_secret\) then/);
+assert.match(editSql, /revoke all on function public\.cmo_desk_write\(text, jsonb, text, text\) from public, anon;/);
+assert.match(editSql, /grant execute on function public\.cmo_desk_write\(text, jsonb, text, text\) to authenticated, service_role;/);
+const PRIVATE_TABLES = /workerbee_tasks|workerbee_clients|workerbee_journal|workerbee_task_notes|workerbee_sections|studio_entitlements|studio_access_grants|is_admin|provision_admin_account/;
+{
+  const tableAndWriter = editSql.slice(0, editSql.indexOf('create or replace function public.workerbee_read'));
+  assert.doesNotMatch(tableAndWriter, PRIVATE_TABLES, 'table and writer never touch private David tables');
+  const cmoBranch = editSql.slice(editSql.indexOf("elsif p_profile = 'cmo-questions' then"), editSql.indexOf("elsif p_profile in ('full', 'updates', 'operations') then"));
+  assert.ok(cmoBranch.length > 200);
+  assert.doesNotMatch(cmoBranch, PRIVATE_TABLES, 'cmo-questions read branch adds no private rows');
+}
+{
+  const writer = editSql.slice(editSql.indexOf('create or replace function public.cmo_desk_write'), editSql.indexOf('create or replace function public.workerbee_read'));
+  const writes = [...writer.matchAll(/\b(insert into|update|delete from)\s+public\.([a-z_]+)/g)].map((m) => m[2]);
+  assert.ok(writes.length >= 3);
+  assert.deepEqual([...new Set(writes)], ['cmo_desk_updates'], 'cmo_desk_write writes only cmo_desk_updates');
+  assert.doesNotMatch(writer, /\bdelete from\b|\btruncate\b|\bdrop\b|\balter\b/);
+}
+assert.match(editSql, /'employeeDesk', desk_data,\s*'cmoUpdates', updates_data/);
+assert.match(editSql, /from public\.cmo_desk_updates u;/);
+// Every other workerbee_read profile is carried forward byte for byte from 2026-12-01.
+for (const profile of ["if p_profile in ('notes', 'revisions', 'captures', 'tasks') then", "elsif p_profile = 'hub-scores' then", "elsif p_profile in ('full', 'updates', 'operations') then", "revoke all on function public.workerbee_read(text,text) from public;"]) {
+  assert.ok(editMigration.includes(profile) && deskMigration.includes(profile), `workerbee_read profile carried: ${profile}`);
+}
+assert.match(cmoHtml, /id="cmo-save-status" role="status"/);
+assert.match(cmoHtml, /id="cmo-edit-note"/);
+assert.match(cmoJs, /method: 'POST'/);
+for (const action of ['update_item', 'create_item', 'add_receipt_note']) assert.match(cmoJs, new RegExp(`'${action}'`));
+for (const label of ["'Edit'", "'Add note'", "'Add item'", 'Saving...', 'Not saved: ', 'stored and reloaded']) assert.ok(cmoJs.includes(label), `cmo.js missing ${label}`);
+{
+  const questions = cmoJs.slice(cmoJs.indexOf('function renderQuestions()'), cmoJs.indexOf('function render()'));
+  assert.doesNotMatch(questions, /appendEditControls|postDeskChange|buildEditorForm|method: 'POST'|<input|createElement\('(input|textarea)'\)/, 'Momentum 300 stays read-only');
+}
+{
+  const cssBlock = workerbeeCss.slice(workerbeeCss.indexOf('/* WBR-516'));
+  assert.ok(cssBlock.length > 0);
+  assert.doesNotMatch(cssBlock, /\u2014/);
+  assert.match(cssBlock, /\.cmo-edit-field input, \.cmo-edit-field textarea, \.cmo-edit-field select \{[^}]*max-width: 100%/);
+}
+
 
 // Studio sidebar shows the CMO link only to CMO_EMAILS accounts (display only).
 const studioHtml = read('index.html');
@@ -272,4 +502,4 @@ assert.ok(workerbeeApi.indexOf("channel === 'cmo-questions'") > -1 && workerbeeA
   assert.equal(res.statusCode, 403, 'anonymous caller on the CMO channel gets 403');
 }
 
-console.log('CMO questions route, /cmo page, and 403 isolation checks passed.');
+console.log('CMO questions route, /cmo page, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');

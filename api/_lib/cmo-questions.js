@@ -138,6 +138,183 @@ export function projectEmployeeDesk(rawDesk) {
   };
 }
 
+// WBR-516. CMO desk edits. Muse (CMO_EMAILS) and Studio admins can edit the
+// open items on the published AI employee desk, add their own items, and add
+// pass notes. Edits live in cmo_desk_updates and are written only through the
+// cmo_desk_write RPC; Momentum 300 rows are never writable from here.
+export const CMO_WRITE_ACTIONS = Object.freeze(['update_item', 'create_item', 'add_receipt_note']);
+export const CMO_STATUSES = Object.freeze(['open', 'active', 'waiting', 'blocked', 'done']);
+export const CMO_FIELD_LIMITS = Object.freeze({ task: 200, nextAction: 500, evidenceLatest: 500, note: 1000 });
+const CMO_KEY_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const CMO_EMPLOYEE_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const CMO_BODY_MAX_BYTES = 4096;
+const ACTION_FIELDS = Object.freeze({
+  update_item: ['key', 'task', 'nextAction', 'status', 'blocked', 'evidenceLatest'],
+  create_item: ['employeeId', 'column', 'task', 'nextAction', 'status', 'blocked', 'evidenceLatest'],
+  add_receipt_note: ['key', 'note'],
+});
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+function cleanText(value, field, { required = false } = {}) {
+  if (typeof value !== 'string') throw new Error(`${field} must be text.`);
+  const text = value.replace(CONTROL_CHARS, '').trim();
+  if (required && !text) throw new Error(`${field} cannot be empty.`);
+  if (text.length > CMO_FIELD_LIMITS[field]) throw new Error(`${field} must be at most ${CMO_FIELD_LIMITS[field]} characters.`);
+  return text;
+}
+
+// Returns { action, payload } or throws with a message safe to show Muse.
+export function validateCmoWrite(body) {
+  let source = body;
+  if (typeof source === 'string') {
+    if (source.length > CMO_BODY_MAX_BYTES) throw new Error('Request is too large.');
+    try { source = JSON.parse(source); } catch { throw new Error('Request body must be JSON.'); }
+  }
+  if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error('Request body must be an object.');
+  if (JSON.stringify(source).length > CMO_BODY_MAX_BYTES) throw new Error('Request is too large.');
+  for (const field of Object.keys(source)) {
+    if (field !== 'action' && field !== 'payload') throw new Error(`Field ${field} is not allowed.`);
+  }
+  const action = String(source.action || '');
+  if (!CMO_WRITE_ACTIONS.includes(action)) throw new Error('Unknown CMO desk action.');
+  const input = source.payload;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('payload must be an object.');
+  const allowed = ACTION_FIELDS[action];
+  for (const field of Object.keys(input)) {
+    if (!allowed.includes(field)) throw new Error(`Field ${field} is not allowed for ${action}.`);
+  }
+
+  const payload = {};
+  if (action !== 'create_item') {
+    const key = typeof input.key === 'string' ? input.key.trim() : '';
+    if (!CMO_KEY_PATTERN.test(key)) throw new Error('A valid item key is required.');
+    payload.key = key;
+  }
+  if (action === 'add_receipt_note') {
+    payload.note = cleanText(input.note, 'note', { required: true });
+    return { action, payload };
+  }
+  if (action === 'create_item') {
+    const employeeId = input.employeeId === undefined ? 'muse' : String(input.employeeId || '').trim();
+    if (!CMO_EMPLOYEE_PATTERN.test(employeeId)) throw new Error('employeeId is not allowed.');
+    const column = input.column === undefined ? 'employee' : String(input.column || '');
+    if (!['employee', 'supervisor'].includes(column)) throw new Error('column must be employee or supervisor.');
+    payload.employeeId = employeeId;
+    payload.column = column;
+    if (input.task === undefined) throw new Error('task is required.');
+  }
+  if (input.task !== undefined) payload.task = cleanText(input.task, 'task', { required: true });
+  if (input.nextAction !== undefined) payload.nextAction = cleanText(input.nextAction, 'nextAction');
+  if (input.evidenceLatest !== undefined) payload.evidenceLatest = cleanText(input.evidenceLatest, 'evidenceLatest');
+  if (input.status !== undefined) {
+    if (!CMO_STATUSES.includes(input.status)) throw new Error('status is not allowed.');
+    payload.status = input.status;
+  }
+  if (input.blocked !== undefined) {
+    if (typeof input.blocked !== 'boolean') throw new Error('blocked must be true or false.');
+    payload.blocked = input.blocked;
+  }
+  if (action === 'update_item' && Object.keys(payload).length < 2) throw new Error('Change at least one field.');
+  return { action, payload };
+}
+
+function optionalText(value) {
+  return value === null || value === undefined ? null : String(value);
+}
+
+export function projectCmoUpdate(row) {
+  const notes = Array.isArray(row?.passNotes) ? row.passNotes : [];
+  return {
+    key: String(row?.key || ''),
+    employeeId: String(row?.employeeId || 'muse'),
+    column: row?.column === 'supervisor' ? 'supervisor' : row?.column === 'employee' ? 'employee' : null,
+    origin: row?.origin === 'created' ? 'created' : 'edit',
+    task: optionalText(row?.task),
+    nextAction: optionalText(row?.nextAction),
+    status: CMO_STATUSES.includes(row?.status) ? row.status : null,
+    blocked: typeof row?.blocked === 'boolean' ? row.blocked : null,
+    evidenceLatest: optionalText(row?.evidenceLatest),
+    passNotes: notes.slice(-50).map((note) => ({
+      at: note?.at ?? null,
+      by: String(note?.by || ''),
+      note: String(note?.note || ''),
+    })),
+    updatedBy: String(row?.updatedBy || ''),
+    updatedAt: row?.updatedAt ?? null,
+    createdAt: row?.createdAt ?? null,
+  };
+}
+
+const DESK_LISTS = ['waitingOnSupervisor', 'waitingOnEmployee', 'waitingOnDavid', 'doneItems'];
+
+function applyUpdate(item, update) {
+  const merged = { ...item };
+  for (const field of ['task', 'nextAction', 'status', 'evidenceLatest']) {
+    if (update[field] !== null) merged[field] = update[field];
+  }
+  if (update.blocked !== null) merged.blocked = update.blocked;
+  merged.edited = true;
+  merged.editedBy = update.updatedBy;
+  merged.editedAt = update.updatedAt;
+  merged.passNotes = update.passNotes;
+  merged.origin = update.origin;
+  // A WorkerBee republish newer than the CMO edit stays visible as a flag.
+  const baseTime = Date.parse(item.sourceUpdatedAt || '');
+  const editTime = Date.parse(update.updatedAt || '');
+  merged.baseUpdatedAfterEdit = Number.isFinite(baseTime) && Number.isFinite(editTime) && baseTime > editTime;
+  return merged;
+}
+
+// Merge precedence: a non-null CMO edit field wins over the published item;
+// null keeps the published value. Items marked done move to doneItems, a
+// reopened done item returns to the employee's own column, and CMO-created
+// items join the column they were created in.
+export function mergeCmoUpdates(employeeDesk, rawUpdates) {
+  const updates = Array.isArray(rawUpdates) ? rawUpdates.map(projectCmoUpdate).filter((u) => u.key) : [];
+  if (!employeeDesk || employeeDesk.status !== 'ready' || !updates.length) return employeeDesk;
+  const byKey = new Map(updates.map((update) => [update.key, update]));
+  const used = new Set();
+  const roster = employeeDesk.roster.map((employee) => {
+    const lists = Object.fromEntries(DESK_LISTS.map((name) => [name, []]));
+    for (const name of DESK_LISTS) {
+      for (const item of employee[name] || []) {
+        const update = byKey.get(item.key);
+        if (!update) { lists[name].push(item); continue; }
+        used.add(item.key);
+        const merged = applyUpdate(item, update);
+        if (name !== 'doneItems' && merged.status === 'done') lists.doneItems.push(merged);
+        else if (name === 'doneItems' && merged.status !== 'done') lists.waitingOnEmployee.push(merged);
+        else lists[name].push(merged);
+      }
+    }
+    for (const update of updates) {
+      if (used.has(update.key) || update.origin !== 'created' || update.employeeId !== employee.id) continue;
+      used.add(update.key);
+      const created = applyUpdate(projectDeskItem({
+        key: update.key,
+        task: update.task || '',
+        owner: update.column === 'supervisor' ? (employee.supervisor || 'WorkerBee') : employee.name,
+        status: update.status || 'open',
+        sourceUpdatedAt: update.createdAt,
+      }), update);
+      const target = created.status === 'done' ? 'doneItems' : update.column === 'supervisor' ? 'waitingOnSupervisor' : 'waitingOnEmployee';
+      lists[target].push(created);
+    }
+    return {
+      ...employee,
+      ...lists,
+      counts: {
+        waitingOnSupervisor: lists.waitingOnSupervisor.length,
+        waitingOnEmployee: lists.waitingOnEmployee.length,
+        waitingOnDavid: lists.waitingOnDavid.length,
+        done: lists.doneItems.length,
+      },
+    };
+  });
+  return { ...employeeDesk, roster };
+}
+
 export function projectCmoQuestions(artifact) {
   const source = artifact && typeof artifact === 'object' ? artifact : {};
   const metaApps = Array.isArray(source.apps) ? source.apps : [];
@@ -185,7 +362,10 @@ export function projectCmoQuestions(artifact) {
     scoredAgainst: source.scoredAgainst ?? null,
     lists,
     apps,
-    employeeDesk: projectEmployeeDesk(source.employeeDesk),
+    employeeDesk: mergeCmoUpdates(projectEmployeeDesk(source.employeeDesk), source.cmoUpdates),
+    cmoEdits: Array.isArray(source.cmoUpdates)
+      ? { status: 'ready', count: source.cmoUpdates.length, error: null }
+      : { status: 'unavailable', count: 0, error: 'Desk editing turns on once migration 2026-12-05-cmo-desk-edits.sql is applied.' },
   };
 }
 
@@ -217,8 +397,32 @@ async function readCmoQuestions(token, serverSecret) {
   return data;
 }
 
+async function writeCmoDesk(token, serverSecret, actor, action, payload) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cmo_desk_write`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_action: action, p_payload: payload, p_server_secret: serverSecret, p_actor: actor }),
+  });
+  const text = await response.text().catch(() => '');
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!response.ok) {
+    const code = String(data?.code || '');
+    const message = String(data?.message || '').slice(0, 200);
+    if (code === '22023') return { status: 400, body: { error: message || 'That change is not allowed.' } };
+    if (code === 'P0002') return { status: 404, body: { error: message || 'That desk item was not found.' } };
+    if (code === '42501') return { status: 403, body: { error: 'CMO access requires a signed-in CMO account.' } };
+    throw new Error(`CMO desk write failed (${response.status}): ${text.slice(0, 240)}`);
+  }
+  return { status: 200, body: { ok: true, update: projectCmoUpdate(data) } };
+}
+
 export default async function handler(req, res) {
-  if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
+  if (req.method !== 'GET' && req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
 
   // CMO_EMAILS accounts, plus Studio admins so David can see exactly what
   // Muse sees (David, 2026-11-17: "GIVE ME ACCESS TO HER CMO PAGEEEE!").
@@ -231,6 +435,23 @@ export default async function handler(req, res) {
   const serverSecret = process.env.WORKERBEE_STUDIO_SECRET;
   if (!serverSecret || serverSecret.length < 32) {
     return json(res, 500, { error: 'CMO question feed is not configured.' });
+  }
+
+  if (req.method === 'POST') {
+    let write;
+    try {
+      write = validateCmoWrite(req.body);
+    } catch (error) {
+      return json(res, 400, { error: error.message || 'That change is not allowed.' });
+    }
+    try {
+      const actor = String(user.email || user.id || '').trim().toLowerCase().slice(0, 200);
+      const result = await writeCmoDesk(bearerToken(req), serverSecret, actor, write.action, write.payload);
+      return json(res, result.status, result.body);
+    } catch (error) {
+      console.error('CMO desk write error:', error);
+      return json(res, 500, { error: 'Could not save that desk change.' });
+    }
   }
 
   try {
