@@ -54,13 +54,16 @@ function showOnly(name) {
   if (el('sign-out')) el('sign-out').hidden = !session;
 }
 
-async function api(action, payload) {
+async function api(action, payload, readOptions = {}) {
   if (!session) throw new Error('Please sign in again.');
   const options = { headers: { Authorization: `Bearer ${session.access_token}` } };
   if (action) {
     options.method = 'POST';
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify({ action, payload });
+  } else {
+    if (readOptions.fresh) options.cache = 'no-store';
+    if (readOptions.signal) options.signal = readOptions.signal;
   }
   const response = await fetch('/api/workerbee', options);
   const result = await response.json().catch(() => ({}));
@@ -1086,12 +1089,30 @@ function sortByOrder(items) {
   return [...items].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
 }
 
-async function replaceFromServer() {
-  state = await api();
+async function replaceFromServer(readOptions) {
+  const activeUser = session?.user?.id;
+  const next = await api(undefined, undefined, readOptions);
+  if (!session || activeUser !== session.user?.id) throw new Error('The signed-in account changed. Please try again.');
+  state = next;
   if (surface === 'analytics') renderAnalytics();
   else if (surface === 'momentum300') renderMomentum300();
   else if (surface === 'todo') renderTodo();
   else renderDashboard();
+}
+
+async function refreshTodo(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    await replaceFromServer({ fresh: true, signal: AbortSignal.timeout(12000) });
+    showToast('Todo refreshed.');
+  } catch {
+    showToast('Couldn’t refresh. Your current list is still here. Try again.', true);
+  } finally {
+    button.textContent = 'Refresh';
+    button.disabled = false;
+  }
 }
 
 function metricSnapshots() {
@@ -3408,6 +3429,8 @@ function bindEvents() {
     bindTodoOwnerTabs();
     bindTodoSearch();
     bindCaptureForms();
+    const refreshButton = el('refresh-todo');
+    refreshButton?.addEventListener('click', () => refreshTodo(refreshButton));
     el('add-section').addEventListener('click', async () => {
       const title = window.prompt('New heading');
       if (!title || !title.trim()) return;
