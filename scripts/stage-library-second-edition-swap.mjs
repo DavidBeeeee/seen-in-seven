@@ -12,7 +12,7 @@ export const editions = Object.freeze({
   '5e-framework': '5e-framework-draft-2026-12-04.pdf',
   'content-toolkit': 'content-toolkit-draft-2026-12-04.pdf',
   'goal-setting-workbook': 'goal-setting-workbook-2027-draft-2026-12-04.pdf',
-  'social-media-reply-strategy': 'social-media-reply-strategy-draft-2026-12-05.pdf',
+  'social-media-reply-strategy': 'social-reply-strategy-draft-2026-12-05.pdf',
   'content-lies': null,
 });
 export function stageManifest(draftRoot, catalog, read = file => fs.readFileSync(file)) {
