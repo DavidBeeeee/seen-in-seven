@@ -49,7 +49,7 @@ assert.equal(label('built-awaiting-integration'), 'Built, awaiting integration')
 assert.equal(label('ready-for-review'), 'Built, awaiting review');
 console.log('Six-lane report renderer passed with Kimi pending and legacy missing Kimi; handoff labels distinguish built from verified.');
 
-const reviewCode = source.slice(source.indexOf('function isArchivedReview('), source.indexOf('\nfunction shortAnalyticsLabel'));
+const reviewCode = source.slice(source.indexOf('function isAgedReview('), source.indexOf('\nfunction shortAnalyticsLabel'));
 const reviewNode = tag => ({ ...node(), tag, dataset: {} });
 const renderReview = new Function('document', 'formatDate', 'laneName', 'empty', reviewCode + '; return renderRunReview;')(
   { createElement: reviewNode }, String, String, () => reviewNode('empty'));
@@ -58,11 +58,17 @@ const reviewRow = (runId, reviewQueue) => ({ runId, reviewQueue, status: 'handed
 const feed = { since: '2026-10-19', runs: [reviewRow('current', 'pending'), reviewRow('aged-open', 'aged-needs-triage'),
   reviewRow('merged', 'shipped-archived'), reviewRow('superseded', 'retired-superseded'), reviewRow('old-desk', 'aged-archived')] };
 renderReview(feed, panel, list, note);
-assert.deepEqual(list.children.slice(0, 2).map(row => row.dataset.runId), ['aged-open', 'current']);
+assert.deepEqual(list.children.slice(0, 1).map(row => row.dataset.runId), ['current']);
+const triageDrawer = list.children[1];
+assert.equal(triageDrawer.tag, 'details');
+assert.notEqual(triageDrawer.open, true);
+assert.equal(triageDrawer.children[0].textContent, 'Older than seven days, needs triage (1)');
+assert.equal(triageDrawer.children[1].dataset.runId, 'aged-open');
+assert.match(triageDrawer.children[1].children[1].textContent, /Older handoff needs review/);
 const archive = list.children[2];
 assert.equal(archive.tag, 'details');
 assert.notEqual(archive.open, true);
 assert.equal(archive.children[0].textContent, 'Archive (3)');
 assert.match(archive.children.find(row => row.dataset.runId === 'merged').children[1].textContent, /no receiving verdict/);
-assert.match(note.textContent, /^2 waiting on review/);
+assert.match(note.textContent, /^1 waiting on review · 1 older need triage · 3 archived/);
 assert.match(source, /renderDailyReport\(\);\s+renderDashboardRunReview\(\);/);
