@@ -485,10 +485,14 @@ function recoverableGenerationError(message, code) {
       }
     }
     const becauseCount = (cta.match(/\bbecause\b/gi) || []).length;
-    if (becauseCount !== 1) {
-      addIssue('CTA', 'CTA must use "because" exactly once to connect following to its specific reason; it currently uses it ' + becauseCount + ' times.');
-    } else if (followMatch && cta.search(/\bbecause\b/i) < followMatch.index) {
+    const afterFollow = followMatch ? cta.slice(followMatch.index + followMatch[0].length) : '';
+    const becauseAfterFollow = followMatch ? (afterFollow.match(/\bbecause\b/gi) || []).length : 0;
+    if (becauseCount === 0) {
+      addIssue('CTA', 'CTA must use "because" after the follow request to connect following to its specific reason.');
+    } else if (followMatch && becauseAfterFollow === 0) {
       addIssue('CTA', 'Place "because" after the follow request so it gives the reason to follow, not inside the opening "If..." clause.');
+    } else if (becauseCount > 2) {
+      addIssue('CTA', 'CTA uses "because" ' + becauseCount + ' times; keep one clear "because" after the follow request to connect following to its specific reason.');
     }
     const ctaSentences = cta.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
     const seriesSentence = ctaSentences.find(sentence =>

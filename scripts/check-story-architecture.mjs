@@ -1237,6 +1237,28 @@ console.log('Phase 8 checks: slim AI prompt intake, RAW STORY FACTS for older ma
     badCta.some(i => i.includes('Place "because" after the follow request')),
     'validateOutput must reject CTAs that bury "because" before "follow".'
   );
+  const twoBecauseCta = engine.validateOutput(
+    "[HOOK]\nWhy do we wait to start writing?\n\n[OPEN LOOP]\nMy sister asked a simple question at dinner and waiting left me stuck.\n\n[MEAT]\nI worked at an office counter while keeping my drafts locked in a drawer.\n\n[CONCLUSION]\nSilence kept my stories unseen.\n\n[CTA]\nIf you kept your drafts hidden because naming them felt too heavy, follow along in this 7 Video Challenge because video 2 shows where that silence began.",
+    1,
+    1,
+    '',
+    promptText
+  ).issues;
+  assert(
+    !twoBecauseCta.some(i => /because/i.test(i)),
+    'validateOutput must allow one natural bridge "because" when "because" also follows the follow request.'
+  );
+  const threeBecauseCta = engine.validateOutput(
+    "[HOOK]\nWhy do we wait to start writing?\n\n[OPEN LOOP]\nMy sister asked a simple question at dinner and waiting left me stuck.\n\n[MEAT]\nI worked at an office counter while keeping my drafts locked in a drawer.\n\n[CONCLUSION]\nSilence kept my stories unseen.\n\n[CTA]\nIf you kept drafts hidden because naming them felt heavy, follow along in this 7 Video Challenge because video 2 shows why, because that choice still shapes today.",
+    1,
+    1,
+    '',
+    promptText
+  ).issues;
+  assert(
+    threeBecauseCta.some(i => /uses "because" 3 times/i.test(i)),
+    'validateOutput must still reject CTAs that overuse "because" 3+ times.'
+  );
   const sixWordOpenLoopCopy = engine.validateOutput(
     "[HOOK]\nWhy do we wait to start writing?\n\n[OPEN LOOP]\nI kept deleting them the second I heard my voice before hitting send.\n\n[MEAT]\nI recorded four takes and kept deleting them the second I heard my own voice at home.\n\n[CONCLUSION]\nPosting imperfectly starts the work.\n\n[CTA]\nIf you've ever kept quiet at your desk, follow along in this 7 Video Challenge because video 2 shows where that habit started.",
     2,
