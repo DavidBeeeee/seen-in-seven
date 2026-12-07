@@ -2339,13 +2339,17 @@ function backFromJourneyMap() {
   showDashboard();
 }
 
-function openJourneyMapSettings() {
-  closeSettings();
+function openJourneyMapFromDashboard() {
   journeyMapMode = 'settings';
   journeyMapLevel = Number(state.level || 1);
   journeyMapReturnVideo = null;
   renderJourneyMap();
   showScreen('screen-journey-map');
+}
+
+function openJourneyMapSettings() {
+  closeSettings();
+  openJourneyMapFromDashboard();
 }
 
 function editJourneyDirection(videoIdx) {
@@ -5255,7 +5259,9 @@ function runItAgain() {
   buildVideoDots('video-dots');
   buildVideoDots('script-dots');
   buildVideoDots('vi-dots');
-  goToMvoScreen();
+  saveProgress();
+  buildPlan();
+  openJourneyMapFromDashboard();
   window.scrollTo(0, 0);
 }
 
@@ -6279,6 +6285,7 @@ async function confirmLevelChange(newLevel) {
     levelMsg.style.color = 'var(--teal)';
   }
   buildPlan();
+  openJourneyMapSettings();
 }
 
 function confirmDeleteLevelScripts(level) {
@@ -6631,7 +6638,12 @@ function buildPlan(){
   const levelLabel = state.level === 1 ? 'Level 1 — Relatable Hero' : 'Level 2: The Heroic Leader';
   if (dbPill) dbPill.textContent = levelLabel;
   if (dbSummary) dbSummary.textContent = '';
-  if (dbActions) dbActions.innerHTML = '';
+  if (dbActions) {
+    const activeLevel = Number(state.level || 1);
+    const hasMap = journeyAnswersForLevel(activeLevel).some(v => String(v || '').trim());
+    const mapBtnLabel = hasMap ? '🗺️ Story Map & Questions →' : '🗺️ Build My 7-Part Story Map →';
+    dbActions.innerHTML = `<button type="button" class="btn-secondary db-journey-btn" onclick="openJourneyMapFromDashboard()">${mapBtnLabel}</button>`;
+  }
 
   const output = document.getElementById('plan-output');
   output.innerHTML = '';
