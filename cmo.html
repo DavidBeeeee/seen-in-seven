@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#111716">
   <title>CMO · AI Employee Desk &amp; Momentum 300</title>
   <link rel="icon" href="/assets/workerbee-mark.svg">
-  <link rel="stylesheet" href="/css/workerbee.css?v=cmo-desk-v1">
+  <link rel="stylesheet" href="/css/workerbee.css?v=cmo-desk-edit-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body data-workerbee-surface="cmo">
@@ -19,7 +19,7 @@
     <section class="auth-card" id="cmo-auth-card">
       <p class="eyebrow">CMO Access</p>
       <h1>Sign in to open the CMO desk.</h1>
-      <p>Read-only access to the AI employee open-items desk and Momentum 300 scores.</p>
+      <p>Edit the AI employee open-items desk and read the Momentum 300 scores.</p>
       <form id="cmo-auth-form">
         <label for="cmo-auth-email">Email</label>
         <input id="cmo-auth-email" type="email" autocomplete="email" required>
@@ -57,6 +57,8 @@
             <p class="eyebrow">AI Employee Framework</p>
             <h1 id="cmo-desk-heading">Open items and roster</h1>
             <p class="cmo-desk-timestamps" id="cmo-desk-timestamps"></p>
+            <p class="cmo-edit-note" id="cmo-edit-note"></p>
+            <p class="cmo-save-status" id="cmo-save-status" role="status" aria-live="polite"></p>
           </div>
           <div class="cmo-desk-controls">
             <span class="status-chip cmo-stale-badge" id="cmo-desk-stale" hidden>Stale</span>
@@ -126,6 +128,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/cmo.js"></script>
+  <script type="module" src="/js/cmo.js?v=cmo-desk-edit-v1"></script>
 </body>
 </html>

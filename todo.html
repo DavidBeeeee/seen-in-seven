@@ -59,6 +59,7 @@
       <div class="todo-toolbar">
         <input id="todo-search" class="todo-search" type="search" placeholder="Search by id, title or detail, e.g. WBR-214" autocomplete="off" aria-label="Search the board">
         <span class="todo-search-count" id="todo-search-count" role="status"></span>
+        <button class="quiet-button" id="refresh-todo" type="button">Refresh</button>
       </div>
       <div class="todo-owner-tabs" role="tablist" aria-label="Task owner">
         <button class="todo-owner-tab active" type="button" data-todo-owner="workerbee" role="tab" aria-selected="true">WorkerBee <span id="workerbee-task-count">0</span></button>
@@ -99,6 +100,6 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script type="module" src="/js/workerbee.js"></script>
+  <script type="module" src="/js/workerbee.js?v=todo-refresh-1"></script>
 </body>
 </html>

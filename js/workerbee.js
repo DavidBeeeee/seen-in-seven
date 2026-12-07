@@ -54,13 +54,16 @@ function showOnly(name) {
   if (el('sign-out')) el('sign-out').hidden = !session;
 }
 
-async function api(action, payload) {
+async function api(action, payload, readOptions = {}) {
   if (!session) throw new Error('Please sign in again.');
   const options = { headers: { Authorization: `Bearer ${session.access_token}` } };
   if (action) {
     options.method = 'POST';
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify({ action, payload });
+  } else {
+    if (readOptions.fresh) options.cache = 'no-store';
+    if (readOptions.signal) options.signal = readOptions.signal;
   }
   const response = await fetch('/api/workerbee', options);
   const result = await response.json().catch(() => ({}));
@@ -435,7 +438,18 @@ function renderReportPeriod(label, period, reportDate, defaultOpen = true, run =
   if (handedOff) {
     const receipt = document.createElement('p');
     receipt.className = 'report-handoff';
-    receipt.textContent = `${run.orderId || 'Work order unavailable'} · commit ${run.commit || run.endCommit || 'unavailable'}`;
+    const desk = run.productionReceipt;
+    if (desk?.status === 'ready-for-review' && /^https:\/\/docs\.google\.com\/document\/d\/[A-Za-z0-9_-]+\/edit$/.test(desk.deskUrl || '')) {
+      receipt.textContent = `Verified delivery · ${formatDateTime(desk.receiptAt)} · `;
+      const link = document.createElement('a');
+      link.href = desk.deskUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open private Production Desk';
+      receipt.append(link);
+    } else {
+      receipt.textContent = `${run.orderId || 'Work order unavailable'} · commit ${run.commit || run.endCommit || 'unavailable'}`;
+    }
     card.append(receipt);
   }
   if (period && period.summary) {
@@ -505,7 +519,7 @@ function renderReportPeriod(label, period, reportDate, defaultOpen = true, run =
   // the half David actually asked for: he can read tonight's plan before
   // tonight runs it, in English, instead of decoding Board ids at the point
   // where correcting it is still cheap.
-  if (label === 'CoworkCoffee · 7 a.m.') {
+  if (label === 'CoworkCoffee · 7 a.m.' || label === 'AG Morning · 7 a.m.') {
     const walkthroughs = todaysWalkthroughs(reportDate);
     if (walkthroughs.length) card.append(walkthroughButton(walkthroughs));
   }
@@ -675,9 +689,10 @@ function renderDailyReport() {
     heading.append(label, stamp);
     const grid = document.createElement('div');
     grid.className = 'daily-report-grid';
+    const productionDeskEra = String(reportDate || '') >= '2026-12-02';
     grid.append(
-      renderLane('CoworkCoffee · 7 a.m.', 'morning'),
-      renderLane('AgLiftoff · 10 a.m.', 'lateMorning', 'late_morning'),
+      renderLane(productionDeskEra ? 'AG Morning · 7 a.m.' : 'CoworkCoffee · 7 a.m.', 'morning'),
+      renderLane(productionDeskEra ? 'ClaudeDesk · 10 a.m.' : 'AgLiftoff · 10 a.m.', 'lateMorning', 'late_morning'),
       ...(shown('kimi') ? [renderLane('KimiLunch · 1 p.m.', 'kimi')] : []),
       renderLane('CodexTeaTime · 3 p.m.', 'afternoon'),
       renderReportPeriod('Moltbook', record.metadata.moltbook, reportDate, fold('Moltbook'), runForReportLane(reportDate, 'moltbook')),
@@ -834,6 +849,7 @@ function renderDashboard() {
   renderHealth();
   renderGrade();
   renderDailyReport();
+  renderDashboardRunReview();
   renderJournal();
   icons();
 }
@@ -1073,12 +1089,30 @@ function sortByOrder(items) {
   return [...items].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
 }
 
-async function replaceFromServer() {
-  state = await api();
+async function replaceFromServer(readOptions) {
+  const activeUser = session?.user?.id;
+  const next = await api(undefined, undefined, readOptions);
+  if (!session || activeUser !== session.user?.id) throw new Error('The signed-in account changed. Please try again.');
+  state = next;
   if (surface === 'analytics') renderAnalytics();
   else if (surface === 'momentum300') renderMomentum300();
   else if (surface === 'todo') renderTodo();
   else renderDashboard();
+}
+
+async function refreshTodo(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    await replaceFromServer({ fresh: true, signal: AbortSignal.timeout(12000) });
+    showToast('Todo refreshed.');
+  } catch {
+    showToast('Couldn’t refresh. Your current list is still here. Try again.', true);
+  } finally {
+    button.textContent = 'Refresh';
+    button.disabled = false;
+  }
 }
 
 function metricSnapshots() {
@@ -1104,10 +1138,36 @@ function statCard(label, value, note) {
   return card;
 }
 
-function renderRunReview(feed) {
-  const panel = el('run-review-panel');
-  const list = el('run-review-list');
-  const note = el('run-review-note');
+function isAgedReview(run) {
+  return run.reviewQueue === 'aged-needs-triage';
+}
+
+function isArchivedReview(run) {
+  return ['retired-superseded', 'shipped-archived', 'aged-archived'].includes(run.reviewQueue);
+}
+
+function renderDashboardRunReview() {
+  const report = el('daily-report');
+  if (!report) return;
+  let panel = el('dashboard-run-review');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'dashboard-run-review';
+    panel.className = 'card analytics-trend';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Lane reviews';
+    const note = document.createElement('p');
+    note.id = 'dashboard-run-review-note';
+    const list = document.createElement('div');
+    list.id = 'dashboard-run-review-list';
+    list.className = 'run-review-list';
+    panel.append(heading, note, list);
+    report.after(panel);
+  }
+  renderRunReview(runStatusFeed(), panel, el('dashboard-run-review-list'), el('dashboard-run-review-note'));
+}
+
+function renderRunReview(feed, panel = el('run-review-panel'), list = el('run-review-list'), note = el('run-review-note')) {
   if (!panel || !list || !note) return;
   panel.hidden = !feed.since;
   list.replaceChildren();
@@ -1116,12 +1176,12 @@ function renderRunReview(feed) {
     return;
   }
   const waiting = feed.runs.filter(run => run.status === 'handed-off');
-  note.textContent = `${waiting.length} handed-off run${waiting.length === 1 ? '' : 's'} since ${formatDate(feed.since)}. Delivered, pending review; counted separately from failed and completed.`;
-  if (!waiting.length) {
-    list.append(empty('No lane run is waiting on review in this reporting window.'));
-    return;
-  }
-  waiting.slice().reverse().forEach(run => {
+  const archived = waiting.filter(isArchivedReview);
+  const triage = waiting.filter(isAgedReview);
+  const active = waiting.filter(run => !isArchivedReview(run) && !isAgedReview(run));
+  note.textContent = `${active.length} waiting on review · ${triage.length} older need triage · ${archived.length} archived. Older and archived handoffs are not counted as completed.`;
+  if (!active.length) list.append(empty('No lane run from the last seven days is waiting on review.'));
+  const renderCard = run => {
     const card = document.createElement('article');
     card.className = 'run-review-item handed-off';
     card.dataset.runStatus = run.status;
@@ -1130,7 +1190,11 @@ function renderRunReview(feed) {
     title.textContent = laneName(run.lane);
     const status = document.createElement('p');
     status.className = 'run-review-status';
-    status.textContent = `Waiting on review by ${laneName(run.reviewLane)}`;
+    status.textContent = run.reviewQueue === 'retired-superseded' ? 'Superseded · archived'
+      : run.reviewQueue === 'shipped-archived' ? 'Delivery merged · no receiving verdict recorded'
+      : run.reviewQueue === 'aged-archived' ? 'Historical handoff · no receiving verdict recorded'
+      : run.reviewQueue === 'aged-needs-triage' ? `Older handoff needs review by ${laneName(run.reviewLane)}`
+      : `Waiting on review by ${laneName(run.reviewLane)}`;
     const receipt = document.createElement('p');
     receipt.className = 'run-review-commit';
     receipt.textContent = `${run.orderId || 'Work order unavailable'} · commit ${run.commit || run.endCommit || 'unavailable'}`;
@@ -1141,8 +1205,23 @@ function renderRunReview(feed) {
       time.textContent = `Handed off ${formatDateTime(run.finishedAt)}`;
       card.append(time);
     }
-    list.append(card);
-  });
+    return card;
+  };
+  list.append(...active.slice().reverse().map(renderCard));
+  if (triage.length) {
+    const drawer = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `Older than seven days, needs triage (${triage.length})`;
+    drawer.append(summary, ...triage.slice().reverse().map(renderCard));
+    list.append(drawer);
+  }
+  if (archived.length) {
+    const drawer = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `Archive (${archived.length})`;
+    drawer.append(summary, ...archived.slice().reverse().map(renderCard));
+    list.append(drawer);
+  }
 }
 
 function shortAnalyticsLabel(label) {
@@ -1240,16 +1319,17 @@ function renderAnalytics() {
   );
 
   const runFeed = runStatusFeed();
-  const runCounts = { completed: 0, handedOff: 0, failed: 0 };
+  const runCounts = { completed: 0, handedOff: 0, agedReview: 0, failed: 0 };
   for (const run of runFeed.runs) {
     if (run.status === 'completed') runCounts.completed += 1;
-    else if (run.status === 'handed-off') runCounts.handedOff += 1;
+    else if (run.status === 'handed-off' && isAgedReview(run)) runCounts.agedReview += 1;
+    else if (run.status === 'handed-off' && !isArchivedReview(run)) runCounts.handedOff += 1;
     else if (run.status === 'failed') runCounts.failed += 1;
   }
   if (runFeed.since) {
     cards.append(
       statCard('Completed lane runs', runCounts.completed, `Since ${formatDate(runFeed.since)}; handed-off runs are excluded.`),
-      statCard('Waiting on review', runCounts.handedOff, `Handed off since ${formatDate(runFeed.since)}; neither failed nor completed.`),
+      statCard('Waiting on review', runCounts.handedOff, `Last seven days. ${runCounts.agedReview} older handoff${runCounts.agedReview === 1 ? '' : 's'} need triage; archived handoffs are listed separately.`),
       statCard('Failed lane runs', runCounts.failed, `Since ${formatDate(runFeed.since)}; handed-off runs are excluded.`),
     );
   }
@@ -3349,6 +3429,8 @@ function bindEvents() {
     bindTodoOwnerTabs();
     bindTodoSearch();
     bindCaptureForms();
+    const refreshButton = el('refresh-todo');
+    refreshButton?.addEventListener('click', () => refreshTodo(refreshButton));
     el('add-section').addEventListener('click', async () => {
       const title = window.prompt('New heading');
       if (!title || !title.trim()) return;

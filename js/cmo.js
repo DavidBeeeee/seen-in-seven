@@ -15,6 +15,8 @@ let selectedApp = null;
 let selectedList = 'all';
 let selectedScore = 'all';
 let searchText = '';
+let lastSaveMessage = '';
+let openEditor = null;
 
 function cacheKey(userId) {
   return userId ? `workerbee_cmo_desk:${userId}` : '';
@@ -81,6 +83,249 @@ function scoreChip(score) {
   chip.className = 'count-badge m300-chip m300-' + label.replace('/', '').toLowerCase();
   chip.textContent = label;
   return chip;
+}
+
+// WBR-516. Inline desk editing. Writes go through POST /api/cmo-questions,
+// which accepts only update_item, create_item and add_receipt_note. Momentum 300
+// rows below have no edit controls at all.
+const STATUS_OPTIONS = ['open', 'active', 'waiting', 'blocked', 'done'];
+const LIMITS = { task: 200, nextAction: 500, evidenceLatest: 500, note: 1000 };
+
+function canEditDesk() {
+  return Boolean(
+    session
+    && payload?.cmoEdits?.status === 'ready'
+    && payload?.employeeDesk?.status === 'ready'
+    && !deskRefreshError
+  );
+}
+
+function setSaveStatus(message, tone = '') {
+  lastSaveMessage = message;
+  const node = el('cmo-save-status');
+  if (!node) return;
+  node.textContent = message;
+  node.className = 'cmo-save-status' + (tone ? ` is-${tone}` : '');
+}
+
+async function postDeskChange(action, changes) {
+  const response = await fetch('/api/cmo-questions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ action, payload: changes }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Save returned HTTP ${response.status}.`);
+  return body;
+}
+
+function labeledField(labelText, control) {
+  const wrap = document.createElement('label');
+  wrap.className = 'cmo-edit-field';
+  const span = document.createElement('span');
+  span.textContent = labelText;
+  wrap.append(span, control);
+  return wrap;
+}
+
+function textInput(value, max, multiline = false) {
+  const input = document.createElement(multiline ? 'textarea' : 'input');
+  if (!multiline) input.type = 'text';
+  else input.rows = 3;
+  input.maxLength = max;
+  input.value = value || '';
+  return input;
+}
+
+function buildEditorForm({ mode, item, column }) {
+  const form = document.createElement('form');
+  form.className = 'cmo-edit-form';
+  form.noValidate = true;
+  const fields = {};
+
+  if (mode === 'note') {
+    fields.note = textInput('', LIMITS.note, true);
+    form.append(labeledField('Pass note', fields.note));
+  } else {
+    fields.task = textInput(item?.task, LIMITS.task);
+    fields.nextAction = textInput(item?.nextAction, LIMITS.nextAction, true);
+    fields.status = document.createElement('select');
+    for (const value of STATUS_OPTIONS) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = value;
+      fields.status.append(opt);
+    }
+    fields.status.value = STATUS_OPTIONS.includes(item?.status) ? item.status : 'open';
+    fields.blocked = document.createElement('input');
+    fields.blocked.type = 'checkbox';
+    fields.blocked.checked = Boolean(item?.blocked);
+    fields.evidenceLatest = textInput(item?.evidenceLatest, LIMITS.evidenceLatest, true);
+    const blockedWrap = document.createElement('label');
+    blockedWrap.className = 'cmo-edit-check';
+    const blockedText = document.createElement('span');
+    blockedText.textContent = 'Blocked';
+    blockedWrap.append(fields.blocked, blockedText);
+    form.append(
+      labeledField('Task', fields.task),
+      labeledField('Next action', fields.nextAction),
+      labeledField('Status', fields.status),
+      blockedWrap,
+      labeledField('Latest note', fields.evidenceLatest),
+    );
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'cmo-edit-actions';
+  const save = document.createElement('button');
+  save.type = 'submit';
+  save.className = 'primary-button';
+  save.textContent = mode === 'note' ? 'Save note' : mode === 'create' ? 'Add item' : 'Save';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'quiet-button';
+  cancel.textContent = 'Cancel';
+  const status = document.createElement('p');
+  status.className = 'cmo-edit-status';
+  status.setAttribute('role', 'status');
+  actions.append(save, cancel, status);
+  form.append(actions);
+
+  cancel.addEventListener('click', () => {
+    openEditor = null;
+    renderEmployeeDesk();
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    let action;
+    let changes;
+    if (mode === 'note') {
+      action = 'add_receipt_note';
+      changes = { key: item.key, note: fields.note.value.trim() };
+      if (!changes.note) {
+        status.textContent = 'Write a note first.';
+        return;
+      }
+    } else {
+      const task = fields.task.value.trim();
+      if (!task) {
+        status.textContent = 'Task cannot be empty.';
+        return;
+      }
+      const next = {
+        task,
+        nextAction: fields.nextAction.value.trim(),
+        status: fields.status.value,
+        blocked: fields.blocked.checked,
+        evidenceLatest: fields.evidenceLatest.value.trim(),
+      };
+      if (mode === 'create') {
+        action = 'create_item';
+        changes = { employeeId: selectedEmployeeId || 'muse', column, ...next };
+        if (!changes.nextAction) delete changes.nextAction;
+        if (!changes.evidenceLatest) delete changes.evidenceLatest;
+      } else {
+        action = 'update_item';
+        changes = { key: item.key };
+        for (const [field, value] of Object.entries(next)) {
+          const before = field === 'blocked' ? Boolean(item[field]) : String(item[field] || '');
+          if (value !== before) changes[field] = value;
+        }
+        if (Object.keys(changes).length < 2) {
+          status.textContent = 'Nothing changed.';
+          return;
+        }
+      }
+    }
+    save.disabled = true;
+    cancel.disabled = true;
+    status.textContent = 'Saving...';
+    setSaveStatus('Saving...', 'pending');
+    try {
+      await postDeskChange(action, changes);
+      openEditor = null;
+      setSaveStatus(`Saved ${formatStamp(new Date().toISOString())}. Reloading the desk...`, 'ok');
+      await loadQuestions({ isRefresh: true });
+      setSaveStatus(`Saved ${formatStamp(new Date().toISOString())}. Your change is stored and reloaded.`, 'ok');
+    } catch (error) {
+      save.disabled = false;
+      cancel.disabled = false;
+      status.textContent = `Not saved: ${error.message || 'unknown error'}`;
+      setSaveStatus(`Not saved: ${error.message || 'unknown error'}`, 'error');
+    }
+  });
+  return form;
+}
+
+function editorKey(mode, key) {
+  return `${mode}:${key}`;
+}
+
+function appendEditControls(card, item) {
+  if (!canEditDesk()) return;
+  const isOpen = (mode) => openEditor === editorKey(mode, item.key);
+  const bar = document.createElement('div');
+  bar.className = 'cmo-edit-bar';
+  for (const [mode, label] of [['edit', 'Edit'], ['note', 'Add note']]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'quiet-button cmo-edit-button';
+    btn.textContent = label;
+    btn.setAttribute('aria-expanded', String(isOpen(mode)));
+    btn.addEventListener('click', () => {
+      openEditor = isOpen(mode) ? null : editorKey(mode, item.key);
+      renderEmployeeDesk();
+    });
+    bar.append(btn);
+  }
+  card.append(bar);
+  if (isOpen('edit')) card.append(buildEditorForm({ mode: 'edit', item }));
+  if (isOpen('note')) card.append(buildEditorForm({ mode: 'note', item }));
+}
+
+function appendPassNotes(card, item) {
+  const notes = Array.isArray(item.passNotes) ? item.passNotes : [];
+  if (item.edited) {
+    const edited = document.createElement('p');
+    edited.className = 'cmo-desk-item-edited';
+    edited.textContent = `${item.origin === 'created' ? 'Added' : 'Edited'} on /cmo by ${item.editedBy || 'CMO'} · ${formatStamp(item.editedAt)}`
+      + (item.baseUpdatedAfterEdit ? ' · WorkerBee republished this item after your edit' : '');
+    card.append(edited);
+  }
+  if (!notes.length) return;
+  const list = document.createElement('ul');
+  list.className = 'cmo-pass-notes';
+  for (const note of notes.slice(-3).reverse()) {
+    const li = document.createElement('li');
+    li.textContent = `${formatStamp(note.at)} · ${note.by || 'CMO'}: ${note.note}`;
+    list.append(li);
+  }
+  card.append(list);
+}
+
+function renderCreateControl(listEl, column) {
+  if (!canEditDesk() || !listEl) return;
+  const key = editorKey('create', column);
+  if (openEditor === key) {
+    const wrap = document.createElement('article');
+    wrap.className = 'cmo-desk-item cmo-create-card';
+    wrap.append(buildEditorForm({ mode: 'create', item: null, column }));
+    listEl.prepend(wrap);
+    return;
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'quiet-button cmo-add-item';
+  btn.textContent = 'Add item';
+  btn.addEventListener('click', () => {
+    openEditor = key;
+    renderEmployeeDesk();
+  });
+  listEl.prepend(btn);
 }
 
 function renderDeskColumn(listEl, countEl, timeEl, items, sourceTime, { staleDesk, unavailableMessage }) {
@@ -171,6 +416,8 @@ function renderDeskColumn(listEl, countEl, timeEl, items, sourceTime, { staleDes
       card.append(ev);
     }
 
+    appendPassNotes(card, item);
+    appendEditControls(card, item);
     listEl.append(card);
   }
 }
@@ -349,6 +596,16 @@ function renderEmployeeDesk() {
     staleDesk: isStaleDesk,
     unavailableMessage: null,
   });
+  renderCreateControl(el('cmo-col-supervisor-list'), 'supervisor');
+  renderCreateControl(el('cmo-col-employee-list'), 'employee');
+
+  const editNote = el('cmo-edit-note');
+  if (editNote) {
+    editNote.textContent = canEditDesk()
+      ? 'You can edit these desk items, add items and add pass notes. Momentum 300 scores stay read-only.'
+      : (payload?.cmoEdits?.error || 'Desk editing is paused until the desk source refreshes.');
+  }
+  setSaveStatus(lastSaveMessage, lastSaveMessage.startsWith('Not saved') ? 'error' : lastSaveMessage ? 'ok' : '');
 
   if (davidStrip && Array.isArray(current.waitingOnDavid) && current.waitingOnDavid.length) {
     davidStrip.hidden = false;
@@ -375,6 +632,8 @@ function renderEmployeeDesk() {
       detail.className = 'cmo-desk-item-next';
       detail.textContent = `${doneItem.status} · ${doneItem.nextAction || doneItem.evidenceLatest || ''}`;
       row.append(title, detail);
+      appendPassNotes(row, doneItem);
+      appendEditControls(row, doneItem);
       doneList.append(row);
     }
   }
@@ -585,6 +844,8 @@ function handleSession(event, nextSession) {
     lastGoodDesk = null;
     lastDeskRefreshAt = null;
     deskRefreshError = null;
+    openEditor = null;
+    lastSaveMessage = '';
     showOnly('cmo-auth-card');
     return;
   }
@@ -638,6 +899,8 @@ el('cmo-sign-out')?.addEventListener('click', async () => {
   lastGoodDesk = null;
   lastDeskRefreshAt = null;
   deskRefreshError = null;
+  openEditor = null;
+  lastSaveMessage = '';
   showOnly('cmo-auth-card');
 });
 
