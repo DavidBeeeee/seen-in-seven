@@ -11,6 +11,21 @@ const librarySwaps = new Map([
   ['8 Step EZ Start For Your Business', 'ez-8-steps'],
   ['6 Steps to Increase Your Credit Score', 'six-fix'],
 ]);
+// WBR-519 (David, 2026-12-07: "make the best choice and fix it"): the Studio
+// copy keeps the Carrd snapshot word for word except these five spelling
+// fixes. The snapshot JSON stays as the untouched record of what Carrd showed.
+const SPELLING_FIXES = [
+  ['turn into into a real', 'turn it into a real'],
+  ['experience you&#x27;ve<br> `been through', 'experience you&#x27;ve<br> been through'],
+  ['cheap telepromptor', 'cheap teleprompter'],
+  ['away on vcation', 'away on vacation'],
+  ['up with whats happening', 'up with what&#x27;s happening'],
+];
+const studioCopy = (text) => SPELLING_FIXES.reduce((t, [from, to]) => t.replace(from, to), text);
+for (const [from, to] of SPELLING_FIXES) {
+  assert.ok(source.cards.some(c => c.description.includes(from)), 'spelling fix still matches the Carrd snapshot: ' + from);
+  assert.ok(!html.includes(from) && html.includes(to), 'tools page carries the spelling fix: ' + to);
+}
 const cards = [...html.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)].map(m=>m[0]);
 for(const c of source.cards){
   assert.ok(html.includes(esc(c.title)),c.title);
@@ -21,7 +36,7 @@ for(const c of source.cards){
     assert.equal(card.split('href="/free-guides/' + slug + '"').length, 3, c.title + ' title and CTA point to the same claim entry');
     assert.ok(card.includes('If you land on the original course site, use code MASTERMIND.'), 'Legacy fallback instructions');
   } else {
-    assert.ok(card.includes(c.description),c.title+' exact description');
+    assert.ok(card.includes(studioCopy(c.description)),c.title+' exact description');
     if(c.title!=='Unlimited Teamwork With Bee'&&c.title!=='Mastermind VIP Access')for(const link of c.links)assert.ok(card.includes('href="'+esc(link)+'"'),c.title+' retains '+link);
   }
 }
