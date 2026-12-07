@@ -31,6 +31,7 @@ import {
   VIDEO_SEVEN_RETURN_SYSTEM,
   normalizeVideoSevenReturnPacket,
   videoSevenReturnPacketIssues,
+  findInternalRepetitions,
   polishWholeScriptForClarity
 } from '../api/generate.js';
 
@@ -1381,6 +1382,12 @@ If waiting to feel fearless has kept your own work hidden away, follow along wit
       callModelFn: async () => clarityAccepted.replace('cut right through', 'cut \u2014 right through')
     });
     assert(emDashResult === clarityOriginal, 'polishWholeScriptForClarity must fall back to original when an em dash appears.');
+
+    const repSample = `[HOOK]\nSilence kept my notebook shut because decent work felt ordinary.\n\n[OPEN LOOP]\nMy locked drawer stayed shut while silent nights grew louder with basic decency holding me back.\n\n[MEAT]\nTuesday evening silence filled the room while I opened that locked drawer again, still calling every decent answer routine.\n\n[CONCLUSION]\nSilence always wins until you speak.\n\n[CTA]\nFollow along with this 7 Video Challenge because the next chapter starts outside.`;
+    const reps = findInternalRepetitions(repSample);
+    assert(reps.words.some(w => w.stem === 'silen' && w.count >= 3), 'findInternalRepetitions must group silence/silent into one stem family (count >= 3).');
+    assert(reps.words.some(w => w.stem === 'decen' && w.count >= 3), 'findInternalRepetitions must group decent/decency into one stem family (count >= 3).');
+    assert(reps.phrases.some(p => p.phrase === 'locked drawer' && p.count === 2), 'findInternalRepetitions must detect a 2-word repeated phrase.');
   }
 }
 console.log('Phase 11 hardening checks: 5-word Hook copy, 6-word Open Loop copy, vague stand-in rejection, CTA-echo guard, false-balance patterns, CTA "because" placement, and clarity-polish pass hold.');

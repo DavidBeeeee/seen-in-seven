@@ -9,6 +9,7 @@ import {
   extractTaggedSection,
   parseSections,
   publishedPrompt,
+  repairVoiceSentences,
   reviewAndRepairScript,
   reviewAndRepairSection,
   stripSectionLabels,
@@ -490,18 +491,120 @@ export function addWriterContract(preparedContext, video) {
     .join('\n\n');
 }
 
-export const WHOLE_SCRIPT_CLARITY_SYSTEM = `You are the final spoken-clarity editor for SeenInSeven. The assembled script (and the read-only declaration on Video 1) is placed in front of you in the exact order the viewer will hear it. Read it aloud from first word to last word.
+const CLARITY_STOPWORDS = new Set([
+  'video', 'videos', 'challenge', 'series', 'follow', 'along', 'because', 'story', 'stories',
+  'people', 'person', 'their', 'they', 'them', 'there', 'where', 'which', 'while', 'when',
+  'what', 'with', 'from', 'have', 'that', 'this', 'just', 'into', 'then', 'were', 'been',
+  'your', 'yours', 'still', 'more', 'most', 'some', 'only', 'even', 'than', 'like', 'back',
+  'here', 'know', 'knew', 'make', 'made', 'want', 'wanted', 'think', 'thought', 'tell', 'told',
+  'said', 'saying', 'time', 'much', 'many', 'also', 'well', 'good', 'right', 'first', 'next',
+  'last', 'years', 'year', 'myself', 'yourself', 'about', 'would', 'could', 'should', 'before',
+  'after', 'really', 'never', 'ever', 'every', 'other', 'being', 'going', 'started', 'start',
+  'around', 'through', 'until', 'enough', 'already', 'always', 'actually', 'someone', 'something',
+  'didn', 'don', 'doesn', 'wasn', 'weren', 'isn', 'aren', 'haven', 'couldn', 'wouldn', 'can'
+]);
 
-Fix ONLY real spoken-clarity problems:
-- Redundancy across sections: when Hook, Open Loop, Meat, Conclusion, or CTA repeat the same thought or wording, tighten so each section makes its own distinct move.
-- Seams and contradictions: smooth jarring transitions (such as the Opening Declaration into [MEAT] on Video 1, or an Open Loop contradicting [MEAT]).
-- Robotic phrasing: fix clunky word-swap artifacts (like doubled words or stiff abstractions) into plain spoken English, with zero em dashes and zero false-balance constructions ("not X, it's Y").
-- Cold-viewer confusion: clarify dangling pronouns or unexplained references.
+function clarityWordStem(word) {
+  const w = String(word || '').toLowerCase();
+  if (/^(?:silen(?:t|ce|tly))$/.test(w)) return 'silen';
+  if (/^(?:decen(?:t|tly|cy))$/.test(w)) return 'decen';
+  if (/^(?:shy|shyness|shyly)$/.test(w)) return 'shy';
+  if (/^(?:empty|emptiness)$/.test(w)) return 'empt';
+  if (/^(?:quiet|quietly|quietness)$/.test(w)) return 'quiet';
+  if (w.length < 6) return w;
+  const stripped = w.replace(/(?:ingly|edly|ness|ment|able|ible|tion|sion|ing|ied|ies|ed|ly|es|s)$/, '');
+  return stripped.length >= 4 ? stripped : w;
+}
 
-Preserve everything else:
+export function findInternalRepetitions(script) {
+  const sectionOrder = ['HOOK', 'OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA'];
+  const sections = parseSections(script);
+  const sectionTexts = sections
+    ? sectionOrder.map(key => [key, String(sections[key] || '')])
+    : [['FULL', String(script || '')]];
+  const cleanTokens = [];
+  const stemEntries = new Map();
+
+  for (const [secKey, secText] of sectionTexts) {
+    const rawTokens = (secText.toLowerCase().match(/[a-z']+/g) || [])
+      .map(t => t.replace(/^'+|'+$/g, ''))
+      .filter(Boolean);
+    for (const word of rawTokens) {
+      cleanTokens.push(word);
+      if (word.length < 3 || CLARITY_STOPWORDS.has(word)) continue;
+      if (word.length < 4 && !/^(?:shy|job|ask)$/.test(word)) continue;
+      const stem = clarityWordStem(word);
+      if (CLARITY_STOPWORDS.has(stem)) continue;
+      let entry = stemEntries.get(stem);
+      if (!entry) {
+        entry = { stem, count: 0, forms: new Set(), sections: new Set() };
+        stemEntries.set(stem, entry);
+      }
+      entry.count += 1;
+      entry.forms.add(word);
+      entry.sections.add(secKey);
+    }
+  }
+
+  const words = Array.from(stemEntries.values())
+    .filter(e => e.count >= 3 || (e.sections.size >= 2 && e.stem.length >= 6 && e.count >= 2))
+    .sort((a, b) => b.count - a.count || a.stem.localeCompare(b.stem))
+    .slice(0, 10)
+    .map(e => ({ word: Array.from(e.forms).join('/'), stem: e.stem, count: e.count }));
+
+  const ignoredPhrases = new Set(['7 video challenge', 'video challenge', 'follow along']);
+  const phraseCounts = new Map();
+  for (const n of [3, 2]) {
+    for (let i = 0; i <= cleanTokens.length - n; i++) {
+      const slice = cleanTokens.slice(i, i + n);
+      if (slice.some(w => w.length < 2)) continue;
+      if (!slice.some(w => w.length >= 4 && !CLARITY_STOPWORDS.has(w))) continue;
+      const phrase = slice.join(' ');
+      if (ignoredPhrases.has(phrase)) continue;
+      phraseCounts.set(phrase, (phraseCounts.get(phrase) || 0) + 1);
+    }
+  }
+  const phrases = Array.from(phraseCounts.entries())
+    .filter(([, count]) => count >= 2)
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .slice(0, 8)
+    .map(([phrase, count]) => ({ phrase, count }));
+
+  return { words, phrases };
+}
+
+function clarityRepetitionScore(reps) {
+  const wordExcess = (reps.words || []).reduce((sum, w) => sum + (w.count >= 3 ? w.count - 2 : 0), 0);
+  const phraseExcess = (reps.phrases || []).reduce((sum, p) => sum + (p.count - 1), 0);
+  return wordExcess + phraseExcess;
+}
+
+function formatRepetitionLines(reps) {
+  const lines = [];
+  if (reps.phrases && reps.phrases.length) {
+    lines.push('- Repeated phrases to vary or trim: ' + reps.phrases.map(p => `"${p.phrase}" (${p.count}x)`).join(', '));
+  }
+  if (reps.words && reps.words.length) {
+    lines.push('- Overused word families (keep 1-2 strongest uses max, reword the rest): ' + reps.words.map(w => `"${w.word}" (${w.count}x)`).join(', '));
+  }
+  return lines;
+}
+
+export const WHOLE_SCRIPT_CLARITY_SYSTEM = `You are the final spoken-clarity and polish editor for SeenInSeven. The assembled script (and the read-only declaration on Video 1) sits in front of you in the exact spoken order a viewer will hear. Read every word aloud from start to finish and actively revise it where it drags, echoes, or jumps.
+
+Perform these mandatory passes on every script:
+1. Eliminate repeated words, phrases, and crutch props: look at REPEATED WORDS & PHRASES TO DEDUPLICATE and scan the entire script yourself from [HOOK] through [CTA]. Whenever a distinctive word or word family (repeated 3+ times, or echoed across sections) or 2- to 4-word phrase repeats within a section or across Hook, Open Loop, Meat, Conclusion, and CTA, keep its single strongest occurrence and replace or trim every other occurrence with fresh, natural spoken phrasing.
+2. Build a smooth spoken transition into [MEAT]:
+   - On Videos 2 through 7, look at the hinge from the final sentence of [OPEN LOOP] into the opening clause of [MEAT]. Rewrite [MEAT]'s opening so the speaker pivots straight out of that Open Loop question into the story (for example, answering how or where it started) instead of dropping cold with an isolated scene opener. If [OPEN LOOP] and [MEAT] share the same physical prop setup, drop the duplicate prop from [MEAT]'s opening or swap [OPEN LOOP] to the wider human tension before the scene.
+   - On Video 1, make [MEAT] pick up directly from the final words of the read-only Opening Declaration as one continuous spoken thought, without naming "that declaration."
+3. Fix contradictions, robotic word swaps, and cold-viewer bumps: resolve any clash between [OPEN LOOP] and [MEAT], smooth clunky substitute phrasing into ordinary speech, and clarify any dangling pronoun. Never use em dashes or false-balance phrasing ("not X, it's Y").
+
+Hard preservation rules (breaking any of these rejects your edit):
 - Return exactly [HOOK], [OPEN LOOP], [MEAT], [CONCLUSION], and [CTA] in order, and nothing else.
-- Keep every real fact, person, place, and concrete scene intact; never invent new facts, props, or credentials, never spoil the Conclusion inside [HOOK] or [OPEN LOOP], keep [OPEN LOOP] between 25 and 50 words with fresh wording (not copying [MEAT]), keep [CTA]'s follow request and single "because" placed after follow (and Video 7's final-video / go-back close), and avoid every BANNED TERM.
-- Leave clean lines untouched.`;
+- Keep every real fact, person, place, and concrete scene from the draft (never compress a scene into a summary or invent new facts, props, or credentials).
+- Keep [HOOK] punchy and spoiler-free. Keep [OPEN LOOP] between 25 and 50 spoken words, without copying any 6-word phrase from [MEAT] and without giving away the [CONCLUSION] answer.
+- Preserve [CTA]'s explicit follow request, series mention, single "because" placed after follow (and Video 7's final-video / go-back close).
+- Never use any word in BANNED TERMS. Never replace a repeated word with a vague banned placeholder such as "things," "something," "someone," "anyone," "everyone," "nobody," or "nothing"; use a concrete everyday word instead.`;
 
 export async function polishWholeScriptForClarity({ script, systemPrompt, userMessage = '', level, video, callModelFn = callModel }) {
   const original = parseSections(script);
@@ -512,34 +615,73 @@ export async function polishWholeScriptForClarity({ script, systemPrompt, userMe
     : null;
   const declarationLine = declarationMatch ? declarationMatch[1].trim() : '';
   const bannedBlock = extractTaggedSection(String(systemPrompt || ''), 'banned_words');
-  const request = [
-    'LEVEL: ' + Number(level || 1),
-    'VIDEO: ' + Number(video || 1),
-    bannedBlock ? '\nBANNED TERMS (never use):\n' + bannedBlock : '',
-    declarationLine ? '\nREAD-ONLY DECLARATION HEARD BETWEEN [OPEN LOOP] AND [MEAT] (do not output this header; make [MEAT] pick up naturally from its final words):\n' + declarationLine : '',
-    '\nASSEMBLED SCRIPT TO READ ALOUD AND POLISH:\n' + String(script || '').trim()
-  ].filter(Boolean).join('\n');
 
-  try {
-    const reply = String(await callModelFn(WHOLE_SCRIPT_CLARITY_SYSTEM, request, 0.25, 1600) || '').trim();
-    const polished = parseSections(reply);
-    if (!polished) return script;
-    const missingSection = ['HOOK', 'OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA'].some(key => !String(polished[key] || '').trim());
-    if (missingSection) return script;
-    const polishedMeatWords = (String(polished.MEAT || '').match(/\b[\w’'-]+\b/g) || []).length;
-    if (originalMeatWords >= 40 && polishedMeatWords < Math.floor(originalMeatWords * 0.65)) {
-      console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, reason: 'MEAT shortened below 65%' }));
-      return script;
+  let bestValid = script;
+  let bestRepScore = clarityRepetitionScore(findInternalRepetitions(script));
+  let workingScript = script;
+  let pendingIssues = [];
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reps = findInternalRepetitions(workingScript);
+    const repetitionLines = formatRepetitionLines(reps);
+    const request = [
+      'LEVEL: ' + Number(level || 1),
+      'VIDEO: ' + Number(video || 1),
+      bannedBlock ? '\nBANNED TERMS (never use):\n' + bannedBlock : '',
+      declarationLine ? '\nREAD-ONLY DECLARATION HEARD BETWEEN [OPEN LOOP] AND [MEAT] (do not output this header; make [MEAT] pick up naturally from its final words):\n' + declarationLine : '',
+      repetitionLines.length ? '\nREPEATED WORDS & PHRASES TO DEDUPLICATE:\n' + repetitionLines.join('\n') : '',
+      attempt && pendingIssues.length
+        ? '\nFIX THESE VALIDATION ISSUES ON THE POLISHED SCRIPT BELOW (keep the [OPEN LOOP] -> [MEAT] bridge and deduplication intact, and fix only what is flagged):\n- ' + pendingIssues.join('\n- ')
+        : attempt
+          ? '\nSECOND DEDUP PASS ONLY: Keep all facts, the [OPEN LOOP] -> [MEAT] bridge, and strong phrasing intact, and replace ONLY the remaining duplicate words and phrases listed above so none echo across sections.'
+          : '',
+      '\nASSEMBLED SCRIPT TO READ ALOUD AND POLISH:\n' + String(workingScript || '').trim()
+    ].filter(Boolean).join('\n');
+
+    try {
+      const temp = pendingIssues.length ? 0.25 : (attempt ? 0.4 : 0.45);
+      const reply = String(await callModelFn(WHOLE_SCRIPT_CLARITY_SYSTEM, request, temp, 1600) || '').trim();
+      const polished = parseSections(reply);
+      if (!polished) break;
+      const missingSection = ['HOOK', 'OPEN LOOP', 'MEAT', 'CONCLUSION', 'CTA'].some(key => !String(polished[key] || '').trim());
+      if (missingSection) break;
+      const polishedMeatWords = (String(polished.MEAT || '').match(/\b[\w’'-]+\b/g) || []).length;
+      if (originalMeatWords >= 40 && polishedMeatWords < Math.floor(originalMeatWords * 0.65)) {
+        console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, attempt: attempt + 1, reason: 'MEAT shortened below 65%' }));
+        break;
+      }
+      let composed = composeSections(polished);
+      let validation = validateOutput(composed, video, level, userMessage, systemPrompt);
+      if (!validation.valid) {
+        const onlyVoiceIssues = validation.issues.length > 0 && validation.issues.every(i =>
+          /^Remove (?:the )?(?:banned language|.*false.?balance|categorical)|^Do not use em dashes/i.test(i)
+        );
+        if (onlyVoiceIssues) {
+          composed = await repairVoiceSentences({ script: composed, systemPrompt, callModel: callModelFn });
+          validation = validateOutput(composed, video, level, userMessage, systemPrompt);
+        }
+      }
+      if (!validation.valid) {
+        console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, attempt: attempt + 1, issues: validation.issues }));
+        workingScript = composed;
+        pendingIssues = validation.issues;
+        continue;
+      }
+      pendingIssues = [];
+      const nextScore = clarityRepetitionScore(findInternalRepetitions(composed));
+      if (bestValid === script || nextScore < bestRepScore) {
+        bestValid = composed;
+        bestRepScore = nextScore;
+        workingScript = composed;
+      }
+      if (bestRepScore === 0) break;
+    } catch (error) {
+      console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, attempt: attempt + 1, error: String(error && error.message || error) }));
+      break;
     }
-    const composed = composeSections(polished);
-    const validation = validateOutput(composed, video, level, userMessage, systemPrompt);
-    if (validation.valid) return composed;
-    console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, issues: validation.issues }));
-    return script;
-  } catch (error) {
-    console.warn('[SeenInSeven clarity-polish fallback]', JSON.stringify({ level, video, error: String(error && error.message || error) }));
-    return script;
   }
+
+  return bestValid;
 }
 
 // Phase 4, 2026-11-21, second pass. Taking the member's direction away from the writer is what
