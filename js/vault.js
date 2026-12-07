@@ -65,11 +65,63 @@ function showSection(section) {
 const BOOK_BUCKET = 'solution-vault-books';
 let booksState = 'loading';
 
-function showVaultLinkNotice(message) {
+// WBR-519: a notice can carry recovery links, so an unknown or ungranted
+// ?book= link is never a dead end. The message is set as text, never HTML.
+const VAULT_RECOVERY_LINKS = [
+  { href: '/', label: 'Return to My Studio', icon: 'layout-grid', cls: 'primary-button' },
+  { href: '/vault', label: 'Back to Book Shelf', icon: 'library', cls: 'secondary-button' }
+];
+
+function showVaultLinkNotice(message, options = {}) {
   const notice = vaultEl('vault-link-notice');
   if (!notice) return;
-  notice.textContent = message || '';
+  notice.textContent = '';
   notice.hidden = !message;
+  if (!message) return;
+  if (!options.recovery) {
+    notice.textContent = message;
+    return;
+  }
+  const text = document.createElement('p');
+  text.className = 'vault-link-notice-text';
+  text.textContent = message;
+  notice.appendChild(text);
+  const links = document.createElement('div');
+  links.className = 'vault-recovery-links';
+  VAULT_RECOVERY_LINKS.forEach(link => {
+    const a = document.createElement('a');
+    a.className = link.cls;
+    a.href = link.href;
+    const icon = document.createElement('i');
+    icon.setAttribute('data-lucide', link.icon);
+    const label = document.createElement('span');
+    label.textContent = link.label;
+    a.appendChild(icon);
+    a.appendChild(label);
+    links.appendChild(a);
+  });
+  notice.appendChild(links);
+  if (window.EEEStudio && EEEStudio.refreshIcons) EEEStudio.refreshIcons();
+}
+
+// WBR-519: the shelf header only promises books when there are books.
+const BOOK_SHELF_COPY = {
+  full: {
+    title: 'Your personal digital bookshelf.',
+    intro: 'Open books and guides you have received and pick up right where you left off on any device.'
+  },
+  empty: {
+    title: 'Your bookshelf is empty for now.',
+    intro: 'Nothing has been added to this account\u2019s shelf yet. Your Studio and Tools & Resources are open while you wait.'
+  }
+};
+
+function setBookShelfHeader(kind) {
+  const copy = BOOK_SHELF_COPY[kind] || BOOK_SHELF_COPY.full;
+  const title = vaultEl('vault-books-title');
+  const intro = vaultEl('vault-books-intro');
+  if (title) title.textContent = copy.title;
+  if (intro) intro.textContent = copy.intro;
 }
 
 function renderBookShelf() {
@@ -97,10 +149,13 @@ function renderBookShelf() {
   if (!vaultBooks.length) {
     if (countEl) countEl.textContent = '0 titles';
     grid.innerHTML = '';
+    setBookShelfHeader('empty');
     if (empty) empty.hidden = false;
+    EEEStudio.refreshIcons();
     return;
   }
 
+  setBookShelfHeader('full');
   if (empty) empty.hidden = true;
   // Worksheets sit on their own shelf below the books (David, 2026-11-29).
   // A book row carries shelf = 'books' or 'worksheets'; anything else is a book.
@@ -1742,7 +1797,7 @@ EEEStudio.initialize(async context => {
       openBook(targetBook);
     } else {
       showVaultLinkNotice('That book is not in the library for ' + (context.profile && context.profile.email ? context.profile.email : 'this account') +
-        '. If it was sent to a different email address, sign out and sign in with that one.');
+        '. If it was sent to a different email address, sign out and sign in with that one.', { recovery: true });
     }
   } else if (targetCourseSlug && coursesState === 'ready') {
     const targetCourse = vaultCourses.find(c => c.slug === targetCourseSlug);

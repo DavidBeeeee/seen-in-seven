@@ -12,6 +12,14 @@ let studioCatalogMode = 'automatic';
 let authMode = 'password';
 let pendingPasswordRecovery = new URLSearchParams(window.location.search).get('reset') === '1';
 let studioAuthResolved = false;
+// WBR-519: true once Supabase has reported the stored session (or its
+// absence). While a reported session is still hydrating, the page stays
+// pending instead of flashing the signed-out front door and Sign in button.
+let studioAuthEventSeen = false;
+// Last-resort timer for a cached token that never produces an auth event.
+const STUDIO_AUTH_FALLBACK_MS = 4000;
+// WBR-519: the Start here strip for brand-new members, dismissed per account.
+const START_HERE_KEY = 'studio_start_here_done_v1';
 const HAS_CACHED_SESSION = (() => {
   try {
     return Boolean(localStorage.getItem('sb-zdtkwpzdwnzzmdwrvmka-auth-token'));
@@ -449,6 +457,36 @@ async function hydrateStudio(session) {
   }
 }
 
+function startHereDismissed(userId) {
+  try {
+    const raw = localStorage.getItem(START_HERE_KEY);
+    const done = raw ? JSON.parse(raw) : [];
+    return Array.isArray(done) && done.includes(String(userId || 'local'));
+  } catch (e) {
+    return false;
+  }
+}
+
+function dismissStartHere() {
+  const userId = studioSession && studioSession.user ? studioSession.user.id : 'local';
+  try {
+    const raw = localStorage.getItem(START_HERE_KEY);
+    const done = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(done) ? done : [];
+    if (!list.includes(String(userId))) list.push(String(userId));
+    localStorage.setItem(START_HERE_KEY, JSON.stringify(list.slice(-20)));
+  } catch (e) {}
+  if (el('studio-start-here')) el('studio-start-here').hidden = true;
+}
+
+// A brand-new member: signed in, no SeenInSeven progress on this device, and
+// has not dismissed the strip on this device. One "Got it" hides it for good.
+function shouldShowStartHere(signedIn, localProgress) {
+  if (!signedIn || localProgress) return false;
+  if (startHereDismissed(studioSession.user.id)) return false;
+  return true;
+}
+
 function renderStudio() {
   const signedIn = Boolean(studioSession && studioSession.user);
   const showFrontDoor = !signedIn && (studioAuthResolved || !HAS_CACHED_SESSION);
@@ -480,8 +518,12 @@ function renderStudio() {
     if (fdSisLabel) fdSisLabel.textContent = localProgress ? 'Continue SeenInSeven' : 'Start SeenInSeven';
   }
 
-  el('sign-in-button').hidden = signedIn;
+  // WBR-519: hide Sign in until auth resolves, so a returning member never
+  // sees it flash. The inline pending style in index.html covers first paint.
+  el('sign-in-button').hidden = signedIn || !showFrontDoor;
   el('account-button').hidden = !signedIn;
+  if (el('studio-start-here')) el('studio-start-here').hidden = !shouldShowStartHere(signedIn, localProgress);
+  if (el('tools-nav-item')) el('tools-nav-item').hidden = !signedIn;
   el('device-progress').hidden = !signedIn || !localProgress || hasStudioAccess('seeninseven');
   const isAdmin = Boolean(signedIn && studioProfile && studioProfile.is_admin === true);
   if (el('management-label')) el('management-label').hidden = !isAdmin;
@@ -802,6 +844,7 @@ async function saveStudioPassword(event) {
 studioSb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') pendingPasswordRecovery = true;
   if (!['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'PASSWORD_RECOVERY'].includes(event)) return;
+  studioAuthEventSeen = true;
   setTimeout(() => {
     hydrateStudio(session).catch(() => {
       studioSession = session;
@@ -842,6 +885,7 @@ el('account-button').addEventListener('click', () => {
   el('account-menu').hidden = !el('account-menu').hidden;
 });
 el('sign-out-button').addEventListener('click', signOutStudio);
+if (el('start-here-dismiss')) el('start-here-dismiss').addEventListener('click', dismissStartHere);
 el('settings-button').addEventListener('click', openSettingsModal);
 el('settings-close').addEventListener('click', closeSettingsModal);
 el('settings-modal').addEventListener('click', event => {
@@ -867,12 +911,15 @@ refreshIcons();
 renderStudio();
 
 if (HAS_CACHED_SESSION) {
+  // WBR-519: this used to force the signed-out view after one second, which
+  // flashed Sign in at returning members whose profile was still loading.
+  // It now fires only when Supabase never reported the session at all.
   window.setTimeout(() => {
-    if (!studioAuthResolved) {
+    if (!studioAuthResolved && !studioAuthEventSeen) {
       studioAuthResolved = true;
       renderStudio();
     }
-  }, 1000);
+  }, STUDIO_AUTH_FALLBACK_MS);
 }
 
 window.setInterval(renderStudio, 60 * 1000);

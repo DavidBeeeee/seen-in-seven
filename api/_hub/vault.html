@@ -7,6 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
   <script>try{if(localStorage.getItem('sis_theme_v1')==='light')document.documentElement.classList.add('studio-light')}catch(e){}</script>
   <link rel="stylesheet" href="/css/hub-theme.css"><link rel="stylesheet" href="/css/studio.css"><link rel="stylesheet" href="/css/eee.css"><link rel="stylesheet" href="/css/vault.css?v=library-polish-v3">
+  <style>
+    /* WBR-519: recovery links on the empty shelf and the unknown-book notice. */
+    .vault-recovery-links { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+    .vault-link-notice .vault-recovery-links { justify-content: flex-start; margin-top: 10px; }
+    .vault-link-notice-text { margin: 0; }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/egress-report.js?v=1"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -48,8 +54,8 @@
       <section class="eee-page-head">
         <div>
           <p class="eyebrow">Solution Vault</p>
-          <h1>Your personal digital bookshelf.</h1>
-          <p>Open books and guides you have received and pick up right where you left off on any device.</p>
+          <h1 id="vault-books-title">Your personal digital bookshelf.</h1>
+          <p id="vault-books-intro">Open books and guides you have received and pick up right where you left off on any device.</p>
         </div>
         <span class="eee-member-chip"><i data-lucide="book-open"></i><span id="vault-books-count">Loading</span></span>
       </section>
@@ -58,8 +64,12 @@
 
       <section class="vault-empty" id="vault-books-empty" hidden>
         <i data-lucide="book-open"></i>
-        <h2>Your bookshelf is waiting for its first title.</h2>
-        <p>Books and practical guides you receive or unlock will appear here with your saved reading progress.</p>
+        <h2>No books on your shelf yet.</h2>
+        <p>When a book or practical guide is sent to this account, it appears here with your reading progress saved. Until then, here is where to go next.</p>
+        <div class="vault-recovery-links">
+          <a class="primary-button" href="/"><i data-lucide="layout-grid"></i><span>Return to My Studio</span></a>
+          <a class="secondary-button" href="/tools"><i data-lucide="wrench"></i><span>Browse Tools &amp; Resources</span></a>
+        </div>
       </section>
       <p class="vault-terms" style="text-align:center;margin:24px 0 0"><a href="/terms">Terms</a></p>
     </main>

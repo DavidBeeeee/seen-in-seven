@@ -22,6 +22,20 @@
   </script>
   <link rel="stylesheet" href="/css/hub-theme.css">
   <link rel="stylesheet" href="/css/studio.css?v=accounts-1">
+  <style>
+    /* WBR-519: while data-auth="pending" resolves, neither the signed-out
+       Sign in button nor the account button is shown, so a returning member
+       never sees a Sign in flash before their session loads. */
+    body[data-auth="pending"] #sign-in-button,
+    body[data-auth="pending"] #account-button { visibility: hidden; }
+    .studio-start-here { display: flex; gap: 14px; align-items: flex-start; margin: 22px 0 0; padding: 14px 16px; border: 1px solid var(--studio-border); border-radius: 10px; }
+    .studio-start-here > svg { flex: 0 0 auto; width: 20px; height: 20px; margin-top: 2px; color: var(--studio-teal); }
+    .studio-start-here strong { display: block; margin-bottom: 4px; }
+    .studio-start-here ol { margin: 0; padding-left: 18px; line-height: 1.5; }
+    .studio-start-here a { color: inherit; font-weight: 700; }
+    .studio-start-here .text-button { margin-left: auto; flex: 0 0 auto; }
+    @media (max-width: 640px) { .studio-start-here { flex-wrap: wrap; } .studio-start-here .text-button { margin-left: 34px; } }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/egress-report.js?v=1"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -76,6 +90,7 @@
           </div>
         </details>
         <a class="nav-item" href="/certainty"><i data-lucide="calendar-check"></i><span>Certainty Sessions</span></a>
+        <a class="nav-item" id="tools-nav-item" href="/tools"><i data-lucide="wrench"></i><span>Tools &amp; Resources</span></a>
 
         <div class="sidebar-section-divider" id="management-divider" hidden></div>
         <a class="nav-item" id="cards-nav-item" href="/network" hidden>
@@ -314,6 +329,22 @@
           <h1 id="welcome-heading">Your tools, work, and resources in one place.</h1>
           <p class="intro-copy" id="welcome-copy">Sign in once, then return to everything you are building with Colorado Mastermind.</p>
         </div>
+      </section>
+
+      <!-- WBR-519: a short orientation for a brand-new member. Shown only to a
+           signed-in member who has not dismissed it and has no SeenInSeven
+           progress yet; one dismissible strip, not another card. -->
+      <section class="studio-start-here" id="studio-start-here" aria-labelledby="start-here-title" hidden>
+        <i data-lucide="compass"></i>
+        <div>
+          <strong id="start-here-title">Start here</strong>
+          <ol>
+            <li>Open an app under <a href="#apps-heading">My Apps</a> below. Everything you have access to is listed there.</li>
+            <li>Browse <a href="/tools">Tools &amp; Resources</a> for the tools, tips and free guides David Bee uses every day.</li>
+            <li>Come back to My Studio any time from the menu on the left. Your work stays saved under this login.</li>
+          </ol>
+        </div>
+        <button class="text-button" id="start-here-dismiss" type="button">Got it</button>
       </section>
 
       <section class="studio-notice" id="access-notice" role="status" hidden>

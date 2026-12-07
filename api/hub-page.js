@@ -112,9 +112,22 @@ function shellHtml(head, tool) {
         if (c) c.textContent = 'Ask David for the current link. Anything already on your shelf is still there.';
         if (b) { b.href = '/'; var s4 = b.querySelector('span'); if (s4) s4.textContent = 'Return to My Studio'; }
       } else if (TOOL === 'vault' && /[?&]book=/.test(window.location.search)) {
+        // WBR-519: an unknown or ungranted book link gets a way back, not a
+        // dead end: Return to My Studio plus Back to Book Shelf.
         if (t) t.textContent = 'This book is not in this account\u2019s library.';
-        if (c) c.textContent = 'If it was sent to a different email address, sign out and sign in with that one.';
+        if (c) c.textContent = 'The link may be mistyped, or the book was sent to a different email address. If so, sign out and sign in with that one.';
         if (b) { b.href = '/'; var s3 = b.querySelector('span'); if (s3) s3.textContent = 'Return to My Studio'; }
+        if (b && !document.getElementById('hub-boot-shelf')) {
+          var shelf = document.createElement('a');
+          shelf.className = 'secondary-button';
+          shelf.id = 'hub-boot-shelf';
+          shelf.href = '/vault';
+          shelf.style.marginLeft = '10px';
+          var shelfLabel = document.createElement('span');
+          shelfLabel.textContent = 'Back to Book Shelf';
+          shelf.appendChild(shelfLabel);
+          b.parentNode.insertBefore(shelf, b.nextSibling);
+        }
       } else {
         if (t) t.textContent = 'This app is not included in your Studio access.';
         if (c) c.textContent = 'Your other Studio access remains unchanged.';
