@@ -151,6 +151,13 @@ function vaultSandbox(books) {
   ctx.api.showVaultLinkNotice('Plain notice.');
   assert.equal(notice.children.length, 0, 'plain notices stay plain');
 }
+{
+  // Zero books: no Book Shelf tab exists, so the notice never promises one.
+  const { ctx, nodes } = vaultSandbox([]);
+  ctx.api.showVaultLinkNotice('That book is not in the library for a@b.c.', { recovery: true });
+  const links = nodes['vault-link-notice'].children[1].children.map((a) => [a.href, a.textContent]);
+  assert.deepEqual(links, [['/', 'Return to My Studio']], 'zero books: unknown book offers only / (no dead Book Shelf link)');
+}
 assert.match(vaultJs, /sign out and sign in with that one\.', \{ recovery: true \}\);/, 'unknown ?book= inside the vault uses the recovery notice');
 
 // 4. The server shell gate for an ungranted ?book= is a styled recovery

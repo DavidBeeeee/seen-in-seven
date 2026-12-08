@@ -88,7 +88,10 @@ function showVaultLinkNotice(message, options = {}) {
   notice.appendChild(text);
   const links = document.createElement('div');
   links.className = 'vault-recovery-links';
-  VAULT_RECOVERY_LINKS.forEach(link => {
+  // A member with no books has no Book Shelf tab; /vault would open another
+  // section, so the shelf link only appears when there is a shelf to go back to.
+  const hasShelf = !Array.isArray(vaultBooks) || vaultBooks.length > 0;
+  VAULT_RECOVERY_LINKS.filter(link => hasShelf || link.href !== '/vault').forEach(link => {
     const a = document.createElement('a');
     a.className = link.cls;
     a.href = link.href;
