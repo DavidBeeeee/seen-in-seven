@@ -129,6 +129,60 @@ assert(vaultJs.includes('course-card-meta'), 'js/vault.js renders course card le
 assert(vaultCss.includes('.course-card-cover'), 'css/vault.css styles 16:9 course card covers');
 assert(vaultCss.includes('.course-continue-line'), 'css/vault.css styles continue-where-you-left-off line');
 
+
+// 6d. WBR-501 (2026-12-08): settled Lesson 5, Book Shelf jumps, Course Player resource cards
+const cleanupSql = read('supabase_migrations/2026-12-08-classroom-lesson5-and-bundle-cleanup.sql');
+const cleanupCode = cleanupSql.split('\n').filter(l => !l.trim().startsWith('--')).join('\n');
+const wpPatches = Object.fromEntries([...cleanupCode.matchAll(/\('(lesson-\d)', \$(\w+)\$(\{.*?\})\$\2\$::jsonb, array\[(.*?)\]::text\[\]\)/g)]
+  .map(([, id, , json, drops]) => [id, { patch: JSON.parse(json), drops }]));
+assert.deepEqual(Object.keys(wpPatches), ['lesson-3', 'lesson-4', 'lesson-5'], 'cleanup patches Welcome Package lessons 3, 4 and 5 only');
+assert(/where c\.slug = 'welcome-package';/.test(cleanupCode), 'cleanup targets welcome-package');
+const lesson5 = wpPatches['lesson-5'];
+assert.match(lesson5.drops, /'draft_body', 'draft_body_note'/, 'Lesson 5 clears draft_body and draft_body_note');
+assert(!('draft_body' in lesson5.patch) && !('draft_body_note' in lesson5.patch), 'Lesson 5 patch carries no draft fields');
+const lesson5Body = lesson5.patch.body;
+for (const phrase of ['Certainty Sessions', 'Once a week, every week', 'Every session is unlimited', 'Most people do not need more than two hours', 'until it is done']) {
+  assert(lesson5Body.includes(phrase), `Lesson 5 body missing settled wording: ${phrase}`);
+}
+for (const stale of [/\$\s?1\b/, /\$800/, /\$99/, /\bVIP\b/i, /a week\b.*less than/i, /303-596-0511/, /email@DavidBee\.me/i, /retiring/i]) {
+  assert(!stale.test(lesson5Body), `Lesson 5 body still carries stale offer text: ${stale}`);
+}
+assert.deepEqual(wpPatches['lesson-3'].patch.resources.map(r => r.url), ['https://studio.coloradomastermind.com/vault?book=idk-wtf-im-doing'], 'Lesson 3 links to idk-wtf-im-doing');
+assert.deepEqual(wpPatches['lesson-4'].patch.resources.map(r => r.url), ['https://studio.coloradomastermind.com/vault?book=ez-8-steps'], 'Lesson 4 links to ez-8-steps');
+assert(!/delete\s+from|insert\s+into|course_grants|book_grants|course_progress/i.test(cleanupCode), 'cleanup never inserts, deletes or touches grants or progress');
+assert(!/\b(price|cover_url|sort_order)\s*=/.test(cleanupCode) && !/\bstatus\s*=/.test(cleanupCode), 'cleanup changes no status, price, cover or sort order');
+assert(!/'vip-vault'/.test(cleanupCode), 'cleanup leaves the vip-vault course and its grants alone');
+
+// Course Player renders Book Shelf links as in-Studio action cards, safely
+const playerStart = vaultJs.indexOf('function bookShelfSlugFromUrl(');
+const playerEnd = vaultJs.indexOf('function openCourse(');
+assert(playerStart > 0 && playerEnd > playerStart, 'Course Player helpers present before openCourse');
+const playerSrc = vaultJs.slice(playerStart, playerEnd);
+assert(!/\.innerHTML\s*=/.test(playerSrc), 'Course Player code never assigns innerHTML');
+assert(playerSrc.includes("linkLabel.textContent = 'Open in Book Shelf';"), 'Course Player renders Open in Book Shelf action');
+assert(playerSrc.includes("link.href = '/vault?book=' + encodeURIComponent(item.bookSlug);"), 'Book Shelf action stays in Studio on /vault?book=');
+assert(playerSrc.includes('const resources = lessonResourceList(lesson);'), 'showCourseLesson uses lessonResourceList');
+assert(playerSrc.includes("'Mark complete and continue'"), 'Mark complete advances to the next lesson');
+assert(playerSrc.includes('course-progress-track'), 'Course rail renders a progress bar');
+assert(!/\$\s?\d|\bVIP\b|per week|a week/i.test(playerSrc), 'Course Player carries no VIP or pricing copy');
+assert(vaultCss.includes('.course-resource-card') && vaultCss.includes('.course-progress-fill'), 'css/vault.css styles resource cards and progress bar');
+assert(/@media \(max-width: 520px\)[\s\S]*\.course-resource-open[\s\S]*grid-column: 1 \/ -1/.test(vaultCss), 'resource action wraps full width at 375px');
+// WBR-519 fixes stay intact
+assert(vaultJs.includes('VAULT_RECOVERY_LINKS') && vaultJs.includes("link.href !== '/vault'"), 'WBR-519 recovery links and zero-book shelf guard preserved');
+
+// Behavior: bookShelfSlugFromUrl accepts only Studio /vault?book= links with plain slugs
+{
+  const fnSrc = vaultJs.slice(vaultJs.indexOf('const BOOK_SHELF_HOSTS'), vaultJs.indexOf('function lessonResourceList('));
+  const window = { location: { origin: 'https://studio.coloradomastermind.com' } };
+  const fn = new Function('window', fnSrc + '\nreturn bookShelfSlugFromUrl;')(window);
+  assert.equal(fn('https://studio.coloradomastermind.com/vault?book=ez-8-steps'), 'ez-8-steps');
+  assert.equal(fn('/vault?book=IDK-WTF-IM-DOING'), 'idk-wtf-im-doing');
+  assert.equal(fn('https://evil.example.com/vault?book=ez-8-steps'), null);
+  assert.equal(fn('https://studio.coloradomastermind.com/admin?book=ez-8-steps'), null);
+  assert.equal(fn('https://studio.coloradomastermind.com/vault?book=../x'), null);
+  assert.equal(fn('https://designrr.s3.amazonaws.com/a.pdf'), null);
+}
+
 // 7. Zero em dashes across all touched files
 for (const [name, content] of [
   ['docs/library/inventory-2026-11-19.md', inventory],
@@ -136,6 +190,7 @@ for (const [name, content] of [
   ['supabase_migrations/2026-11-20-solution-vault-classroom.sql', migration],
   ['supabase_migrations/2026-11-29-classroom-vip-vault-sample.sql', vipMigration],
   ['supabase_migrations/2026-11-29-classroom-och-courses.sql', ochMigration],
+  ['supabase_migrations/2026-12-08-classroom-lesson5-and-bundle-cleanup.sql', cleanupSql],
   ['assets/vault/samples/vip-vault-course.json', JSON.stringify(vipSample)],
   ['assets/vault/samples/och-courses-preview.json', JSON.stringify(ochPreview)],
   ['api/_hub/vault.html', vaultHtml],

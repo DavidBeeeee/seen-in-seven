@@ -422,12 +422,111 @@ function saveCourseProgress(course, lessonId, doneIds, isCompleted) {
       }
       return;
     }
+    if (statusEl && activeCourse && activeCourse.slug === slug && /could not be saved/.test(statusEl.textContent)) {
+      statusEl.textContent = 'Progress saved.';
+    }
     course.progress = Object.assign({}, course.progress || {}, {
       last_lesson_id: (data && data.last_lesson_id) || lessonId,
       completed_lesson_ids: (data && data.completed_lesson_ids) || doneIds,
       completed: data && typeof data.completed === 'boolean' ? data.completed : isCompleted
     });
   });
+}
+
+// WBR-501: a lesson resource that points at a Book Shelf book opens that book
+// here in Studio, in the same tab, instead of a new browser tab. Only Studio
+// hosts and the /vault path count, and the slug must be a plain shelf slug.
+const BOOK_SHELF_HOSTS = ['studio.coloradomastermind.com'];
+
+function bookShelfSlugFromUrl(rawUrl) {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    const sameHost = parsed.origin === window.location.origin || BOOK_SHELF_HOSTS.includes(parsed.hostname);
+    if (!sameHost || (parsed.protocol !== 'https:' && parsed.origin !== window.location.origin)) return null;
+    if (parsed.pathname.replace(/\/+$/, '') !== '/vault') return null;
+    const slug = (parsed.searchParams.get('book') || '').toLowerCase();
+    return /^[a-z0-9][a-z0-9-]{1,79}$/.test(slug) ? slug : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function lessonResourceList(lesson) {
+  const resources = [];
+  if (Array.isArray(lesson.resources)) {
+    lesson.resources.forEach(r => {
+      if (r && r.url && /^https:\/\//i.test(r.url)) {
+        resources.push({ title: r.title || 'Open lesson resource', url: r.url, bookSlug: bookShelfSlugFromUrl(r.url) });
+      }
+    });
+  }
+  if (lesson.asset_url && /^https:\/\//i.test(lesson.asset_url) && !resources.some(r => r.url === lesson.asset_url)) {
+    resources.push({ title: lesson.asset_label || 'Open lesson resource', url: lesson.asset_url, bookSlug: bookShelfSlugFromUrl(lesson.asset_url) });
+  }
+  return resources;
+}
+
+function bookShelfTitle(slug) {
+  const book = Array.isArray(vaultBooks) ? vaultBooks.find(b => b.slug === slug) : null;
+  return book && book.title ? String(book.title) : '';
+}
+
+function renderLessonResources(mediaEl, resources) {
+  const books = resources.filter(r => r.bookSlug);
+  const others = resources.filter(r => !r.bookSlug);
+
+  if (books.length) {
+    const cardWrap = document.createElement('div');
+    cardWrap.className = 'course-resource-cards';
+    books.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'course-resource-card';
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', 'book-open');
+      icon.className = 'course-resource-icon';
+      const text = document.createElement('div');
+      text.className = 'course-resource-text';
+      const kicker = document.createElement('span');
+      kicker.className = 'course-resource-kicker';
+      kicker.textContent = 'On your Book Shelf';
+      const title = document.createElement('strong');
+      title.textContent = bookShelfTitle(item.bookSlug) || item.title.replace(/^Open\s+/i, '').replace(/\s+on your Book Shelf$/i, '');
+      text.appendChild(kicker);
+      text.appendChild(title);
+      const link = document.createElement('a');
+      link.className = 'primary-button course-resource-open';
+      link.href = '/vault?book=' + encodeURIComponent(item.bookSlug);
+      link.dataset.bookSlug = item.bookSlug;
+      const linkIcon = document.createElement('i');
+      linkIcon.setAttribute('data-lucide', 'library');
+      const linkLabel = document.createElement('span');
+      linkLabel.textContent = 'Open in Book Shelf';
+      link.appendChild(linkIcon);
+      link.appendChild(linkLabel);
+      card.appendChild(icon);
+      card.appendChild(text);
+      card.appendChild(link);
+      cardWrap.appendChild(card);
+    });
+    mediaEl.appendChild(cardWrap);
+  }
+
+  if (others.length) {
+    const resWrap = document.createElement('div');
+    resWrap.className = 'course-resource-list';
+    others.forEach(item => {
+      const link = document.createElement('a');
+      link.className = 'secondary-button';
+      link.href = item.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = item.title;
+      resWrap.appendChild(link);
+    });
+    mediaEl.appendChild(resWrap);
+  }
+  if (window.EEEStudio && EEEStudio.refreshIcons) EEEStudio.refreshIcons();
 }
 
 function vadooEmbedUrl(rawUrl) {
@@ -443,6 +542,28 @@ function vadooEmbedUrl(rawUrl) {
   }
 }
 
+// WBR-501: a thin progress bar under the rail heading, built as DOM nodes.
+function renderCourseProgressBar(progressEl, percent) {
+  const head = progressEl.closest('.course-rail-head');
+  if (!head || !head.parentElement) return;
+  let track = head.parentElement.querySelector('.course-progress-track');
+  if (!track) {
+    track = document.createElement('div');
+    track.className = 'course-progress-track';
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-label', 'Course progress');
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '100');
+    const fill = document.createElement('span');
+    fill.className = 'course-progress-fill';
+    track.appendChild(fill);
+    head.insertAdjacentElement('afterend', track);
+  }
+  const safe = Math.max(0, Math.min(100, percent));
+  track.setAttribute('aria-valuenow', String(safe));
+  track.firstElementChild.style.width = safe + '%';
+}
+
 function renderCourseRail(course, activeIdx) {
   const listEl = vaultEl('course-lesson-list');
   if (!listEl) return;
@@ -452,6 +573,7 @@ function renderCourseRail(course, activeIdx) {
   if (progressEl) {
     const doneCount = lessons.filter(l => doneSet.has(String(l.id))).length;
     progressEl.textContent = lessons.length ? (doneCount + ' of ' + lessons.length + ' done') : '';
+    renderCourseProgressBar(progressEl, lessons.length ? Math.round((doneCount / lessons.length) * 100) : 0);
   }
   listEl.textContent = '';
 
@@ -544,17 +666,7 @@ function showCourseLesson(idx, options) {
     mediaEl.textContent = '';
     const videoUrl = lesson.video_url && /^https:\/\//i.test(lesson.video_url) ? lesson.video_url : '';
     const embedUrl = videoUrl ? vadooEmbedUrl(videoUrl) : null;
-    const resources = [];
-    if (Array.isArray(lesson.resources)) {
-      lesson.resources.forEach(r => {
-        if (r && r.url && /^https:\/\//i.test(r.url)) {
-          resources.push({ title: r.title || 'Open lesson resource', url: r.url });
-        }
-      });
-    }
-    if (lesson.asset_url && /^https:\/\//i.test(lesson.asset_url) && !resources.some(r => r.url === lesson.asset_url)) {
-      resources.push({ title: lesson.asset_label || 'Open lesson resource', url: lesson.asset_url });
-    }
+    const resources = lessonResourceList(lesson);
 
     if (embedUrl) {
       const frameWrap = document.createElement('div');
@@ -611,20 +723,7 @@ function showCourseLesson(idx, options) {
       mediaEl.appendChild(actions);
     }
 
-    if (resources.length) {
-      const resWrap = document.createElement('div');
-      resWrap.className = 'course-resource-list';
-      resources.forEach(item => {
-        const link = document.createElement('a');
-        link.className = 'secondary-button';
-        link.href = item.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = item.title;
-        resWrap.appendChild(link);
-      });
-      mediaEl.appendChild(resWrap);
-    }
+    if (resources.length) renderLessonResources(mediaEl, resources);
 
     mediaEl.hidden = !videoUrl && resources.length === 0;
   }
@@ -644,7 +743,9 @@ function showCourseLesson(idx, options) {
     completeBtn.classList.toggle('primary-button', isDone);
     completeBtn.classList.toggle('secondary-button', !isDone);
     const labelSpan = completeBtn.querySelector('span');
-    if (labelSpan) labelSpan.textContent = isDone ? 'Lesson completed' : 'Mark complete';
+    const isLast = clamped === lessons.length - 1;
+    if (labelSpan) labelSpan.textContent = isDone ? 'Lesson completed' : (isLast ? 'Mark complete' : 'Mark complete and continue');
+    completeBtn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
   }
 
   vaultEl('course-prev-lesson').disabled = clamped === 0;
@@ -684,8 +785,28 @@ function toggleCurrentLessonComplete() {
     completed: allDone
   });
 
+  // WBR-501: marking a lesson done moves straight on to the next one, and the
+  // saved resume point is the lesson the member lands on. Unmarking stays put.
+  const statusEl = vaultEl('course-save-status');
+  const justCompleted = doneSet.has(id);
+  const nextIdx = currentCourseLessonIdx + 1;
+  if (justCompleted && nextIdx < lessons.length && lessons[nextIdx] && lessons[nextIdx].id) {
+    const nextId = String(lessons[nextIdx].id);
+    activeCourse.progress.last_lesson_id = nextId;
+    courseLastSavedLesson = nextId;
+    saveCourseProgress(activeCourse, nextId, doneIds, allDone);
+    showCourseLesson(nextIdx, { skipSave: true });
+    if (statusEl) statusEl.textContent = 'Saved. On to the next lesson.';
+    if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   saveCourseProgress(activeCourse, id, doneIds, allDone);
   showCourseLesson(currentCourseLessonIdx, { skipSave: true });
+  if (statusEl) {
+    statusEl.textContent = allDone
+      ? 'Course complete. Every lesson is marked done, and you can come back to any of them.'
+      : '';
+  }
 }
 
 function openCourse(course) {
