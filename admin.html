@@ -17,7 +17,7 @@
     })();
   </script>
   <link rel="stylesheet" href="/css/studio.css">
-  <link rel="stylesheet" href="/css/admin-studio.css?v=cards-edit-2">
+  <link rel="stylesheet" href="/css/admin-studio.css?v=cover-mockups-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/js/egress-report.js?v=1"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -88,6 +88,10 @@
           <a class="nav-item" href="#commerce">
             <i data-lucide="receipt-text"></i>
             <span>Purchases</span>
+          </a>
+          <a class="nav-item" href="#cover-mockups">
+            <i data-lucide="images"></i>
+            <span>Cover Mockups</span>
           </a>
           <a class="nav-item" href="#network-directory">
             <i data-lucide="contact-2"></i>
@@ -264,6 +268,15 @@
           </div>
         </section>
 
+        <section class="admin-section" id="cover-mockups" aria-labelledby="cover-mockups-title">
+          <div class="admin-section-head customer-heading">
+            <div><p class="eyebrow">Design review</p><h2 id="cover-mockups-title">Cover Mockups Review</h2></div>
+            <span class="load-time" id="cover-mockups-count">Loading covers</span>
+          </div>
+          <p class="cover-mockups-lede">Every cover members can see, side by side, so you can pick what to keep and what to redo right here. New designs sit next to what they replace.</p>
+          <div id="cover-mockups-panel" class="cover-mockups-panel"></div>
+        </section>
+
         <section class="admin-section" id="commerce" aria-labelledby="commerce-title">
           <div class="admin-section-head customer-heading">
             <div><p class="eyebrow">Commerce</p><h2 id="commerce-title">Systeme purchase activity</h2></div>
@@ -368,6 +381,6 @@
   </div>
 
   <script src="/js/777-launch-cycle.js?v=2026-09"></script>
-  <script src="/js/admin-studio.js?v=classroom-gift-1"></script>
+  <script src="/js/admin-studio.js?v=cover-mockups-1"></script>
 </body>
 </html>

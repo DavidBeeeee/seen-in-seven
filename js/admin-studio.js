@@ -207,7 +207,7 @@ async function loadStudioAdmin() {
     tableSafe('catalog', 'studio_catalog_settings', 'app_key,catalog_mode,updated_at'),
     tableSafe('books', 'solution_vault_books', 'id,slug,title,subtitle,description,format,status,cover_url,content_path,content_version,page_count,file_size_bytes,sha256,download_enabled,previous_content_path,interactive,updated_at,created_at'),
     tableSafe('bookGrants', 'solution_vault_book_grants', 'id,user_id,book_id,grant_kind,source_kind,source_ref,status,expires_at,granted_at,revoked_at'),
-    tableSafe('courses', 'solution_vault_courses', 'id,slug,title,status'),
+    tableSafe('courses', 'solution_vault_courses', 'id,slug,title,status,cover_url'),
     tableSafe('courseGrants', 'solution_vault_course_grants', 'id,user_id,course_id,grant_kind,source_kind,source_ref,status,expires_at'),
     rpcSafe('networkEntries', 'admin_get_network_directory')
   ]);
@@ -297,11 +297,112 @@ function renderBooksSummary() {
   }).join('');
 }
 
+// WBR-509: every cover a member can see, inspectable inside Admin (David 2026-12-07:
+// never ask him to judge mockups buried in drafts/). Built with DOM nodes only.
+const COVER_FALLBACK_BOOK = '/assets/covers/library-book-cover.png';
+const COVER_MOCKUP_PAIRS = [
+  { title: 'Classroom: Welcome Package', shape: 'wide',
+    next: { src: '/assets/covers/welcome-package-cover.png', label: 'New design', note: 'Hub colors, set by the Welcome Package update' },
+    today: { src: 'https://firebasestorage.googleapis.com/v0/b/onlinecoursehost-prod.appspot.com/o/h5jKHlAwlGU6EJXN1UOHWbzR5kY2%2FEqJrlNhed3FbFw6RUjrG%2Fthumbnail%2Fthumb_vkOrIbiv8q2G8oVz3V1X.webp?alt=media', label: 'Old thumbnail', note: 'OnlineCourseHost image' } },
+  { title: 'VIP Vault: recordings without a thumbnail', shape: 'wide',
+    next: { src: '/assets/covers/vip-vault-recording-cover.png', label: 'New design', note: 'Shown on every recording with no image' },
+    today: { src: '/assets/eee/vault.png', label: 'Old placeholder', note: 'Gold and black vault art' } },
+  { title: 'Library: books without a cover', shape: 'tall',
+    next: { src: COVER_FALLBACK_BOOK, label: 'New design', note: 'Fallback on the shelf and in the book editor' },
+    today: { src: '/assets/eee/vault.png', label: 'Old placeholder', note: 'Gold and black vault art' } }
+];
+
+function coverMockupEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text != null) el.textContent = String(text);
+  return el;
+}
+
+function coverMockupCard(item, shape) {
+  const card = coverMockupEl('figure', 'cover-mockup-card cover-mockup-' + shape);
+  const frame = coverMockupEl('a', 'cover-mockup-frame');
+  frame.href = item.src;
+  frame.target = '_blank';
+  frame.rel = 'noopener';
+  frame.title = 'Open full size';
+  const img = document.createElement('img');
+  img.src = item.src;
+  img.alt = item.label + ': ' + (item.alt || item.note || '');
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.addEventListener('error', () => {
+    frame.classList.add('is-missing');
+    frame.replaceChildren(coverMockupEl('span', 'cover-mockup-missing', 'Image did not load'));
+  });
+  frame.appendChild(img);
+  const caption = coverMockupEl('figcaption');
+  caption.appendChild(coverMockupEl('strong', '', item.label));
+  if (item.note) caption.appendChild(coverMockupEl('span', '', item.note));
+  card.append(frame, caption);
+  return card;
+}
+
+function coverMockupGroup(title, note, cards, gridClass) {
+  const group = coverMockupEl('div', 'cover-mockup-group');
+  group.appendChild(coverMockupEl('h3', '', title));
+  if (note) group.appendChild(coverMockupEl('p', 'cover-mockup-note', note));
+  const grid = coverMockupEl('div', 'cover-mockup-grid ' + gridClass);
+  cards.forEach(card => grid.appendChild(card));
+  group.appendChild(grid);
+  return group;
+}
+
+function renderCoverMockups() {
+  const host = adminEl('cover-mockups-panel');
+  if (!host) return;
+  const groups = [];
+  let count = 0;
+  COVER_MOCKUP_PAIRS.forEach(pair => {
+    count += 2;
+    groups.push(coverMockupGroup(pair.title, null,
+      [coverMockupCard(pair.next, pair.shape), coverMockupCard(pair.today, pair.shape)], 'cover-mockup-pair'));
+  });
+  const books = (studioAdminState.books || []).filter(b => b.status !== 'retired' && b.slug !== 'sample-web-book');
+  if (books.length) {
+    count += books.length;
+    groups.push(coverMockupGroup('Library shelf: current book covers',
+      'What members see on the Book Shelf today. Books marked fallback have no cover of their own yet.',
+      books.map(b => coverMockupCard({ src: b.cover_url || COVER_FALLBACK_BOOK, label: b.title,
+        note: (b.cover_url ? '' : 'Fallback cover · ') + ({ published: 'Published', unpublished: 'Unpublished', draft: 'Draft' }[b.status] || b.status) }, 'tall')),
+      'cover-mockup-shelf'));
+  } else if (studioAdminState.errors && studioAdminState.errors.books) {
+    groups.push(coverMockupGroup('Library shelf', 'Books could not load: ' + studioAdminState.errors.books, [], 'cover-mockup-shelf'));
+  }
+  const courses = (studioAdminState.courses || []).filter(c => c.status !== 'retired');
+  if (courses.length) {
+    count += courses.length;
+    groups.push(coverMockupGroup('Classroom: current course covers',
+      'What members see on Classroom course cards today.',
+      courses.map(c => coverMockupCard({ src: c.cover_url || '/assets/covers/welcome-package-cover.png', label: c.title,
+        note: (c.cover_url ? '' : 'No cover set · ') + (c.status === 'published' ? 'Published' : c.status) }, 'wide')),
+      'cover-mockup-courses'));
+  }
+  const links = coverMockupEl('div', 'drawer-actions cover-mockup-links');
+  [['/assets/covers/preview.html', 'Open full preview page'], ['/assets/covers/source/covers.html', 'Open cover source sheet']].forEach(([href, text]) => {
+    const a = coverMockupEl('a', 'secondary-button', text);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    links.appendChild(a);
+  });
+  groups.push(links);
+  host.replaceChildren(...groups);
+  const counter = adminEl('cover-mockups-count');
+  if (counter) counter.textContent = count + ' covers';
+}
+
 function renderStudioAdmin() {
   renderNotice();
   renderMetrics();
   renderAppSummary();
   renderBooksSummary();
+  renderCoverMockups();
   renderHubUsage();
   renderEeeVisibility();
   renderCommerce();
