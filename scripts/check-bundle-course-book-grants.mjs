@@ -3,7 +3,27 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-if (!process.env.PGLITE_MODULE) throw new Error('Set PGLITE_MODULE to the local PGlite dist/index.js file.');
+
+const migrationSql = fs.readFileSync(new URL('../supabase_migrations/2026-12-04-bundle-course-book-grants.sql', import.meta.url), 'utf8');
+assert.match(migrationSql, /create function public\.sync_vault_bundle_course_books\(\)/);
+assert.match(migrationSql, /security invoker\s+set search_path = ''/);
+assert.match(migrationSql, /revoke all on function public\.sync_vault_bundle_course_books\(\) from public, anon, authenticated;/);
+assert.match(migrationSql, /after insert or update of status, expires_at, grant_kind, course_id, user_id or delete\s+on public\.solution_vault_course_grants/);
+for (const pair of [
+  "('content-clarity-gift-pack', '5e-framework')",
+  "('content-clarity-gift-pack', 'content-toolkit')",
+  "('digital-guide-bundle', 'idk-wtf-im-doing')",
+  "('digital-guide-bundle', 'mastermind-action-document')",
+  "('digital-guide-bundle', 'goal-setting-workbook')",
+]) {
+  assert.ok(migrationSql.includes(pair), `bundle migration includes ${pair}`);
+}
+assert.ok(!migrationSql.includes('evening-reflection-guide'), 'retired Evening Reflection Guide is excluded');
+
+if (!process.env.PGLITE_MODULE) {
+  console.log('SKIP PGlite sandbox: PGLITE_MODULE environment variable is not configured (static SQL contract verified).');
+  process.exit(0);
+}
 const { PGlite } = await import(pathToFileURL(process.env.PGLITE_MODULE).href);
 const db = new PGlite();
 try {
