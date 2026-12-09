@@ -127,6 +127,37 @@ function setBookShelfHeader(kind) {
   if (intro) intro.textContent = copy.intro;
 }
 
+// WBR-509: a missing or broken cover URL falls back once to Studio artwork.
+// The dataset guard stops a retry loop if the fallback image fails too.
+const VAULT_COURSE_COVER_FALLBACK = '/assets/eee/vault.png';
+const VAULT_BOOK_COVER_FALLBACK = '/assets/covers/library-book-cover.png';
+
+function vaultCoverFallbackFor(img) {
+  return img.closest('.course-card-cover') ? VAULT_COURSE_COVER_FALLBACK : VAULT_BOOK_COVER_FALLBACK;
+}
+
+function handleVaultCoverError(event) {
+  const img = event.currentTarget;
+  if (!img || img.dataset.coverFallback === 'applied') return;
+  img.dataset.coverFallback = 'applied';
+  img.removeEventListener('error', handleVaultCoverError);
+  const fallback = vaultCoverFallbackFor(img);
+  if (img.getAttribute('src') !== fallback) img.setAttribute('src', fallback);
+}
+
+function attachVaultCoverFallbacks(container) {
+  if (!container || typeof container.querySelectorAll !== 'function') return;
+  container.querySelectorAll('.book-card-cover img, .course-card-cover img').forEach(img => {
+    if (img.dataset.coverFallback) return;
+    img.dataset.coverFallback = 'watching';
+    img.addEventListener('error', handleVaultCoverError);
+    // A cover that already failed before the listener was attached.
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
+      handleVaultCoverError({ currentTarget: img });
+    }
+  });
+}
+
 function renderBookShelf() {
   const grid = vaultEl('vault-books-grid');
   const empty = vaultEl('vault-books-empty');
@@ -177,6 +208,7 @@ function renderBookShelf() {
     (worksheets.length && books.length ? shelfHeading('Books') : '') +
     books.map(bookCardHtml).join('') +
     (worksheets.length ? shelfHeading('Worksheets') + worksheets.map(bookCardHtml).join('') : '');
+  attachVaultCoverFallbacks(grid);
 
   EEEStudio.refreshIcons();
 }
@@ -380,6 +412,7 @@ function renderClassroom() {
       '</div>' +
     '</article>';
   }).join('');
+  attachVaultCoverFallbacks(grid);
 
   EEEStudio.refreshIcons();
 }
