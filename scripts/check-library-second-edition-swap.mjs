@@ -23,7 +23,7 @@ assert.equal(complete.rows.filter(x => x.status === 'blocked').length, 0);
 assert.equal(stageManifest('/fixture', null, () => pdf).rows.filter(x => x.status === 'blocked').length, 8);
 assert.throws(() => stageManifest('/fixture', { observedAt, rows: [...rows, rows[0]] }, () => pdf), /duplicate catalog/);
 assert.throws(() => stageManifest('/fixture', { observedAt, rows }, () => Buffer.from('HTML error')), /Not a PDF/);
-console.log('Nine-book offline swap checks passed: missing draft and missing rollback block, old object retained, live web book untouched.');
+console.log('PASS Nine-book offline swap checks passed: missing draft and missing rollback block, old object retained, live web book untouched.');
 
 // WBR-507: the seven live swaps, as read back from Studio on 2026-12-08 evening.
 assert.equal(Object.keys(liveSwaps).length, 7);
@@ -42,7 +42,7 @@ assert.deepEqual(verifyLiveSwaps(liveRows), []);
 assert.equal(verifyLiveSwaps(liveRows.map(r => r.slug === 'six-fix' ? { ...r, sha256: 'f'.repeat(64) } : r)).length, 1);
 assert.equal(verifyLiveSwaps(liveRows.map(r => r.slug === 'ez-8-steps' ? { ...r, previous_content_path: null } : r)).length, 1);
 assert.equal(verifyLiveSwaps(liveRows.filter(r => r.slug !== 'idk-wtf-im-doing')).length, 1);
-console.log('Seven live Second Edition swaps recorded with rollback files kept; Content Toolkit held.');
+console.log('PASS Seven live Second Edition swaps recorded with rollback files kept; Content Toolkit held.');
 
 // WBR-509: Admin Cover Mockups Review panel renders with DOM nodes only.
 const adminHtml = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
@@ -60,4 +60,4 @@ for (const src of ['/assets/covers/welcome-package-cover.png', '/assets/covers/v
 }
 assert.ok(/@media \(max-width: 640px\)[\s\S]*\.cover-mockup-pair \{ grid-template-columns: 1fr; \}/.test(adminCss), 'pairs stack on phones');
 for (const [name, text] of [['admin.html', adminHtml], ['panel', panelSrc], ['admin-studio.css', adminCss]]) assert.ok(!text.includes('\u2014'), name + ' has no em dash');
-console.log('Cover Mockups Review panel: 3 new-vs-old pairs, shelf and course covers, DOM-only, stacks at phone width.');
+console.log('PASS Cover Mockups Review panel: 3 new-vs-old pairs, shelf and course covers, DOM-only, stacks at phone width.');
