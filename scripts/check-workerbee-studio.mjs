@@ -127,6 +127,10 @@ assert.match(client, /setOutcomeStatus/, 'Daily outcomes must support direct sta
 assert.match(client, /itemThread\(item, \{ update_id: item\.id \}\)/, 'Published Board cards must expose the same instruction thread as editable tasks.');
 assert.match(client, /itemThread\(task, \{ task_id: task\.id \}\)/, 'Editable tasks must retain their instruction thread.');
 assert.ok(dashboard.indexOf('id="this-week"') < dashboard.indexOf('aria-label="WorkerBee operating health and grade"'), 'Health and grade must sit below the primary business dashboard.');
+const ringVitals = fs.readFileSync(new URL('../js/ring-vitals.js', import.meta.url), 'utf8');
+assert.ok(dashboard.indexOf('id="health-lights"') < dashboard.indexOf('id="ring-vitals"') && dashboard.indexOf('id="ring-vitals"') < dashboard.indexOf('panel grade-panel'), 'Ring vitals sit below the WorkerBee vitals, inside operating health.');
+assert.doesNotMatch(ringVitals, /fetch\(|supabase|\.innerHTML/, 'Ring readings must stay on this Mac and never reach Studio storage.');
+assert.match(ringVitals, /ws:\/\/127\.0\.0\.1:8770/, 'Ring vitals read only the local ring app.');
 assert.match(dashboard, /id="daily-report"/, 'The dashboard must expose a durable same-day morning and afternoon report.');
 assert.match(client, /source === 'daily-report'/, 'The dashboard must render the canonical daily report independently of last-visit filtering.');
 assert.match(dashboard, /Four-cycle operating reports/, 'The Dashboard must expose both retained four-cycle WorkerBee reports.');
