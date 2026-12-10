@@ -183,6 +183,71 @@ assert(vaultJs.includes('VAULT_RECOVERY_LINKS') && vaultJs.includes("link.href !
   assert.equal(fn('https://designrr.s3.amazonaws.com/a.pdf'), null);
 }
 
+// 6e. WBR-509: broken course and book covers fall back once to Studio artwork
+{
+  const start = vaultJs.indexOf('const VAULT_COURSE_COVER_FALLBACK');
+  const end = vaultJs.indexOf('function renderBookShelf(');
+  assert(start > 0 && end > start, 'cover fallback helpers present before renderBookShelf');
+  const src = vaultJs.slice(start, end);
+  assert(!/\.innerHTML\s*=/.test(src), 'cover fallback never assigns innerHTML');
+  assert(!/onerror\s*=/i.test(src + vaultJs.replace(/addEventListener\('error'/g, '')), 'no inline onerror attributes anywhere in js/vault.js');
+  assert(src.includes("img.addEventListener('error', handleVaultCoverError);"), 'cover fallback uses addEventListener');
+  assert(src.includes("'/assets/eee/vault.png'") && src.includes("'/assets/covers/library-book-cover.png'"), 'fallback artwork paths');
+  const renderBooks = vaultJs.slice(vaultJs.indexOf('function renderBookShelf('), vaultJs.indexOf('function usesWebFallback('));
+  const renderCourses = vaultJs.slice(vaultJs.indexOf('function renderClassroom('), vaultJs.indexOf('async function loadCourses('));
+  assert(renderBooks.includes('attachVaultCoverFallbacks(grid);'), 'Book Shelf attaches cover fallbacks after render');
+  assert(renderCourses.includes('attachVaultCoverFallbacks(grid);'), 'Classroom attaches cover fallbacks after render');
+  for (const asset of ['assets/eee/vault.png', 'assets/covers/library-book-cover.png']) {
+    assert(fs.existsSync(path.join(root, asset)), `fallback artwork exists: ${asset}`);
+  }
+
+  // Behaviour with a minimal fake DOM: a 404 cover swaps once, never loops.
+  const makeImg = (src, inCourse, opts = {}) => {
+    const listeners = new Set();
+    const attrs = { src };
+    const img = {
+      dataset: {},
+      complete: Boolean(opts.complete),
+      naturalWidth: opts.naturalWidth ?? 0,
+      sets: 0,
+      getAttribute: name => attrs[name],
+      setAttribute: (name, value) => { attrs[name] = value; img.sets += 1; },
+      closest: sel => (sel === '.course-card-cover' && inCourse ? {} : null),
+      addEventListener: (type, fn) => { if (type === 'error') listeners.add(fn); },
+      removeEventListener: (type, fn) => { if (type === 'error') listeners.delete(fn); },
+      fail: () => [...listeners].forEach(fn => fn({ currentTarget: img })),
+      listenerCount: () => listeners.size,
+    };
+    return img;
+  };
+  const attach = new Function(src + '\nreturn attachVaultCoverFallbacks;')();
+  const course = makeImg('https://cdn.example.com/missing-course.png', true);
+  const book = makeImg('https://cdn.example.com/missing-book.png', false);
+  const healthy = makeImg('/assets/covers/ok.png', false, { complete: true, naturalWidth: 640 });
+  const alreadyBroken = makeImg('https://cdn.example.com/gone.png', true, { complete: true, naturalWidth: 0 });
+  let selector = '';
+  const container = { querySelectorAll: sel => { selector = sel; return [course, book, healthy, alreadyBroken]; } };
+  attach(container);
+  assert.equal(selector, '.book-card-cover img, .course-card-cover img', 'targets book and course card covers');
+  assert.equal(healthy.getAttribute('src'), '/assets/covers/ok.png', 'healthy cover untouched');
+  assert.equal(alreadyBroken.getAttribute('src'), '/assets/eee/vault.png', 'cover that failed before attach still recovers');
+  course.fail();
+  book.fail();
+  assert.equal(course.getAttribute('src'), '/assets/eee/vault.png', 'broken course cover falls back to vault artwork');
+  assert.equal(book.getAttribute('src'), '/assets/covers/library-book-cover.png', 'broken book cover falls back to library artwork');
+  course.fail();
+  book.fail();
+  assert.equal(course.sets, 1, 'course fallback applied exactly once even if fallback also fails');
+  assert.equal(book.sets, 1, 'book fallback applied exactly once even if fallback also fails');
+  assert.equal(course.listenerCount(), 0, 'error listener removed after fallback');
+  attach(container);
+  assert.equal(course.listenerCount(), 0, 're-attaching does not rewatch a recovered cover');
+  const fallbackFails = makeImg('/assets/eee/vault.png', true);
+  attach({ querySelectorAll: () => [fallbackFails] });
+  fallbackFails.fail();
+  assert.equal(fallbackFails.sets, 0, 'a failing fallback is not reassigned to itself');
+}
+
 // 7. Zero em dashes across all touched files
 for (const [name, content] of [
   ['docs/library/inventory-2026-11-19.md', inventory],
