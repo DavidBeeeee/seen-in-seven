@@ -182,13 +182,25 @@ function render() {
   $('ring-light').dataset.light = light;
   setText($('ring-light-text'), { active: 'Active', off: 'Disconnected', checking: 'Checking' }[light]);
 
+  const cell = $('ring-battery');
+  const power = linked ? ring.battery : null;
+  cell.hidden = power == null;
+  if (power != null) {
+    cell.dataset.level = ring.charging ? 'charging' : power <= 10 ? 'low' : power <= 30 ? 'fair' : 'good';
+    cell.classList.toggle('is-old', light !== 'active');
+    cell.querySelector('em').style.width = `${Math.max(6, Math.min(100, power))}%`;
+    setText(cell.querySelector('b'), `${power}%${ring.charging ? ' charging' : ''}`);
+    cell.title = light === 'active' ? 'Ring battery' : 'Ring battery when last connected';
+    cell.setAttribute('aria-label', `${cell.title}: ${cell.textContent}`);
+  }
+
   let status = onMac ? 'Connect to the ring app on this Mac' : 'No readings saved yet';
   if (refreshing) status = 'Refreshing';
   else if (busy) {
     const seconds = Math.max(0, Math.round(Date.now() / 1000 - ring.measure.started));
     status = `Measuring ${NAMES[ring.measure.kind]}, ${seconds} sec`;
   } else if (local && ring.error) status = ring.error;
-  else if (live) status = ring.battery == null ? 'Live' : `Live, ring battery ${ring.battery}%${ring.charging ? ', charging' : ''}`;
+  else if (live) status = 'Live';
   else if (local) status = ring.phase === 'released' ? 'Ring disconnected' : 'Looking for your ring';
   else if (onMac && wanted && light === 'off') status = 'The ring app is closed. Double-click start-app.command';
   else if (linked) {
