@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import workerbeeHandler, { hubScoreSummary, cleanRingVitals } from '../api/workerbee.js';
+import workerbeeHandler, { hubScoreSummary, cleanRingVitals, cleanRingReadings } from '../api/workerbee.js';
 import vm from 'node:vm';
 
 const scoreProjection = hubScoreSummary({ journal: [{ body: 'private' }], clients: [{ name: 'private' }], updates: [{ metadata: { momentum_hub_artifact: { apps: [
@@ -134,6 +134,13 @@ const ringMigration = read('supabase_migrations/2026-12-10-workerbee-ring-vitals
 assert.match(ringMigration, /enable row level security/, 'Ring vitals must retain RLS.');
 assert.match(ringMigration, /revoke all on table public\.workerbee_ring_vitals from public, anon, authenticated/, 'Ring vitals must deny direct table access.');
 assert.match(ringMigration, /if not public\.workerbee_authorized\(p_server_secret\)/, 'Ring vitals must use the WorkerBee authorization.');
+const ringHistory = read('supabase_migrations/2026-12-10-workerbee-ring-history.sql');
+assert.match(ringHistory, /enable row level security/, 'Ring history must retain RLS.');
+assert.match(ringHistory, /revoke all on table public\.workerbee_ring_readings from public, anon, authenticated/, 'Ring history must deny direct table access.');
+assert.match(ringHistory, /if not public\.workerbee_authorized\(p_server_secret\)/, 'Ring history must use the WorkerBee authorization.');
+assert.match(api, /action === 'ring_history'[\s\S]{0,60}!auth\.serverSecret \|\| auth\.compact/, 'Only the bridge may save ring history, never the ChatGPT secret.');
+assert.deepEqual(cleanRingReadings([{ kind: 'bp', value: 122, dia: 61, t: 1790000000, x: 1 }, { kind: 'evil', value: 1, t: 1790000000 }, { kind: 'hr', value: '9', t: 1790000000 }]),
+  [{ kind: 'bp', t: 1790000000, value: 122, dia: 61 }], 'Ring history accepts only known numbers.');
 assert.match(api, /action === 'ring_vitals'[\s\S]{0,60}!auth\.serverSecret \|\| auth\.compact/, 'Only the bridge may save ring vitals, never the ChatGPT secret.');
 assert.deepEqual(cleanRingVitals({ latest: { hr: { value: 66, t: 5, note: 'x' }, evil: { value: 1, t: 1 }, bp: { value: 122, dia: 61, t: 6 } }, steps: 'many' }),
   { connected: false, charging: false, measure: null, latest: { hr: { value: 66, t: 5 }, bp: { value: 122, t: 6, dia: 61 } }, battery: null, steps: null, distance: null }, 'Ring vitals are reduced to known numbers.');

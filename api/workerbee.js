@@ -268,6 +268,17 @@ export function cleanRingVitals(input) {
   };
 }
 
+// One batch of David's timed readings for his private history.
+export function cleanRingReadings(input) {
+  const now = Date.now() / 1000;
+  return (Array.isArray(input) ? input : []).slice(0, 500).flatMap(row => {
+    const ok = row && (RING_KINDS.includes(row.kind) || row.kind === 'steps')
+      && Number.isFinite(row.value) && Number.isFinite(row.t) && row.t > 1577836800 && row.t < now + 86400;
+    if (!ok) return [];
+    return [{ kind: row.kind, t: row.t, value: row.value, ...(Number.isFinite(row.dia) ? { dia: row.dia } : {}) }];
+  });
+}
+
 export default async function handler(req, res) {
   // WBR-464. /api/cmo-questions rewrites here so the Hobby plan stays at 12
   // functions. The CMO handler does its own check (signed-in CMO_EMAILS
@@ -299,6 +310,11 @@ export default async function handler(req, res) {
         if (auth.compact) return json(res, 403, { error: 'Ring vitals are only for the Dashboard.' });
         return json(res, 200, await rpc('workerbee_ring', { p_vitals: null, p_server_secret: auth.serverSecret }, auth.token) || {});
       }
+      if (req.query?.view === 'ring-history') {
+        if (auth.compact) return json(res, 403, { error: 'Ring vitals are only for the Dashboard.' });
+        const days = Number.parseInt(req.query.days, 10) || 30;
+        return json(res, 200, await rpc('workerbee_ring_history', { p_rows: null, p_days: days, p_server_secret: auth.serverSecret }, auth.token));
+      }
       const result = await rpc('workerbee_bootstrap', { p_server_secret: auth.serverSecret }, auth.token);
       return json(res, 200, auth.compact ? compactChatGPTState(result) : result);
     }
@@ -308,6 +324,11 @@ export default async function handler(req, res) {
       if (!auth.serverSecret || auth.compact) return json(res, 403, { error: 'Only the ring app can save vitals.' });
       await rpc('workerbee_ring', { p_vitals: cleanRingVitals(body.payload), p_server_secret: auth.serverSecret }, auth.token);
       return json(res, 200, { result: { saved: true } });
+    }
+    if (action === 'ring_history') {
+      if (!auth.serverSecret || auth.compact) return json(res, 403, { error: 'Only the ring app can save vitals.' });
+      const rows = cleanRingReadings(body.payload?.readings);
+      return json(res, 200, { result: await rpc('workerbee_ring_history', { p_rows: rows, p_server_secret: auth.serverSecret }, auth.token) });
     }
     if (!ACTIONS.has(action)) return json(res, 400, { error: 'Unknown WorkerBee action.' });
     // WBR-336. `mark_viewed` records that David has seen the board, and the
