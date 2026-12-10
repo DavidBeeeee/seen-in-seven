@@ -288,6 +288,7 @@
 .cover-mockup-card figcaption strong, .cover-mockup-card figcaption span { overflow-wrap: anywhere; }
 .cover-mockup-card figcaption span { color: var(--studio-muted); font-size: 12px; }
 .cover-mockup-links { flex-wrap: wrap; }
+.cover-mockup-proposed-intro { margin: 0; padding: 12px 16px; border-left: 4px solid var(--studio-gold); background: var(--studio-surface); color: var(--studio-text); }
 @media (max-width: 640px) {
   .cover-mockup-group { padding: 12px; }
   .cover-mockup-pair { grid-template-columns: 1fr; }

@@ -312,6 +312,27 @@ const COVER_MOCKUP_PAIRS = [
     today: { src: '/assets/eee/vault.png', label: 'Old placeholder', note: 'Gold and black vault art' } }
 ];
 
+// WBR-509 (2026-12-09): proposed covers for four unpublished courses whose
+// OnlineCourseHost cover_url now answers 404. Shown for David's pick only; the
+// live solution_vault_courses.cover_url values are not changed by this panel.
+const PROPOSED_COURSE_COVERS = [
+  { slug: 'digital-guide-bundle', title: 'Digital Guide Bundle', note: 'Three guides: IDK WTF, Mastermind Action Guide, Goal Setting Workbook' },
+  { slug: 'content-clarity-gift-pack', title: 'The Content Clarity Gift Pack', note: 'The 5E Framework and the Content Toolkit' },
+  { slug: 'science-based-mindset-toolkit', title: 'Science Based Mindset Toolkit', note: 'Six-module advanced course' },
+  { slug: '3-reasons-youve-failed', title: "3 Reasons You've Failed In The Past", note: 'Five-part mini course' }
+];
+
+function proposedCourseCoverGroups() {
+  const courses = studioAdminState.courses || [];
+  return PROPOSED_COURSE_COVERS.map(p => {
+    const live = courses.find(c => c.slug === p.slug);
+    const cards = [coverMockupCard({ src: '/assets/covers/proposals/' + p.slug + '.png', label: 'Proposed cover', note: p.note }, 'wide')];
+    cards.push(coverMockupCard({ src: (live && live.cover_url) || '/assets/eee/vault.png', label: 'Cover today',
+      note: live ? (live.cover_url ? 'Current course image' : 'No cover set') : 'Course not loaded' }, 'wide'));
+    return coverMockupGroup('Proposed Course Covers: ' + p.title, null, cards, 'cover-mockup-pair');
+  });
+}
+
 function coverMockupEl(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -363,6 +384,10 @@ function renderCoverMockups() {
     groups.push(coverMockupGroup(pair.title, null,
       [coverMockupCard(pair.next, pair.shape), coverMockupCard(pair.today, pair.shape)], 'cover-mockup-pair'));
   });
+  const proposalIntro = coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+    'Proposed Course Covers: four new designs for courses whose old cover no longer loads. Nothing changes for members until you pick one.');
+  groups.push(proposalIntro);
+  proposedCourseCoverGroups().forEach(group => { count += 2; groups.push(group); });
   const books = (studioAdminState.books || []).filter(b => b.status !== 'retired' && b.slug !== 'sample-web-book');
   if (books.length) {
     count += books.length;
