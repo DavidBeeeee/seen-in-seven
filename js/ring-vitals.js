@@ -1,9 +1,12 @@
+import { readRingVitals } from '/js/workerbee.js';
+
 /* David's ring vitals, under WorkerBee's own.
 
-   Reads the ring app running on this Mac (~/Developer/smart-ring/app.py) over a
-   local connection. Nothing here is sent to or stored by Studio. It only connects
-   once David is signed in and has pressed Connect on this browser, because Chrome
-   asks permission before a site may reach something on the same computer. */
+   On his Mac this talks to the ring app (~/Developer/smart-ring/app.py) over a
+   local connection, once he has pressed Connect, because Chrome asks permission
+   before a site may reach something on the same computer. Everywhere else, and
+   whenever that connection is down, it shows the latest readings the Mac saved
+   to his private WorkerBee record. */
 
 const RING_URL = 'ws://127.0.0.1:8770/ws';
 const CONSENT = 'workerbee_ring_connect';
@@ -23,6 +26,13 @@ let wanted = false;
 let kind = 'hr';
 let retry = null;
 let blocked = false;
+let local = null;       // live state from this Mac
+let saved = null;       // last state the Mac saved: { vitals, updated_at }
+let pollTimer = null;
+let refreshing = false;
+let lastMeasure = 0;
+const onMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+const NAMES = { hr: 'heart rate', spo2: 'oxygen', hrv: 'HRV', stress: 'stress', bp: 'blood pressure' };
 
 function consent(on) {
   try {
@@ -35,7 +45,7 @@ function consent(on) {
 
 function connect() {
   clearTimeout(retry);
-  if (!wanted || socket) return;
+  if (!wanted || socket || !onMac) return;
   if (document.hidden) { retry = setTimeout(connect, 15000); return; }
   let ws;
   try {
@@ -47,14 +57,15 @@ function connect() {
   }
   socket = ws;
   ws.onmessage = event => {
-    try { ring = JSON.parse(event.data); } catch (_) { return; }
+    try { local = JSON.parse(event.data); } catch (_) { return; }
     render();
   };
   ws.onclose = () => {
     if (socket !== ws) return;
     socket = null;
-    ring = null;
+    local = null;
     render();
+    poll();
     if (wanted) retry = setTimeout(connect, 15000);
   };
 }
@@ -65,8 +76,46 @@ function turnOff() {
   clearTimeout(retry);
   const ws = socket;
   socket = null;
-  ring = null;
+  local = null;
   if (ws) ws.close();
+  render();
+  poll();
+}
+
+function savedState() {
+  const v = saved && saved.vitals;
+  if (!v) return null;
+  const m = v.measure;
+  const fresh = m && Date.now() / 1000 - m.started < m.limit + 15;
+  return { ...v, phase: 'saved', measure: fresh ? m : null, remote: null };
+}
+
+// Saved readings, only while the panel is being looked at and isn't live.
+async function poll(now = false) {
+  clearTimeout(pollTimer);
+  if (!onScreen || document.hidden) return;
+  if (!now && local) return;
+  try { saved = await readRingVitals() || saved; } catch (_) { /* keep what we have */ }
+  render();
+  clearTimeout(pollTimer);
+  if (!local) pollTimer = setTimeout(poll, measuring() ? 5000 : 30000);
+}
+
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  render();
+  if (onMac && wanted) {
+    if (socket && socket.readyState === 1) send({ do: 'refresh' });
+    else {
+      const old = socket;
+      socket = null;
+      if (old) old.close();
+      connect();
+    }
+  }
+  await Promise.all([poll(true), new Promise(done => setTimeout(done, 1500))]);
+  refreshing = false;
   render();
 }
 
@@ -99,23 +148,41 @@ function measuring() {
 }
 
 function render() {
+  ring = local || savedState();
   const linked = Boolean(ring);
   const live = linked && ring.phase === 'connected';
   const busy = measuring();
+  // Follow a measurement wherever it was started.
+  if (busy && ring.measure.started !== lastMeasure) {
+    lastMeasure = ring.measure.started;
+    kind = ring.measure.kind;
+  }
+  panel.classList.toggle('is-busy', busy);
+  panel.classList.toggle('is-saved', linked && !local);
   panel.classList.toggle('is-off', !linked);
   panel.style.setProperty('--ring', KINDS[kind].rgb.join(' '));
 
-  let status = 'Connect to the ring app on this Mac';
-  if (blocked) status = 'This browser blocks the connection. Use Chrome on your Mac';
-  else if (linked && ring.error) status = ring.error;
-  else if (live) status = ring.battery == null ? 'Connected' : `Connected, battery ${ring.battery}%${ring.charging ? ', charging' : ''}`;
-  else if (linked) status = ring.phase === 'released' ? 'Ring disconnected' : 'Looking for your ring';
-  else if (wanted) status = 'Open the ring app on this Mac';
+  let status = onMac ? 'Connect to the ring app on this Mac' : 'No readings saved yet';
+  if (refreshing) status = 'Refreshing';
+  else if (busy) {
+    const seconds = Math.max(0, Math.round(Date.now() / 1000 - ring.measure.started));
+    status = `Measuring ${NAMES[ring.measure.kind]}, ${seconds} sec`;
+  } else if (local && ring.error) status = ring.error;
+  else if (live) status = ring.battery == null ? 'Live' : `Live, ring battery ${ring.battery}%${ring.charging ? ', charging' : ''}`;
+  else if (local) status = ring.phase === 'released' ? 'Ring disconnected' : 'Looking for your ring';
+  else if (linked) {
+    const at = Date.parse(saved.updated_at) / 1000;
+    status = Date.now() / 1000 - at > 720 ? `Your Mac last checked in ${age(at)}`
+      : ring.connected ? `From your Mac, ${age(at)}` : `Ring not connected, checked ${age(at)}`;
+  } else if (blocked) status = 'This browser blocks the connection. Use Chrome on your Mac';
+  else if (wanted) status = 'Allow the connection in Chrome, and open the ring app';
   setText($('ring-status'), status);
 
   const link = $('ring-connect');
   setText(link, wanted ? 'Turn off' : 'Connect');
-  link.hidden = blocked;
+  link.hidden = blocked || !onMac;
+  const again = $('ring-refresh');
+  again.disabled = refreshing;
 
   document.querySelectorAll('[data-ring]').forEach(button => {
     const key = button.dataset.ring;
@@ -123,7 +190,8 @@ function render() {
     const active = busy && ring.measure.kind === key;
     button.setAttribute('aria-pressed', String(kind === key));
     button.disabled = !linked;
-    setText(button.querySelector('strong'), active ? reading(ring.measure) : reading(last));
+    button.classList.toggle('measuring', active);
+    setText(button.querySelector('strong'), active && ring.measure.value != null ? reading(ring.measure) : reading(last));
     setText(button.querySelector('small'), active ? 'measuring' : last ? age(last.t) : KINDS[key].unit);
   });
 
@@ -239,6 +307,7 @@ if (panel) {
     connect();
     render();
   });
+  $('ring-refresh').addEventListener('click', refresh);
   document.querySelectorAll('[data-ring]').forEach(button => button.addEventListener('click', () => {
     kind = button.dataset.ring;
     render();
@@ -253,7 +322,9 @@ if (panel) {
     if (!wanted && consent()) wanted = true;
     connect();
     render();
+    poll();
   }).observe(panel);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) connect(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); poll(); } });
+  setInterval(() => { if (onScreen && measuring()) render(); }, 1000);
   setInterval(() => { if (onScreen && ring) render(); }, 30000);
 }

@@ -71,6 +71,16 @@ async function api(action, payload, readOptions = {}) {
   return action ? result.result : result;
 }
 
+// The ring panel's small read (js/ring-vitals.js): David's latest vitals only.
+export async function readRingVitals() {
+  if (!session) return null;
+  const response = await fetch('/api/workerbee?view=ring', {
+    headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store'
+  });
+  if (!response.ok) throw new Error('Ring vitals unavailable.');
+  return response.json();
+}
+
 async function activate(nextSession) {
   session = nextSession;
   if (!session) {

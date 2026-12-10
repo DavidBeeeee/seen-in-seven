@@ -244,6 +244,30 @@ async function certaintyWeek(token) {
   }
 }
 
+// David's latest ring vitals. The ring app on his Mac posts them with the bridge
+// secret; only his signed-in Dashboard reads them. The ChatGPT secret does neither.
+const RING_KINDS = ['hr', 'spo2', 'hrv', 'stress', 'bp'];
+
+export function cleanRingVitals(input) {
+  const source = input && typeof input === 'object' ? input : {};
+  const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+  const latest = {};
+  for (const kind of RING_KINDS) {
+    const row = source.latest?.[kind];
+    if (number(row?.value) === null || number(row?.t) === null) continue;
+    latest[kind] = { value: row.value, t: row.t };
+    if (number(row.dia) !== null) latest[kind].dia = row.dia;
+  }
+  const m = source.measure;
+  const measure = m && RING_KINDS.includes(m.kind)
+    ? { kind: m.kind, status: 'running', value: null, started: number(m.started) || 0, limit: number(m.limit) || 60 }
+    : null;
+  return {
+    connected: source.connected === true, charging: source.charging === true, measure, latest,
+    battery: number(source.battery), steps: number(source.steps), distance: number(source.distance)
+  };
+}
+
 export default async function handler(req, res) {
   // WBR-464. /api/cmo-questions rewrites here so the Hobby plan stays at 12
   // functions. The CMO handler does its own check (signed-in CMO_EMAILS
@@ -271,11 +295,20 @@ export default async function handler(req, res) {
       // panel can never show a stale copy (David, 2026-10-22). David's own
       // token; the database function checks he is the admin.
       if (req.query?.view === 'certainty-week') return json(res, 200, await certaintyWeek(auth.token));
+      if (req.query?.view === 'ring') {
+        if (auth.compact) return json(res, 403, { error: 'Ring vitals are only for the Dashboard.' });
+        return json(res, 200, await rpc('workerbee_ring', { p_vitals: null, p_server_secret: auth.serverSecret }, auth.token) || {});
+      }
       const result = await rpc('workerbee_bootstrap', { p_server_secret: auth.serverSecret }, auth.token);
       return json(res, 200, auth.compact ? compactChatGPTState(result) : result);
     }
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const action = String(body.action || '');
+    if (action === 'ring_vitals') {
+      if (!auth.serverSecret || auth.compact) return json(res, 403, { error: 'Only the ring app can save vitals.' });
+      await rpc('workerbee_ring', { p_vitals: cleanRingVitals(body.payload), p_server_secret: auth.serverSecret }, auth.token);
+      return json(res, 200, { result: { saved: true } });
+    }
     if (!ACTIONS.has(action)) return json(res, 400, { error: 'Unknown WorkerBee action.' });
     // WBR-336. `mark_viewed` records that David has seen the board, and the
     // Dashboard's "new since your last visit" marker is computed from it. A

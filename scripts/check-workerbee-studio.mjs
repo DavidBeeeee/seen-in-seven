@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import workerbeeHandler, { hubScoreSummary } from '../api/workerbee.js';
+import workerbeeHandler, { hubScoreSummary, cleanRingVitals } from '../api/workerbee.js';
 import vm from 'node:vm';
 
 const scoreProjection = hubScoreSummary({ journal: [{ body: 'private' }], clients: [{ name: 'private' }], updates: [{ metadata: { momentum_hub_artifact: { apps: [
@@ -129,7 +129,14 @@ assert.match(client, /itemThread\(task, \{ task_id: task\.id \}\)/, 'Editable ta
 assert.ok(dashboard.indexOf('id="this-week"') < dashboard.indexOf('aria-label="WorkerBee operating health and grade"'), 'Health and grade must sit below the primary business dashboard.');
 const ringVitals = fs.readFileSync(new URL('../js/ring-vitals.js', import.meta.url), 'utf8');
 assert.ok(dashboard.indexOf('id="health-lights"') < dashboard.indexOf('id="ring-vitals"') && dashboard.indexOf('id="ring-vitals"') < dashboard.indexOf('panel grade-panel'), 'Ring vitals sit below the WorkerBee vitals, inside operating health.');
-assert.doesNotMatch(ringVitals, /fetch\(|supabase|\.innerHTML/, 'Ring readings must stay on this Mac and never reach Studio storage.');
+assert.doesNotMatch(ringVitals, /fetch\(|supabase|\.innerHTML/, 'The ring panel reads only through the private WorkerBee client.');
+const ringMigration = read('supabase_migrations/2026-12-10-workerbee-ring-vitals.sql');
+assert.match(ringMigration, /enable row level security/, 'Ring vitals must retain RLS.');
+assert.match(ringMigration, /revoke all on table public\.workerbee_ring_vitals from public, anon, authenticated/, 'Ring vitals must deny direct table access.');
+assert.match(ringMigration, /if not public\.workerbee_authorized\(p_server_secret\)/, 'Ring vitals must use the WorkerBee authorization.');
+assert.match(api, /action === 'ring_vitals'[\s\S]{0,60}!auth\.serverSecret \|\| auth\.compact/, 'Only the bridge may save ring vitals, never the ChatGPT secret.');
+assert.deepEqual(cleanRingVitals({ latest: { hr: { value: 66, t: 5, note: 'x' }, evil: { value: 1, t: 1 }, bp: { value: 122, dia: 61, t: 6 } }, steps: 'many' }),
+  { connected: false, charging: false, measure: null, latest: { hr: { value: 66, t: 5 }, bp: { value: 122, t: 6, dia: 61 } }, battery: null, steps: null, distance: null }, 'Ring vitals are reduced to known numbers.');
 assert.match(ringVitals, /ws:\/\/127\.0\.0\.1:8770/, 'Ring vitals read only the local ring app.');
 assert.match(dashboard, /id="daily-report"/, 'The dashboard must expose a durable same-day morning and afternoon report.');
 assert.match(client, /source === 'daily-report'/, 'The dashboard must render the canonical daily report independently of last-visit filtering.');
