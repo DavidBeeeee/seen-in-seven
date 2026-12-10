@@ -4,11 +4,13 @@
 -- Daily publication hit the three second statement timeout on that path.
 --
 -- This version reads public.workerbee_updates directly, filtered by
--- metadata->>'source', with the same row window as workerbee_bootstrap:
+-- metadata->>'source', with the same row window as live workerbee_bootstrap
+-- (including 20261015161406_workerbee_noop_guard_and_lighter_bootstrap):
 --   status = 'active'
 --   or (status <> 'active'
 --       and coalesce(nullif(metadata->>'completed_at','')::timestamptz, updated_at)
---           >= now() - interval '90 days')
+--           >= now() - interval '90 days'
+--       and (status <> 'deferred' or updated_at >= now() - interval '14 days'))
 -- Notes are attached exactly as workerbee_bootstrap attaches them. The
 -- authorization check, profile allow list, error codes, grants and response
 -- shape are unchanged. It never calls workerbee_read or workerbee_bootstrap.
@@ -56,7 +58,8 @@ begin
         and (
           u.status = 'active'
           or (u.status <> 'active'
-              and coalesce(nullif(u.metadata->>'completed_at', '')::timestamptz, u.updated_at) >= now() - interval '90 days')
+              and coalesce(nullif(u.metadata->>'completed_at', '')::timestamptz, u.updated_at) >= now() - interval '90 days'
+              and (u.status <> 'deferred' or u.updated_at >= now() - interval '14 days'))
         )
     ), '[]'::jsonb)
   );

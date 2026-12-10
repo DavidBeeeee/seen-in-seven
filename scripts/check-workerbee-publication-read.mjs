@@ -65,12 +65,12 @@ const bootstrapUpdates = bootstrapFiles.map(name => {
 });
 const latestBootstrap = bootstrapUpdates[bootstrapUpdates.length - 1];
 const WINDOW = "coalesce(nullif(metadata->>'completed_at', '')::timestamptz, updated_at) >= now() - interval '90 days'";
+const DEFERRED_WINDOW = "(u.status <> 'deferred' or u.updated_at >= now() - interval '14 days')";
 assert(latestBootstrap.includes("where status = 'active' union select * from public.workerbee_updates where status <> 'active' and " + WINDOW),
-  'latest workerbee_bootstrap still uses the active-or-90-day window this migration copies');
-assert(!/14 days|deferred/.test(latestBootstrap), 'workerbee_bootstrap has no separate 14 day deferred window to copy');
+  'committed workerbee_bootstrap files use the active-or-90-day window');
 assert(body.includes("where (u.metadata->>'source') = any(sources)"), 'filters by indexed metadata->>source expression');
-assert(body.includes("u.status = 'active' or (u.status <> 'active' and " + WINDOW.replace(/metadata/, 'u.metadata').replace(/updated_at\)/, 'u.updated_at)') + ')'),
-  'same active-or-90-day row window as workerbee_bootstrap');
+assert(body.includes("u.status = 'active' or (u.status <> 'active' and " + WINDOW.replace(/metadata/, 'u.metadata').replace(/updated_at\)/, 'u.updated_at)') + " and " + DEFERRED_WINDOW + ')'),
+  'same active-or-90-day-and-14-day-deferred row window as live workerbee_bootstrap');
 assert(body.includes("jsonb_build_object('notes', coalesce(( select jsonb_agg(to_jsonb(n) order by n.created_at) from public.workerbee_task_notes n where n.update_id = u.id ), '[]'::jsonb))"),
   'attaches notes ordered by created_at, empty array when none');
 assert(body.includes('order by u.created_at desc'), 'updates ordered newest first');
@@ -89,7 +89,8 @@ assert(!sql.includes('\u2014'), 'no em dashes');
   const day = 86400000;
   const inWindow = row => {
     const done = row.metadata.completed_at ? Date.parse(row.metadata.completed_at) : Date.parse(row.updated_at);
-    return done >= now - 90 * day;
+    const deferredOk = row.status !== 'deferred' || Date.parse(row.updated_at) >= now - 14 * day;
+    return done >= now - 90 * day && deferredOk;
   };
   const bootstrapRows = rows => [...rows.filter(r => r.status === 'active'), ...rows.filter(r => r.status !== 'active' && inWindow(r))];
   const fastRows = (rows, sources) => rows.filter(r => sources.includes(r.metadata.source) && (r.status === 'active' || (r.status !== 'active' && inWindow(r))));
@@ -99,9 +100,10 @@ assert(!sql.includes('\u2014'), 'no em dashes');
     { id: 2, status: 'completed', updated_at: iso(10), metadata: { source: 'daily-report' } },
     { id: 3, status: 'completed', updated_at: iso(120), metadata: { source: 'daily-report' } },
     { id: 4, status: 'completed', updated_at: iso(1), metadata: { source: 'this-week', completed_at: iso(95) } },
-    { id: 5, status: 'deferred', updated_at: iso(30), metadata: { source: 'runtime-health-gate', completed_at: '' } },
-    { id: 6, status: 'active', updated_at: iso(1), metadata: { source: 'evolution-grade' } },
-    { id: 7, status: 'active', updated_at: iso(1), metadata: {} },
+    { id: 5, status: 'deferred', updated_at: iso(10), metadata: { source: 'runtime-health-gate', completed_at: '' } },
+    { id: 6, status: 'deferred', updated_at: iso(30), metadata: { source: 'runtime-health-gate', completed_at: '' } },
+    { id: 7, status: 'active', updated_at: iso(1), metadata: { source: 'evolution-grade' } },
+    { id: 8, status: 'active', updated_at: iso(1), metadata: {} },
   ];
   for (const sources of [['runtime-health-gate'], ['evolution-grade'], ['daily-report', 'runtime-health-gate', 'this-week']]) {
     const expected = bootstrapRows(rows).filter(r => sources.includes(r.metadata.source)).map(r => r.id).sort();
@@ -132,13 +134,14 @@ try {
     create function public.workerbee_read(p_profile text, p_server_secret text default null) returns jsonb language plpgsql
     set search_path = '' as $f$ begin
       if not public.workerbee_authorized(p_server_secret) then raise exception 'WorkerBee access denied' using errcode = '42501'; end if;
-      return jsonb_build_object('generatedAt', to_jsonb(now()), 'updates', coalesce((select jsonb_agg(to_jsonb(u) || jsonb_build_object('notes', coalesce((select jsonb_agg(to_jsonb(n) order by n.created_at) from public.workerbee_task_notes n where n.update_id = u.id), '[]'::jsonb)) order by u.created_at desc) from (select * from public.workerbee_updates where status = 'active' union select * from public.workerbee_updates where status <> 'active' and coalesce(nullif(metadata->>'completed_at', '')::timestamptz, updated_at) >= now() - interval '90 days') u), '[]'::jsonb));
+      return jsonb_build_object('generatedAt', to_jsonb(now()), 'updates', coalesce((select jsonb_agg(to_jsonb(u) || jsonb_build_object('notes', coalesce((select jsonb_agg(to_jsonb(n) order by n.created_at) from public.workerbee_task_notes n where n.update_id = u.id), '[]'::jsonb)) order by u.created_at desc) from (select * from public.workerbee_updates where status = 'active' union select * from public.workerbee_updates where status <> 'active' and coalesce(nullif(metadata->>'completed_at', '')::timestamptz, updated_at) >= now() - interval '90 days' and (status <> 'deferred' or updated_at >= now() - interval '14 days')) u), '[]'::jsonb));
     end $f$;
     insert into public.workerbee_updates (status, metadata, created_at, updated_at) values
       ('active', '{"source":"daily-report"}', now() - interval '400 days', now() - interval '400 days'),
       ('completed', '{"source":"daily-report"}', now() - interval '10 days', now() - interval '10 days'),
       ('completed', '{"source":"daily-report"}', now() - interval '120 days', now() - interval '120 days'),
       ('completed', '{"source":"this-week","completed_at":"2026-01-01T00:00:00Z"}', now() - interval '1 day', now() - interval '1 day'),
+      ('deferred', '{"source":"runtime-health-gate","completed_at":""}', now() - interval '10 days', now() - interval '10 days'),
       ('deferred', '{"source":"runtime-health-gate","completed_at":""}', now() - interval '30 days', now() - interval '30 days'),
       ('active', '{"source":"evolution-grade"}', now() - interval '2 days', now() - interval '2 days'),
       ('active', '{}', now(), now());
