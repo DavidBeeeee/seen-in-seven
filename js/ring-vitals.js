@@ -190,6 +190,7 @@ function render() {
   } else if (local && ring.error) status = ring.error;
   else if (live) status = ring.battery == null ? 'Live' : `Live, ring battery ${ring.battery}%${ring.charging ? ', charging' : ''}`;
   else if (local) status = ring.phase === 'released' ? 'Ring disconnected' : 'Looking for your ring';
+  else if (onMac && wanted && light === 'off') status = 'The ring app is closed. Double-click start-app.command';
   else if (linked) {
     const at = Date.parse(saved.updated_at) / 1000;
     status = Date.now() / 1000 - at > STALE ? `Your Mac last checked in ${age(at)}`
