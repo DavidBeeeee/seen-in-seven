@@ -31,6 +31,9 @@ let saved = null;       // last state the Mac saved: { vitals, updated_at }
 let pollTimer = null;
 let refreshing = false;
 let lastMeasure = 0;
+let reached = false;      // the local connection has answered, one way or the other
+let polled = false;       // so has the saved record
+const STALE = 300;        // the Mac checks in at least every 2 minutes
 const onMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 const NAMES = { hr: 'heart rate', spo2: 'oxygen', hrv: 'HRV', stress: 'stress', bp: 'blood pressure' };
 
@@ -51,6 +54,7 @@ function connect() {
   try {
     ws = new WebSocket(RING_URL);
   } catch (_) {
+    reached = true;
     blocked = true; // Safari refuses local connections from a secure page
     render();
     return;
@@ -58,10 +62,12 @@ function connect() {
   socket = ws;
   ws.onmessage = event => {
     try { local = JSON.parse(event.data); } catch (_) { return; }
+    reached = true;
     render();
   };
   ws.onclose = () => {
     if (socket !== ws) return;
+    reached = true;
     socket = null;
     local = null;
     render();
@@ -96,6 +102,7 @@ async function poll(now = false) {
   if (!onScreen || document.hidden) return;
   if (!now && local) return;
   try { saved = await readRingVitals() || saved; } catch (_) { /* keep what we have */ }
+  polled = true;
   render();
   clearTimeout(pollTimer);
   if (!local) pollTimer = setTimeout(poll, measuring() ? 5000 : 30000);
@@ -147,6 +154,15 @@ function measuring() {
   return Boolean(ring && ring.measure && ring.measure.status === 'running');
 }
 
+// The one light to trust: green only when readings are really flowing.
+function link() {
+  if (local) return local.phase === 'connected' ? 'active' : 'off';
+  if (onMac && wanted && !blocked) return reached && !refreshing ? 'off' : 'checking';
+  if (!saved) return polled ? 'off' : 'checking';
+  const current = Date.now() / 1000 - Date.parse(saved.updated_at) / 1000 < STALE;
+  return current && saved.vitals && saved.vitals.connected ? 'active' : 'off';
+}
+
 function render() {
   ring = local || savedState();
   const linked = Boolean(ring);
@@ -162,6 +178,10 @@ function render() {
   panel.classList.toggle('is-off', !linked);
   panel.style.setProperty('--ring', KINDS[kind].rgb.join(' '));
 
+  const light = link();
+  $('ring-light').dataset.light = light;
+  setText($('ring-light-text'), { active: 'Active', off: 'Disconnected', checking: 'Checking' }[light]);
+
   let status = onMac ? 'Connect to the ring app on this Mac' : 'No readings saved yet';
   if (refreshing) status = 'Refreshing';
   else if (busy) {
@@ -172,15 +192,15 @@ function render() {
   else if (local) status = ring.phase === 'released' ? 'Ring disconnected' : 'Looking for your ring';
   else if (linked) {
     const at = Date.parse(saved.updated_at) / 1000;
-    status = Date.now() / 1000 - at > 720 ? `Your Mac last checked in ${age(at)}`
+    status = Date.now() / 1000 - at > STALE ? `Your Mac last checked in ${age(at)}`
       : ring.connected ? `From your Mac, ${age(at)}` : `Ring not connected, checked ${age(at)}`;
   } else if (blocked) status = 'This browser blocks the connection. Use Chrome on your Mac';
   else if (wanted) status = 'Allow the connection in Chrome, and open the ring app';
   setText($('ring-status'), status);
 
-  const link = $('ring-connect');
-  setText(link, wanted ? 'Turn off' : 'Connect');
-  link.hidden = blocked || !onMac;
+  const toggle = $('ring-connect');
+  setText(toggle, wanted ? 'Turn off' : 'Connect');
+  toggle.hidden = blocked || !onMac;
   const again = $('ring-refresh');
   again.disabled = refreshing;
 
@@ -326,5 +346,5 @@ if (panel) {
   }).observe(panel);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); poll(); } });
   setInterval(() => { if (onScreen && measuring()) render(); }, 1000);
-  setInterval(() => { if (onScreen && ring) render(); }, 30000);
+  setInterval(() => { if (onScreen) render(); }, 30000);
 }

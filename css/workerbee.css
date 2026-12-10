@@ -112,6 +112,12 @@ h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; }
 .ring-top h3, .ring-top p { margin: 0; }
 .ring-top h3 { font-size: 14px; }
 .ring-top p { flex: 1; color: var(--muted); font-size: 11px; }
+.ring-light { --light: 150 165 165; display: inline-flex; align-items: center; align-self: center; gap: 8px; padding: 5px 13px 5px 11px; border: 1px solid rgb(var(--light) / .6); border-radius: 99px; background: rgb(var(--light) / .14); color: rgb(var(--light)); font-size: 14px; line-height: 1.2; }
+.ring-light[data-light="active"] { --light: 74 222 128; box-shadow: 0 0 18px rgb(var(--light) / .4); }
+.ring-light[data-light="off"] { --light: 255 107 107; box-shadow: 0 0 14px rgb(var(--light) / .3); }
+.ring-light i { width: 11px; height: 11px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px 2px rgb(var(--light) / .75); }
+.ring-light[data-light="active"] i { animation: ring-glow 2s ease-in-out infinite; }
+@keyframes ring-glow { 50% { box-shadow: 0 0 16px 5px rgb(var(--light) / .9); } }
 .ring-link { padding: 4px 0; border: 0; background: none; color: var(--teal-light); cursor: pointer; font-size: 11px; font-weight: 700; }
 .ring-link:hover { text-decoration: underline; }
 .ring-link:disabled { opacity: .5; cursor: default; text-decoration: none; }
@@ -122,7 +128,7 @@ h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; }
 .ring-metrics button.measuring { animation: ring-cell 1s ease-in-out infinite; }
 @keyframes ring-live { 50% { opacity: .35; box-shadow: 0 0 0 6px rgb(var(--ring) / .18); } }
 @keyframes ring-cell { 50% { background: rgb(var(--ring) / .26); } }
-@media (prefers-reduced-motion: reduce) { .ring-live, .ring-metrics button.measuring { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ring-live, .ring-light[data-light] i, .ring-metrics button.measuring { animation: none; } }
 .ring-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .ring-metrics button { min-width: 0; padding: 7px 8px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(6, 22, 22, .35); color: inherit; text-align: left; cursor: pointer; }
 .ring-metrics button:hover { border-color: var(--line); }
