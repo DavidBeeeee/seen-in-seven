@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { reconcile, parseCSV, privateRollbackKey } from './backfill-past-buyer-grants.mjs';
+import { reconcile, parseCSV, normalizeProviderCSV, privateRollbackKey } from './backfill-past-buyer-grants.mjs';
 
 const asOf = '2026-12-10T12:00:00.000Z';
 const email = 'Reader+keep@example.invalid';
@@ -40,6 +40,31 @@ assert.deepEqual(parseCSV('\uFEFFOffer ID,Email,Note\r\npack-a,"someone@example.
   { offer_id: 'pack-a', email: 'someone@example.invalid', note: 'Quoted, really "quoted"\nnext line' },
 ]);
 assert.throws(() => parseCSV('x,x\n1,2'), /duplicate/);
+const rawStripe = '\uFEFF Customer Email , Created date (UTC) , PaymentIntent ID , Price ID , Status , Amount Refunded\r\n' +
+  [email, '2026-12-09 12:00:00', stripe.transaction_id, 'pack-a', 'Paid', '0.00'].join(',');
+const rawSysteme = 'Contact email,Payment Date (UTC),Order Number,Pricing Plan ID,Payment Status,PaymentIntent ID,Is Disputed\n' +
+  [email, '2026-12-09 12:00:00', mirror.transaction_id, 'pack-a', 'Settled', stripe.transaction_id, 'false'].join(',');
+const rawOCH = 'Student Email,Payment Date (UTC),Order ID,Course ID,Order Status,Refunded Amount\n' +
+  [email, '2026-12-09 12:00:00', 'och-private-id', 'pack-a', 'Paid', '0'].join(',');
+assert.throws(() => normalizeProviderCSV('stripe', rawStripe), /live mode/);
+assert.throws(() => normalizeProviderCSV('stripe', rawStripe.replace('Price ID', 'Amount'), { stripeLiveExport: true }), /exact offer ID/);
+assert.throws(() => normalizeProviderCSV('och', 'Mystery,Lots\n'), /incomplete och CSV headers/);
+assert.throws(() => normalizeProviderCSV('och', rawOCH.replace('Course ID', 'Course ID,Product ID').replace('pack-a,Paid', 'pack-a,pack-b,Paid')), /Conflicting aliases/);
+const rows = {
+  stripe: normalizeProviderCSV('stripe', rawStripe, { stripeLiveExport: true }),
+  systeme: normalizeProviderCSV('systeme', rawSysteme),
+  och: normalizeProviderCSV('och', rawOCH),
+};
+assert.equal(rows.stripe[0].created_at, '2026-12-09T12:00:00Z');
+assert.equal(rows.och[0].offer_id, 'pack-a');
+assert.equal(reconcile({ ...state, exports: rows }).counts.proposed, 1);
+assert.equal(reconcile({ ...state, exports: rows }).counts.groups, 2);
+const disputedSysteme = normalizeProviderCSV('systeme', rawSysteme.replace(/false$/, 'true'));
+assert.equal(reconcile({ ...state, exports: { stripe: rows.stripe, systeme: disputedSysteme } }).counts.proposed, 0);
+const refundedOCH = normalizeProviderCSV('och', rawOCH.replace(/Paid,0$/, 'Paid,7.25'));
+assert.equal(reconcile({ ...state, exports: { och: refundedOCH } }).counts.proposed, 0);
+const explicitTestMode = normalizeProviderCSV('stripe', rawStripe.replace('Amount Refunded', 'Amount Refunded,Live Mode') + ',false', { stripeLiveExport: true });
+assert.equal(reconcile({ ...state, exports: { stripe: explicitTestMode } }).counts.proposed, 0);
 assert.match(privateRollbackKey('fixture-batch', 'private-grant'), /^past-buyer:fixture-batch:[a-f0-9]{64}$/);
 assert.throws(() => privateRollbackKey('bad key', 'private-grant'));
 
@@ -58,5 +83,10 @@ try {
   assert.deepEqual(JSON.parse(stdout), report);
   for (const privateValue of [email, accounts[0].id, stripe.transaction_id, mirror.transaction_id]) assert(!stdout.includes(privateValue));
   assert.throws(() => execFileSync(process.execPath, [cli, '--apply', ...args], { stdio: 'pipe' }), /Live apply is not enabled/);
+  const rawArgs = [...args.slice(0, -4), '--stripe', fixture('stripe-headers.csv', rawStripe), '--stripe-live-export',
+    '--systeme', fixture('systeme-headers.csv', rawSysteme), '--och', fixture('och-headers.csv', rawOCH)];
+  const rawOutput = execFileSync(process.execPath, [cli, ...rawArgs], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(rawOutput), reconcile({ ...state, exports: rows }));
+  for (const privateValue of [email, stripe.transaction_id, 'och-private-id']) assert(!rawOutput.includes(privateValue));
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 console.log('Past-buyer dry run: cross-provider deduplication, fixed cutoff, refunds, disputes, exact matches, existing manual grant, no PII, and apply refusal verified.');

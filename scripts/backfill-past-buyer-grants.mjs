@@ -19,7 +19,7 @@ const isFalse = v => v === false || /^(?:false|no|0)$/i.test(clean(v));
 const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 const fields = (...values) => JSON.stringify(values);
 
-export function parseCSV(source) {
+function csvDocument(source) {
   const text = source.replace(/^\uFEFF/, '');
   const rows = [];
   let row = [], cell = '', quoted = false, closed = false;
@@ -46,15 +46,72 @@ export function parseCSV(source) {
   const [header = [], ...data] = rows;
   const keys = header.map(v => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
   if (keys.some(k => !k) || new Set(keys).size !== keys.length) throw new Error('Invalid or duplicate CSV columns.');
-  return data.map(values => {
+  const records = data.map(values => {
     if (values.length !== keys.length) throw new Error('An export row has a different field count from its header.');
     return Object.fromEntries(keys.map((key, i) => [key, values[i]]));
   });
+  return { keys, records };
 }
 
-function input(file) {
+export const parseCSV = source => csvDocument(source).records;
+
+const commonHeaders = {
+  email: ['customer_email', 'buyer_email', 'student_email', 'contact_email', 'email_address'],
+  status: ['payment_status', 'order_status', 'transaction_status'],
+  paid_at: ['payment_date_utc', 'paid_at_utc', 'payment_date'],
+  created_at: ['created_date_utc', 'created_at_utc'],
+  transaction_id: ['transaction_reference'],
+  event_id: ['eventid'],
+  order_id: ['order_number', 'orderid'],
+  payment_intent_id: ['paymentintent_id', 'payment_intent'],
+  charge_id: ['chargeid', 'stripe_charge_id'],
+  processor_transaction_id: ['processor_transaction_reference'],
+  processor_event_id: ['processor_event_reference'],
+  refunded: ['is_refunded'], disputed: ['is_disputed', 'chargeback'],
+  amount_refunded: ['refunded_amount'], livemode: ['live_mode', 'is_live'],
+};
+const providerHeaders = {
+  stripe: { offer_id: ['price_id', 'stripe_price_id'] },
+  systeme: { offer_id: ['price_plan_id', 'pricing_plan_id', 'systeme_price_plan_id'] },
+  och: { offer_id: ['course_id', 'product_id', 'onlinecoursehost_course_id'] },
+};
+const identityHeaders = ['transaction_id', 'event_id', 'order_id', 'payment_intent_id', 'charge_id', 'processor_transaction_id', 'processor_event_id'];
+
+export function normalizeProviderCSV(provider, source, { stripeLiveExport = false } = {}) {
+  if (!providers.includes(provider)) throw new Error('Unrecognized export provider.');
+  const { keys, records } = csvDocument(source);
+  const selected = Object.fromEntries(Object.entries({ ...commonHeaders, ...providerHeaders[provider] })
+    .map(([target, aliases]) => [target, [target, ...aliases].filter(key => keys.includes(key))]));
+  const has = key => selected[key]?.length > 0;
+  if (!['email', 'status', 'offer_id'].every(has) || !['paid_at', 'created_at'].some(has) || !identityHeaders.some(has)) {
+    throw new Error(`Unrecognized or incomplete ${provider} CSV headers. Require buyer email, payment status, exact offer ID, dated payment, and a stable source ID. A payments export without an offer ID must be matched to exact line items privately first.`);
+  }
+  if (provider === 'stripe' && !has('livemode') && !stripeLiveExport) {
+    throw new Error('Stripe CSV must specify live mode or be explicitly attested with --stripe-live-export.');
+  }
+  return records.map(row => {
+    const normalized = {};
+    for (const [field, matches] of Object.entries(selected)) {
+      const values = matches.map(key => {
+        let value = clean(row[key]);
+        if (key.endsWith('_utc') && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) {
+          value = value.replace(' ', 'T') + 'Z';
+        }
+        return value;
+      }).filter(Boolean);
+      if (new Set(values).size > 1) throw new Error(`Conflicting aliases for ${provider} ${field}; no counts produced.`);
+      if (values.length) normalized[field] = values[0];
+    }
+    if (provider === 'stripe' && !has('livemode') && stripeLiveExport) normalized.livemode = true;
+    return normalized;
+  });
+}
+
+function input(file, provider, stripeLiveExport) {
   const text = readFileSync(file, 'utf8');
-  const rows = /\.csv$/i.test(file) ? parseCSV(text) : JSON.parse(text);
+  const rows = /\.csv$/i.test(file)
+    ? (provider ? normalizeProviderCSV(provider, text, { stripeLiveExport }) : parseCSV(text))
+    : JSON.parse(text);
   if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
     throw new Error('Each input must be an array of object rows or a CSV with a header.');
   }
@@ -182,19 +239,26 @@ export function privateRollbackKey(batchId, grantKey) {
 
 function main(args) {
   if (args.includes('--help')) {
-    console.log('Usage: node scripts/backfill-past-buyer-grants.mjs --as-of <UTC ISO> --accounts <JSON|CSV> --grants <JSON|CSV> --map <JSON|CSV> [--stripe <JSON|CSV>] [--systeme <JSON|CSV>] [--och <JSON|CSV>]\nExport rows: transaction_id/event_id/order_id or processor IDs, email, offer_id, status, paid_at, explicit livemode for Stripe; include refund and dispute rows. Account rows: id, email. Grant rows: user_id, kind, resource, status, expires_at. Exact approved map rows: provider, offer_id, kind, resource. Dry-run only; --apply refuses until the reviewed no-send write path is integrated.');
+    console.log('Usage: node scripts/backfill-past-buyer-grants.mjs --as-of <UTC ISO> --accounts <JSON|CSV> --grants <JSON|CSV> --map <JSON|CSV> [--stripe <JSON|CSV>] [--stripe-live-export] [--systeme <JSON|CSV>] [--och <JSON|CSV>]\nProvider CSV headers are mapped only by documented aliases. Include exact offer IDs and refunds/disputes. Use --stripe-live-export only for an independently confirmed live Stripe export with no mode column; it never overrides a supplied mode. The offer map is provider, offer_id, kind, resource. No writes; --apply refuses.');
     return;
   }
   if (args.includes('--apply')) throw new Error('Live apply is not enabled. Use the reviewed no-send transaction and confirm it against a disposable fixture before integration.');
   const options = new Map();
   const known = new Set(['as-of', 'accounts', 'grants', 'map', ...providers]);
-  for (let i = 0; i < args.length; i += 2) {
+  let stripeLiveExport = false;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--stripe-live-export') {
+      if (stripeLiveExport) throw new Error('Duplicate --stripe-live-export option.');
+      stripeLiveExport = true;
+      continue;
+    }
     const key = args[i].startsWith('--') ? args[i].slice(2) : '';
     if (!known.has(key) || options.has(key) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('Invalid or duplicate option; see --help.');
-    options.set(key, args[i + 1]);
+    options.set(key, args[++i]);
   }
   if (!['as-of', 'accounts', 'grants', 'map'].every(k => options.has(k))) throw new Error('Require --as-of, --accounts, --grants and --map.');
-  const exports = Object.fromEntries(providers.filter(p => options.has(p)).map(p => [p, input(options.get(p))]));
+  if (stripeLiveExport && !/\.csv$/i.test(options.get('stripe') ?? '')) throw new Error('--stripe-live-export requires a Stripe CSV file.');
+  const exports = Object.fromEntries(providers.filter(p => options.has(p)).map(p => [p, input(options.get(p), p, stripeLiveExport)]));
   const report = reconcile({ exports, accounts: input(options.get('accounts')), grants: input(options.get('grants')), mappings: input(options.get('map')), asOf: options.get('as-of') });
   console.log(JSON.stringify(report, null, 2));
 }
