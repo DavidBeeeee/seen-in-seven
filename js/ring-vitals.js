@@ -9,6 +9,7 @@ import { readRingVitals } from '/js/workerbee.js';
    to his private WorkerBee record. */
 
 const RING_URL = 'ws://127.0.0.1:8770/ws';
+const LAUNCHER = 'davidring://open'; // installed by smart-ring/install-launcher.command
 const CONSENT = 'workerbee_ring_connect';
 const KINDS = {
   hr: { label: 'Heart', unit: 'bpm', rgb: [255, 92, 92] },
@@ -32,6 +33,8 @@ let pollTimer = null;
 let refreshing = false;
 let lastMeasure = 0;
 let reached = false;      // the local connection has answered, one way or the other
+let mayLaunch = false;    // a click on Connect is waiting to see if the ring app answers
+let starting = 0;         // until when a launched ring app gets time to come up
 let polled = false;       // so has the saved record
 const STALE = 300;        // the Mac checks in at least every 2 minutes
 const onMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -63,6 +66,8 @@ function connect() {
   ws.onmessage = event => {
     try { local = JSON.parse(event.data); } catch (_) { return; }
     reached = true;
+    mayLaunch = false;
+    starting = 0;
     render();
   };
   ws.onclose = () => {
@@ -70,14 +75,22 @@ function connect() {
     reached = true;
     socket = null;
     local = null;
+    if (mayLaunch) {
+      // Nothing answered, so the ring app isn't open: ask this Mac to open it.
+      mayLaunch = false;
+      starting = Date.now() + 45000;
+      window.location.href = LAUNCHER;
+    }
     render();
     poll();
-    if (wanted) retry = setTimeout(connect, 15000);
+    if (wanted) retry = setTimeout(connect, Date.now() < starting ? 1500 : 15000);
   };
 }
 
 function turnOff() {
   wanted = false;
+  mayLaunch = false;
+  starting = 0;
   consent(false);
   clearTimeout(retry);
   const ws = socket;
@@ -202,7 +215,7 @@ function render() {
   } else if (local && ring.error) status = ring.error;
   else if (live) status = 'Live';
   else if (local) status = ring.phase === 'released' ? 'Ring disconnected' : 'Looking for your ring';
-  else if (onMac && wanted && light === 'off') status = 'The ring app is closed. Double-click start-app.command';
+  else if (onMac && wanted && light === 'off') status = Date.now() < starting ? 'Opening the ring app' : 'The ring app is closed. Press Connect to open it';
   else if (linked) {
     const at = Date.parse(saved.updated_at) / 1000;
     status = Date.now() / 1000 - at > STALE ? `Your Mac last checked in ${age(at)}`
@@ -212,7 +225,7 @@ function render() {
   setText($('ring-status'), status);
 
   const toggle = $('ring-connect');
-  setText(toggle, wanted ? 'Turn off' : 'Connect');
+  setText(toggle, local && local.phase !== 'released' ? 'Turn off' : 'Connect');
   toggle.hidden = blocked || !onMac;
   const again = $('ring-refresh');
   again.disabled = refreshing;
@@ -334,8 +347,10 @@ function draw(ms) {
 
 if (panel) {
   $('ring-connect').addEventListener('click', () => {
-    if (wanted) { turnOff(); return; }
+    if (local && local.phase === 'released') { send({ do: 'connect' }); return; }
+    if (local) { turnOff(); return; }
     wanted = true;
+    mayLaunch = true;
     consent(true);
     connect();
     render();
