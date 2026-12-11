@@ -11,8 +11,7 @@ const surfaces = [
 const approved = [
   'contact@davidbee.me',
   'email@davidbee.me',
-  'davidkamau.t@gmail.com',
-  'davidkamau@live.com'
+  'davidkamau.t@gmail.com'
 ];
 
 const missing = [];
