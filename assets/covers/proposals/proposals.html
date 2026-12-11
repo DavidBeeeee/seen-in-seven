@@ -73,6 +73,40 @@
   .wide .sub { max-width: 860px; }
   .inner > * { flex-shrink: 0; }
   .wide .chips { margin-top: 36px; }
+  /* Sample VIP Vault recordings and 3D books (2026-12-10) */
+  .vip h1 { font-size: 118px; max-width: 900px; }
+  .vip .with { margin-top: 34px; display: flex; align-items: center; gap: 22px; font-weight: 800; font-size: 44px; color: var(--gold); }
+  .vip .with::before { content: ""; width: 56px; height: 4px; border-radius: 2px; background: var(--gold); }
+  .motif { position: absolute; right: 84px; top: 50%; transform: translateY(-50%); width: 520px; height: 520px; }
+  .motif svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .vip .play { right: 244px; width: 200px; height: 200px; background: rgba(8,28,28,.88); }
+  .vip .play::after { margin-left: 16px; border-left-width: 72px; border-top-width: 45px; border-bottom-width: 45px; }
+  .stage3d::before { content: ""; position: absolute; inset: 160px 60px; background: radial-gradient(closest-side, rgba(50,184,184,.38), transparent); }
+  .stage3d { position: absolute; inset: 0; perspective: 2200px; perspective-origin: 50% 42%; }
+  .floor { position: absolute; left: 120px; right: 90px; top: 1330px; height: 150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.8), transparent); filter: blur(14px); }
+  .vol { position: absolute; left: 230px; top: 250px; width: 760px; height: 1080px; transform-style: preserve-3d; transform: rotateY(33deg) rotateX(3deg); --d: 170px; }
+  .vol.slim { --d: 44px; }
+  .vol > div { position: absolute; box-sizing: border-box; backface-visibility: hidden; }
+  .front { inset: 0; padding: 76px 70px 64px 92px; transform: translateZ(calc(var(--d) / 2)); overflow: hidden; border-radius: 4px 12px 12px 4px;
+    background: radial-gradient(560px 420px at 90% 4%, rgba(50,184,184,.55), transparent 70%), radial-gradient(520px 420px at 0% 100%, rgba(200,168,75,.22), transparent 66%), linear-gradient(165deg, #1b5252, #0f3232 46%, #0a2323);
+    border: 2px solid rgba(125,216,216,.35); display: flex; flex-direction: column; }
+  .front::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 46px; background: linear-gradient(90deg, rgba(0,0,0,.4), rgba(255,255,255,.07) 60%, rgba(0,0,0,.3)); }
+  .side { left: calc(var(--d) / -2); top: 0; width: var(--d); height: 100%; transform: translateX(0) rotateY(-90deg); background: linear-gradient(90deg, #0b2a2a, #1d5656); display: grid; place-items: center; }
+  .side span { writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--font-display); font-weight: 600; font-size: 36px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+  .front h2 { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: 104px; line-height: 1; margin: 0; color: var(--cream); }
+  .front h2 em { font-style: normal; color: var(--teal); }
+  .front .k { font-family: var(--font-mono); font-size: 22px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+  .front .r { width: 104px; height: 6px; border-radius: 3px; background: var(--gold); margin: 30px 0 36px; }
+  .front .s { font-family: var(--font-accent); font-style: italic; font-size: 38px; line-height: 1.3; color: var(--soft); margin-top: 26px; }
+  .front .by { margin-top: auto; display: flex; align-items: center; gap: 18px; font-weight: 800; font-size: 30px; color: var(--cream); }
+  .front .by .mark { width: 54px; height: 54px; font-size: 25px; }
+  .five { font-family: var(--font-display); font-weight: 700; font-size: 330px; line-height: .95; color: var(--teal); text-shadow: 0 0 60px rgba(50,184,184,.45); }
+  .lines { margin-top: 44px; display: grid; gap: 22px; }
+  .lines i { display: flex; align-items: center; gap: 22px; height: 46px; }
+  .lines i::before { content: ""; width: 40px; height: 40px; box-sizing: border-box; border: 4px solid var(--gold); border-radius: 9px; }
+  .lines i::after { content: ""; flex: 1; height: 4px; background: rgba(168,222,222,.45); }
+  .coil { left: -26px; top: 40px; width: 58px; bottom: 40px; transform: translateZ(calc(var(--d) / 2 + 4px)); background: repeating-linear-gradient(180deg, #e8d9a6 0 8px, #8a722d 8px 14px, transparent 14px 50px); border-radius: 12px; }
+  .sheet { inset: 0; background: #dfeeee; border: 2px solid #a9c4c4; border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -127,6 +161,60 @@
     <div class="chips"><span class="chip">5 parts</span><span class="chip gold">Mini course</span></div>
     <div class="foot"><div class="mark">DB</div>David Bee <span>· Momentum Hub Classroom</span></div>
   </div>
+</section>
+
+<section class="cover wide vip" id="vip-anastasia-button">
+  <div class="rings"></div>
+  <div class="motif"><svg viewBox="0 0 520 520" fill="none"><rect x="0" y="400" width="76" height="120" rx="12" fill="rgba(50,184,184,0.25)"/><rect x="111" y="310" width="76" height="210" rx="12" fill="rgba(50,184,184,0.35)"/><rect x="222" y="210" width="76" height="310" rx="12" fill="rgba(50,184,184,0.45)"/><rect x="333" y="110" width="76" height="410" rx="12" fill="rgba(50,184,184,0.6)"/><rect x="444" y="10" width="76" height="510" rx="12" fill="rgba(50,184,184,0.8)"/><path d="M20 370 L490 -20" stroke="#C8A84B" stroke-width="8" stroke-linecap="round"/></svg></div>
+  <div class="play"></div>
+  <div class="inner">
+    <div class="kicker">VIP Vault <b>·</b> Speaker Session</div>
+    <div class="rule"></div>
+    <h1>Scale Your <em>Leadership</em></h1>
+    <div class="with">with Anastasia Button</div>
+    <div class="foot"><div class="mark">DB</div>Colorado Mastermind <span>· VIP Vault</span></div>
+  </div>
+</section>
+
+<section class="cover wide vip" id="vip-elizabeth-suarez">
+  <div class="rings"></div>
+  <div class="motif"><svg viewBox="0 0 520 520" fill="none"><circle cx="180" cy="260" r="180" fill="rgba(50,184,184,.28)" stroke="#32B8B8" stroke-width="6"/><circle cx="340" cy="260" r="180" fill="rgba(200,168,75,.2)" stroke="#C8A84B" stroke-width="6"/></svg></div>
+  <div class="play"></div>
+  <div class="inner">
+    <div class="kicker">VIP Vault <b>·</b> Speaker Session</div>
+    <div class="rule"></div>
+    <h1>The Art of <em>Negotiation</em></h1>
+    <div class="with">with Elizabeth Suarez</div>
+    <div class="foot"><div class="mark">DB</div>Colorado Mastermind <span>· VIP Vault</span></div>
+  </div>
+</section>
+
+<section class="cover wide vip" id="vip-david-bee-goal-setting">
+  <div class="rings"></div>
+  <div class="motif"><svg viewBox="0 0 520 520" fill="none"><circle cx="260" cy="260" r="255" stroke="rgba(125,216,216,.4)" stroke-width="5" fill="rgba(50,184,184,.07)"/><circle cx="260" cy="260" r="195" stroke="#32B8B8" stroke-width="10" fill="rgba(50,184,184,.07)"/><circle cx="260" cy="260" r="135" stroke="#C8A84B" stroke-width="10" fill="rgba(50,184,184,.07)"/><path d="M350 170 L500 20 M440 22 L500 20 L498 80" stroke="#C8A84B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="play"></div>
+  <div class="inner">
+    <div class="kicker">VIP Vault <b>·</b> Speaker Session</div>
+    <div class="rule"></div>
+    <h1>Goal <em>Setting</em></h1>
+    <div class="with">with David Bee</div>
+    <div class="foot"><div class="mark">DB</div>Colorado Mastermind <span>· VIP Vault</span></div>
+  </div>
+</section>
+
+<section class="cover tall" id="book-5e-framework-3d">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol "><div class="side"><span>The 5E Framework</span></div><div class="front"><div class="k">Momentum Hub Library</div><div class="r"></div><h2>The</h2><div class="five">5E</div><h2>Framework</h2><div class="s">Building Trust Through Human-Centered Content</div><div class="by"><div class="mark">DB</div>David Bee</div></div></div></div>
+</section>
+
+<section class="cover tall" id="book-goal-setting-workbook-3d">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol slim"><div class="front"><div class="k">Workbook · 2027</div><div class="r"></div><h2>Ultimate <em>Goal Setting</em> Workbook</h2><div class="lines"><i></i><i></i><i></i></div><div class="by"><div class="mark">DB</div>David Bee</div></div><div class="side"></div><div class="coil"></div></div></div>
+</section>
+
+<section class="cover tall" id="book-mastermind-action-document-3d">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol slim"><div class="sheet" style="transform: translate3d(46px,30px,-70px) rotate(5deg)"></div><div class="sheet" style="transform: translate3d(30px,18px,-45px) rotate(3.2deg)"></div><div class="sheet" style="transform: translate3d(14px,8px,-20px) rotate(1.6deg)"></div><div class="front"><div class="k">Colorado Mastermind</div><div class="r"></div><h2>Mastermind <em>Action</em> Document</h2><div class="lines"><i></i><i></i><i></i><i></i></div><div class="by"><div class="mark">DB</div>David Bee</div></div></div></div>
 </section>
 
 <script>

@@ -333,6 +333,38 @@ function proposedCourseCoverGroups() {
   });
 }
 
+// WBR-509 (2026-12-10): three sample VIP Vault recordings and three sample 3D
+// books. For David's pick only; no live thumbnail_url or cover_url changes here.
+const PROPOSED_VIP_COVERS = [
+  { file: 'vip-anastasia-button', title: 'Scale Your Leadership with Anastasia Button', note: 'Rising steps' },
+  { file: 'vip-elizabeth-suarez', title: 'The Art of Negotiation with Elizabeth Suarez', note: 'Two sides finding the overlap' },
+  { file: 'vip-david-bee-goal-setting', title: 'Goal Setting with David Bee', note: 'Target' }
+];
+const PROPOSED_BOOK_COVERS = [
+  { file: 'book-5e-framework-3d', slug: '5e-framework', title: 'The 5E Framework', note: 'Full 3D book' },
+  { file: 'book-goal-setting-workbook-3d', slug: 'goal-setting-workbook', title: 'Ultimate Goal Setting Workbook', note: 'Spiral workbook' },
+  { file: 'book-mastermind-action-document-3d', slug: 'mastermind-action-document', title: 'Mastermind Action Document', note: 'Worksheet pages' }
+];
+
+function proposedVipCoverGroups() {
+  return PROPOSED_VIP_COVERS.map(p => coverMockupGroup('Proposed VIP Vault Cover: ' + p.title, null, [
+    coverMockupCard({ src: '/assets/covers/proposals/' + p.file + '.png', label: 'Proposed cover', note: p.note }, 'wide'),
+    coverMockupCard({ src: '/assets/covers/vip-vault-recording-cover.png', label: 'Cover today', note: 'Same image on every recording' }, 'wide')
+  ], 'cover-mockup-pair'));
+}
+
+function proposedBookCoverGroups() {
+  const books = studioAdminState.books || [];
+  return PROPOSED_BOOK_COVERS.map(p => {
+    const live = books.find(b => b.slug === p.slug);
+    return coverMockupGroup('Proposed Book Cover: ' + p.title, null, [
+      coverMockupCard({ src: '/assets/covers/proposals/' + p.file + '.png', label: 'Proposed cover', note: p.note }, 'tall'),
+      coverMockupCard({ src: (live && live.cover_url) || COVER_FALLBACK_BOOK, label: 'Cover today',
+        note: live ? (live.cover_url ? 'Current book cover' : 'No cover set') : 'Book not loaded' }, 'tall')
+    ], 'cover-mockup-pair');
+  });
+}
+
 function coverMockupEl(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -388,6 +420,9 @@ function renderCoverMockups() {
     'Proposed Course Covers: four new designs for courses whose old cover no longer loads. Nothing changes for members until you pick one.');
   groups.push(proposalIntro);
   proposedCourseCoverGroups().forEach(group => { count += 2; groups.push(group); });
+  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+    'Samples: three VIP Vault recordings and three 3D books. Pick the look you like and the rest get made to match. Nothing changes for members until you do.'));
+  proposedVipCoverGroups().concat(proposedBookCoverGroups()).forEach(group => { count += 2; groups.push(group); });
   const books = (studioAdminState.books || []).filter(b => b.status !== 'retired' && b.slug !== 'sample-web-book');
   if (books.length) {
     count += books.length;
