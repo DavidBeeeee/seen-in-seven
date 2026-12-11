@@ -16,7 +16,7 @@ const KINDS = {
   spo2: { label: 'Oxygen', unit: '%', rgb: [84, 196, 255] },
   hrv: { label: 'HRV', unit: 'ms', rgb: [190, 146, 255] },
   stress: { label: 'Stress', unit: 'score', rgb: [96, 222, 178] },
-  bp: { label: 'Pressure', unit: 'stored', rgb: [255, 180, 92] },
+  bp: { label: 'Pressure', unit: 'mmHg', rgb: [255, 180, 92] },
 };
 const $ = id => document.getElementById(id);
 const panel = $('ring-vitals');
@@ -246,7 +246,7 @@ function render() {
   setText($('ring-unit'), KINDS[kind].unit);
 
   const go = $('ring-measure');
-  setText(go, busy ? 'Stop' : kind === 'bp' ? 'Read' : 'Measure');
+  setText(go, busy ? 'Stop' : 'Measure');
   go.disabled = !live;
   const remote = $('ring-remote');
   const remoteOn = linked && ring.remote && ring.remote.on;
