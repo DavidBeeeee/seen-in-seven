@@ -351,7 +351,11 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error('WorkerBee API error:', error);
     const message = error.message || 'WorkerBee could not save that change.';
-    const status = message.includes('changed while you were editing') ? 409 : 500;
+    // WBR-530: a refused note target is the caller's to fix, not a server fault.
+    const status = message.includes('changed while you were editing') ? 409
+      : message.includes('"code":"P0002"') ? 404
+      : message.includes('"code":"22023"') ? 400
+      : 500;
     return json(res, status, { error: message });
   }
 }
