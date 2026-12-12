@@ -346,16 +346,40 @@ const PROPOSED_BOOK_COVERS = [
   { file: 'book-mastermind-action-document-3d', slug: 'mastermind-action-document', title: 'Mastermind Action Document', note: 'Worksheet pages' }
 ];
 
-function proposedVipCoverGroups() {
-  return PROPOSED_VIP_COVERS.map(p => coverMockupGroup('Proposed VIP Vault Cover: ' + p.title, null, [
+// WBR-526 (2026-12-11): second batch, every remaining VIP recording and every
+// published book not in the first samples. For David's pick only; no live
+// thumbnail_url or cover_url changes here.
+const PROPOSED_VIP_COVERS_2 = [
+  { file: 'vip-chad-johnson-coworking', title: 'Building a Co-working Business with Chad Johnson', note: 'Shared rooms' },
+  { file: 'vip-michelle-seiler-tucker-exit', title: 'Exit Your Business Rich with Michelle Seiler Tucker', note: 'Open door' },
+  { file: 'vip-randy-ferguson-fearless', title: 'Fearless Business During Times of Change with Randy Ferguson', note: 'Steady sail' },
+  { file: 'vip-trevor-mickelson-money', title: 'Healing Your Money Wounds with Trevor Mickelson', note: 'Mended coin' },
+  { file: 'vip-amanda-metzger-mindset', title: 'Matters of Mindset with Amanda Metzger', note: 'Bright center' },
+  { file: 'vip-aimee-social-media-1', title: 'Social Media Marketing with Aimee, Part 1', note: 'Part one' },
+  { file: 'vip-aimee-social-media-2', title: 'Social Media Marketing with Aimee, Part 2', note: 'Part two' },
+  { file: 'vip-tayo-rockson-difference', title: 'Use Your Difference to Make a Difference with Tayo Rockson', note: 'One that stands out' },
+  { file: 'vip-jeremy-knauff-spartan', title: 'Working Like a Spartan with Jeremy Knauff', note: 'Shield' },
+  { file: 'vip-professor-nez-personal-brand', title: 'Your Personal Brand Is Your Future with Professor Nez', note: 'Spotlight' }
+];
+const PROPOSED_BOOK_COVERS_2 = [
+  { file: 'book-content-lies-3d', slug: 'content-lies', title: 'The Stupidest Lies You Were Told About Making Content', note: 'Full 3D book' },
+  { file: 'book-content-toolkit-3d', slug: 'content-toolkit', title: 'The Content Toolkit', note: 'Full 3D book' },
+  { file: 'book-ez-8-steps-3d', slug: 'ez-8-steps', title: 'The EZ 8 Steps To Start Your Company', note: 'Full 3D book' },
+  { file: 'book-idk-wtf-3d', slug: 'idk-wtf-im-doing', title: "IDK WTF I'm Doing... And It's Okay!", note: 'Slim guide' },
+  { file: 'book-six-fix-3d', slug: 'six-fix', title: '6 Steps To Increase Your Credit Score', note: 'Slim guide' },
+  { file: 'book-social-media-reply-strategy-3d', slug: 'social-media-reply-strategy', title: "David Bee's Social Media Reply Strategy", note: 'Full 3D book' }
+];
+
+function proposedVipCoverGroups(list = PROPOSED_VIP_COVERS) {
+  return list.map(p => coverMockupGroup('Proposed VIP Vault Cover: ' + p.title, null, [
     coverMockupCard({ src: '/assets/covers/proposals/' + p.file + '.png', label: 'Proposed cover', note: p.note }, 'wide'),
     coverMockupCard({ src: '/assets/covers/vip-vault-recording-cover.png', label: 'Cover today', note: 'Same image on every recording' }, 'wide')
   ], 'cover-mockup-pair'));
 }
 
-function proposedBookCoverGroups() {
+function proposedBookCoverGroups(list = PROPOSED_BOOK_COVERS) {
   const books = studioAdminState.books || [];
-  return PROPOSED_BOOK_COVERS.map(p => {
+  return list.map(p => {
     const live = books.find(b => b.slug === p.slug);
     return coverMockupGroup('Proposed Book Cover: ' + p.title, null, [
       coverMockupCard({ src: '/assets/covers/proposals/' + p.file + '.png', label: 'Proposed cover', note: p.note }, 'tall'),
@@ -423,6 +447,9 @@ function renderCoverMockups() {
   groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
     'Samples: three VIP Vault recordings and three 3D books. Pick the look you like and the rest get made to match. Nothing changes for members until you do.'));
   proposedVipCoverGroups().concat(proposedBookCoverGroups()).forEach(group => { count += 2; groups.push(group); });
+  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+    'Second batch: the other ten VIP Vault recordings and six more Library books in the same looks, so you can judge the whole set. Nothing changes for members until you pick.'));
+  proposedVipCoverGroups(PROPOSED_VIP_COVERS_2).concat(proposedBookCoverGroups(PROPOSED_BOOK_COVERS_2)).forEach(group => { count += 2; groups.push(group); });
   const books = (studioAdminState.books || []).filter(b => b.status !== 'retired' && b.slug !== 'sample-web-book');
   if (books.length) {
     count += books.length;
