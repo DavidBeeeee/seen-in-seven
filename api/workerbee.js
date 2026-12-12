@@ -57,6 +57,8 @@ async function rpc(name, body, token) {
   return data;
 }
 
+const TASK_TITLE_MAX = 8000;
+
 function cleanText(value, max = 500, required = false) {
   const text = String(value == null ? '' : value).trim().slice(0, max);
   if (required && !text) throw new Error('A title is required.');
@@ -117,7 +119,13 @@ function sanitize(action, input) {
   else payload = { surface: input.surface === 'todo' ? 'todo' : 'dashboard' };
 
   if ('title' in payload) {
-    const max = action.includes('section') ? 120 : action.includes('task') ? 500 : 300;
+    // David, 2026-12-12: Todo notes were silently cut at 500 characters, so the
+    // end of his instructions never reached any lane. Task titles now hold up
+    // to 8000 characters, and anything longer is refused with a message rather
+    // than trimmed, so nothing he writes is ever lost without him seeing it.
+    const max = action.includes('section') ? 120 : action.includes('task') ? TASK_TITLE_MAX : 300;
+    const raw = String(payload.title == null ? '' : payload.title).trim();
+    if (action.includes('task') && raw.length > max) throw new Error(`That ToDo is ${raw.length} characters; the limit is ${max}. Nothing was saved, so split it into two.`);
     payload.title = cleanText(payload.title, max, true);
   }
   if (action === 'create_item_note' || action === 'create_task_note') {
