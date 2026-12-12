@@ -24,7 +24,8 @@ async function renderHubScoreDates(profile, session) {
         continue;
       }
       const label = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).format(date);
-      line.textContent = `300 audit · ${label}: ${app.tally.PASS} pass, ${app.tally.PART} partial, ${app.tally.FAIL} fail, ${app.tally['N/A']} N/A.`;
+      const fail = (Number(app.tally.FAIL) || 0) + (Number(app.tally.PART) || 0);
+      line.textContent = `300 audit · ${label}: ${app.tally.PASS} pass, ${fail} fail, ${app.tally['N/A']} N/A.`;
     }
   } catch (_) {
     for (const line of Object.values(slots)) line.textContent = '300 audit unavailable. Open the WorkerBee dashboard to check the source.';
