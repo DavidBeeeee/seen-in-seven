@@ -347,7 +347,7 @@ function draw(ms) {
 
 if (panel) {
   const history = document.createElement('a');
-  history.href = '/health.html';
+  history.href = '/health';
   history.className = 'ring-link';
   history.textContent = 'View health history';
   panel.querySelector('.ring-top').append(history);
