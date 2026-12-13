@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Health history | WorkerBee Studio</title>
+  <link rel="icon" href="/assets/workerbee-mark.svg">
+  <link rel="stylesheet" href="/css/health.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"
+    integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
+  <script type="module" src="/js/health-history.js"></script>
+</head>
+<body>
+  <header class="top"><a href="/dashboard">← Dashboard</a><span>Private · WorkerBee Studio</span></header>
+  <main>
+    <section class="hero" aria-labelledby="health-title">
+      <p class="eyebrow">Your ring, over time</p>
+      <h1 id="health-title">Health history</h1>
+      <p>See the readings your ring saved, how they’ve changed, and the record behind each chart.</p>
+    </section>
+    <section class="notice" id="health-status" role="status">Checking your Studio sign-in…</section>
+    <p id="health-return" hidden><a href="/dashboard">Return to the Dashboard to sign in</a></p>
+    <button id="health-retry" type="button" hidden>Try again</button>
+    <div id="health-private" hidden>
+      <section class="range-row" aria-label="Chart options">
+        <div id="health-ranges" role="group" aria-label="Chart date range">
+          <button type="button" data-days="7" aria-pressed="false">7 days</button>
+          <button type="button" data-days="30" aria-pressed="true">30 days</button>
+          <button type="button" data-days="90" aria-pressed="false">90 days</button>
+        </div>
+        <p id="health-range-note"></p>
+      </section>
+      <section id="health-metrics" aria-label="Vital charts"></section>
+      <section class="log" aria-labelledby="health-log-title">
+        <h2 id="health-log-title">Reading log</h2>
+        <p id="health-log-note"></p>
+        <table>
+          <caption class="sr-only">Saved ring readings, newest first</caption>
+          <thead><tr><th scope="col">When</th><th scope="col">Measure</th><th scope="col">Reading</th></tr></thead>
+          <tbody id="health-log"></tbody>
+        </table>
+        <button id="health-more" type="button" hidden>Show more readings</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

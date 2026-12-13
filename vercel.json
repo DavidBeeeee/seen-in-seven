@@ -58,6 +58,10 @@
       "destination": "/dashboard.html"
     },
     {
+      "source": "/health",
+      "destination": "/health.html"
+    },
+    {
       "source": "/dashboard/",
       "destination": "/dashboard.html"
     },
