@@ -1,0 +1,212 @@
+// WBR-533. Accept, Reject and Accept with notes for mockups waiting on David,
+// inside /todo. These drive the real code in js/workerbee.js (sliced out the
+// same way scripts/check-todo-refresh.mjs does, because that file boots
+// Supabase on import) against a small fake DOM, and check what reaches the
+// existing note route and what the card shows afterwards.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { isClosedWork, isHeldWork } from '../js/open-work.mjs';
+
+const source = fs.readFileSync(new URL('../js/workerbee.js', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../todo.html', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../css/workerbee.css', import.meta.url), 'utf8');
+
+function slice(startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, `could not find ${startMarker}`);
+  return source.slice(start, end);
+}
+const reviewSource = slice('// WBR-533 mockup review: start', '// WBR-533 mockup review: end');
+const boardRowSource = slice('function boardRow(item) {', '// WBR-533 mockup review: start');
+
+class FakeNode {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.listeners = {};
+    this.className = '';
+    this._text = '';
+    this.hidden = false;
+    this.disabled = false;
+    this.value = '';
+    this.focused = false;
+    const node = this;
+    this.classList = {
+      add: (...names) => { node.className = [...new Set(node.className.split(' ').filter(Boolean).concat(names))].join(' '); },
+      contains: name => node.className.split(' ').includes(name),
+      toggle: name => { node.classList.contains(name) ? node.className = node.className.split(' ').filter(n => n !== name).join(' ') : node.classList.add(name); }
+    };
+  }
+  get textContent() { return this._text + this.children.map(child => child.textContent).join(''); }
+  set textContent(value) { this._text = String(value); this.children = []; }
+  append(...nodes) { for (const n of nodes) this.children.push(typeof n === 'string' ? Object.assign(new FakeNode('#text'), { _text: n }) : n); }
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name]; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  async fire(type, event = {}) {
+    const results = (this.listeners[type] || []).map(fn => fn({ preventDefault() {}, target: this, ...event }));
+    await Promise.all(results);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  focus() { this.focused = true; }
+  requestSubmit() { return this.fire('submit'); }
+  all(predicate) { const out = []; const walk = n => { for (const c of n.children) { if (predicate(c)) out.push(c); walk(c); } }; walk(this); return out; }
+  find(predicate) { return this.all(predicate)[0]; }
+}
+const fakeDocument = { createElement: tag => new FakeNode(tag) };
+const byClass = name => node => node.className.split(' ').includes(name);
+const byAction = action => node => node.dataset.mockupAction === action;
+
+function harness({ failWith } = {}) {
+  const calls = [];
+  const toasts = [];
+  let renders = 0;
+  const api = async (action, payload) => {
+    calls.push({ action, payload });
+    if (failWith) throw new Error(failWith);
+    if (action === 'create_item_note') return { id: `note-${calls.length}`, author: 'david', body: payload.body, created_at: `2026-12-13T18:0${calls.length}:00Z`, acknowledged_at: null };
+    if (action === 'update_update') return { id: payload.id, status: payload.status };
+    throw new Error(`unexpected action ${action}`);
+  };
+  const state = { updates: [] };
+  const deps = {
+    document: fakeDocument, api, state,
+    renderTodo: () => { renders++; },
+    showToast: (message, error = false) => toasts.push({ message, error }),
+    isClosedWork, isHeldWork,
+    formatDateTime: value => `at ${value}`,
+    isStanding: item => item.status === 'standing',
+    isDeadBoardItem: item => isClosedWork(item),
+    isNext: () => true, isLongTerm: () => false, priorityOf: () => 2,
+    writeBodyText: (node, text) => { node.textContent = text; },
+    firstUrl: () => null, anchor: () => new FakeNode('a'),
+    itemThread: (item, target) => { const n = new FakeNode('div'); n.className = 'task-thread'; n.dataset.target = JSON.stringify(target); return n; }
+  };
+  const names = Object.keys(deps);
+  const exported = new Function(...names, `${reviewSource}\n${boardRowSource}\nreturn { isMockupReview, mockupVerdictNote, mockupDecision, mockupReviewBlock, boardRow };`)(...names.map(n => deps[n]));
+  return { ...exported, calls, toasts, state, renders: () => renders };
+}
+
+const mockupCard = (extra = {}) => ({
+  id: 'upd-1', title: 'Approve the 3D cover mockup for 5E Framework', body: 'The existing cover turned into a 3D version of itself.', status: 'active',
+  metadata: { owner: 'david', review_kind: 'cover-mockup', mockup_url: '/assets/covers/proposals/5e-framework.png', needs_from_david: 'Accept or reject the mockup' },
+  notes: [], ...extra
+});
+
+test('Accept submits an approval note through the existing note route and the card shows it accepted', async () => {
+  const h = harness();
+  const item = mockupCard();
+  const block = h.mockupReviewBlock(item, { update_id: item.id });
+  assert.equal(block.find(byClass('mockup-review-status')).textContent, 'No answer yet');
+  assert.equal(block.find(byClass('mockup-review-image')).href, '/assets/covers/proposals/5e-framework.png');
+  await block.find(byAction('accepted')).fire('click');
+  assert.deepEqual(h.calls, [{ action: 'create_item_note', payload: { update_id: 'upd-1', body: '[mockup: accepted] Approved as shown.' } }]);
+  assert.equal(item.notes.length, 1);
+  const status = block.find(byClass('mockup-review-status'));
+  assert.equal(status.dataset.verdict, 'accepted');
+  assert.match(status.textContent, /^Accepted · at 2026-12-13T18:01:00Z$/);
+  assert.equal(h.mockupDecision(item).verdict, 'accepted');
+  assert.equal(h.renders(), 1);
+  assert.deepEqual(h.toasts.at(-1), { message: 'Accepted. The next run picks it up.', error: false });
+  assert.ok(!h.calls.some(call => call.action === 'update_update'), 'accepting never closes the card by itself');
+  assert.equal(block.find(byAction('accepted')).textContent, 'Accept again');
+});
+
+test('Reject requires a reason, records it as a rejection note, and leaves the card open', async () => {
+  const h = harness();
+  const item = mockupCard();
+  const block = h.mockupReviewBlock(item, { update_id: item.id });
+  await block.find(byAction('rejected')).fire('click');
+  const form = block.find(node => node.dataset.mockupForm === 'rejected');
+  assert.ok(form, 'Reject opens a reason box rather than rejecting on one tap');
+  const box = form.find(byClass('task-note-box'));
+  assert.equal(box.required, true);
+  box.value = '   ';
+  await form.fire('submit');
+  assert.equal(h.calls.length, 0, 'an empty reason is not sent');
+  assert.deepEqual(h.toasts.at(-1), { message: 'Say why it is rejected.', error: true });
+  assert.equal(box.focused, true);
+  box.value = 'Keep the original art, just make it 3D. This is a new design.';
+  await box.fire('input');
+  await form.fire('submit');
+  assert.deepEqual(h.calls, [{ action: 'create_item_note', payload: { update_id: 'upd-1', body: '[mockup: rejected] Keep the original art, just make it 3D. This is a new design.' } }]);
+  assert.equal(item.status, 'active');
+  assert.ok(!h.calls.some(call => call.action === 'update_update'));
+  assert.equal(block.find(byClass('mockup-review-status')).dataset.verdict, 'rejected');
+  assert.equal(block.find(byClass('mockup-review-said')).textContent, 'You said: Keep the original art, just make it 3D. This is a new design.');
+  assert.equal(block.find(node => node.dataset.mockupForm), undefined, 'the reason box closes after saving');
+  assert.equal(h.isMockupReview(item), true, 'a rejected mockup is still waiting, so the controls stay');
+});
+
+test('Accept with notes opens an inline box, refuses empty notes, submits, and confirms', async () => {
+  const h = harness();
+  const item = mockupCard();
+  const block = h.mockupReviewBlock(item, { update_id: item.id });
+  assert.equal(block.find(node => node.dataset.mockupForm), undefined);
+  await block.find(byAction('notes')).fire('click');
+  assert.equal(block.find(byAction('notes')).getAttribute('aria-pressed'), 'true');
+  const form = block.find(node => node.dataset.mockupForm === 'notes');
+  const box = form.find(byClass('task-note-box'));
+  await form.fire('submit');
+  assert.equal(h.calls.length, 0);
+  assert.deepEqual(h.toasts.at(-1), { message: 'Write the notes first.', error: true });
+  box.value = 'Love it. Warm the gold a touch.';
+  await form.fire('submit');
+  assert.deepEqual(h.calls, [{ action: 'create_item_note', payload: { update_id: 'upd-1', body: '[mockup: accepted with notes] Love it. Warm the gold a touch.' } }]);
+  assert.deepEqual(h.toasts.at(-1), { message: 'Accepted with your notes. The next run reads them first.', error: false });
+  assert.equal(block.find(byClass('mockup-review-status')).dataset.verdict, 'notes');
+  assert.match(block.find(byClass('mockup-review-said')).textContent, /Warm the gold/);
+});
+
+test('a failed save keeps the draft and says so, instead of pretending', async () => {
+  const h = harness({ failWith: 'WorkerBee could not save that change.' });
+  const item = mockupCard();
+  const block = h.mockupReviewBlock(item, { update_id: item.id });
+  await block.find(byAction('notes')).fire('click');
+  const box = block.find(byClass('task-note-box'));
+  box.value = 'Tighter crop';
+  await box.fire('input');
+  await block.find(node => node.dataset.mockupForm === 'notes').fire('submit');
+  assert.equal(item.notes.length, 0);
+  assert.deepEqual(h.toasts.at(-1), { message: 'WorkerBee could not save that change.', error: true });
+  assert.equal(block.find(byClass('mockup-review-status')).dataset.verdict, 'pending');
+  assert.equal(block.find(byClass('task-note-box')).value, 'Tighter crop');
+});
+
+test('only open mockup cards waiting on David get the controls; other Todo cards and their actions are unchanged', async () => {
+  const h = harness();
+  assert.equal(h.isMockupReview(mockupCard()), true);
+  assert.equal(h.isMockupReview({ title: 'New VIP thumbnail mockups', status: 'active', metadata: { needs_from_david: 'Pick one' } }), true);
+  assert.equal(h.isMockupReview({ title: 'okay, we need like an accept or reject thing when you are waiting on these mockups', status: 'active', metadata: { owner: 'workerbee' } }), false, 'the WBR-533 request itself is not a mockup to approve');
+  assert.equal(h.isMockupReview(mockupCard({ status: 'completed' })), false);
+  assert.equal(h.isMockupReview({ title: 'Send Scott the email cleanup', status: 'active', metadata: { needs_from_david: 'Opt-out list' } }), false);
+  assert.equal(h.isMockupReview(null), false);
+
+  const plain = { id: 'upd-2', title: 'Send Scott the email cleanup', body: 'Honor opt-outs.', status: 'active', metadata: { owner: 'david', roadmap_item_id: 'WBR-100' }, notes: [] };
+  h.state.updates = [plain];
+  const row = h.boardRow(plain);
+  assert.equal(row.find(byClass('mockup-review')), undefined);
+  assert.equal(row.classList.contains('queue-task-mockup'), false);
+  assert.equal(row.find(byClass('task-thread')).dataset.target, JSON.stringify({ update_id: 'upd-2' }), 'the note thread is still attached');
+  assert.equal(row.find(byClass('queue-task-ref')).textContent, 'WBR-100');
+  await row.find(byClass('queue-task-done')).fire('click');
+  assert.deepEqual(h.calls, [{ action: 'update_update', payload: { id: 'upd-2', status: 'completed' } }]);
+  assert.equal(h.state.updates[0].status, 'completed');
+
+  const mockRow = h.boardRow(mockupCard());
+  assert.equal(mockRow.classList.contains('queue-task-mockup'), true);
+  const kids = mockRow.children.map(child => child.className);
+  assert.ok(kids.indexOf('mockup-review') >= 0 && kids.indexOf('mockup-review') < kids.indexOf('task-thread'), 'controls sit above the note thread they write to');
+});
+
+test('the page loads the new code and styles without breaking the existing refresh check', () => {
+  assert.match(html, /workerbee\.js\?v=todo-refresh-1&amp;r=mockup-review-1/);
+  assert.match(html, /workerbee\.css\?v=todo-mockup-review-1/);
+  for (const selector of ['.mockup-review {', '.mockup-review-actions', '.mockup-review-status[data-verdict="rejected"]', '.queue-task-mockup']) assert.ok(css.includes(selector), selector);
+  assert.ok(!/admin|proposals\/\*/.test(reviewSource.replace(/\/admin keeps|\/assets\/covers\/proposals/g, '')), 'the /todo controls do not reach into /admin');
+});

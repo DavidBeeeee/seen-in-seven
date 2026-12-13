@@ -3192,9 +3192,191 @@ function boardRow(item) {
     row.append(waiting);
   }
 
+  if (isMockupReview(item)) {
+    row.classList.add('queue-task-mockup');
+    row.append(mockupReviewBlock(item, { update_id: item.id }));
+  }
   row.append(itemThread(item, { update_id: item.id }));
   return row;
 }
+
+// WBR-533 mockup review: start
+// David, 2026-12-11 Todo: "we need like an "accept" or "reject" thing when
+// you're waiting on these mockups, and maybe a "with notes?" area so I can give
+// you feedback like the todo's ... maybe we should move it to my ToDo's, since
+// it's something you're waiting on me for approval?"
+//
+// So a Board card that is waiting on David to approve a mockup carries three
+// answers right on the card. Each answer is an ordinary note on the card's own
+// thread (create_item_note), tagged so the next run can read the verdict
+// without guessing, and it never closes the card: the run that acts on the
+// verdict is what moves it. /admin keeps its side-by-side review untouched.
+//
+// A card counts as a mockup review when the publisher says so in metadata
+// (review_kind 'mockup' or 'cover-mockup', or a mockup_url), or when its title
+// names a mockup and it says it needs something from David. Closed cards and
+// David's own typed tasks never get the controls.
+const MOCKUP_VERDICTS = {
+  accepted: { tag: '[mockup: accepted]', label: 'Accepted', toast: 'Accepted. The next run picks it up.' },
+  rejected: { tag: '[mockup: rejected]', label: 'Rejected', toast: 'Rejected with your reason. The card stays open for the next run.' },
+  notes: { tag: '[mockup: accepted with notes]', label: 'Accepted with notes', toast: 'Accepted with your notes. The next run reads them first.' }
+};
+const mockupDrafts = new Map();
+// Which answer box is open, kept across renderTodo so a search keystroke or a
+// refresh does not swallow a half-written reason.
+const mockupModes = new Map();
+
+function isMockupReview(item) {
+  if (!item || typeof item !== 'object' || isClosedWork(item)) return false;
+  const meta = item.metadata || {};
+  const kind = String(meta.review_kind || '').toLowerCase();
+  if (kind === 'mockup' || kind === 'cover-mockup' || meta.mockup_url) return true;
+  return /\bmock-?ups?\b/i.test(String(item.title || '')) && Boolean(meta.needs_from_david);
+}
+
+function mockupVerdictNote(verdict, text = '') {
+  const entry = MOCKUP_VERDICTS[verdict];
+  if (!entry) throw new Error('Unknown mockup verdict.');
+  const words = String(text || '').trim();
+  if (verdict !== 'accepted' && !words) throw new Error(verdict === 'rejected' ? 'Say why it is rejected.' : 'Write the notes first.');
+  return `${entry.tag} ${words || 'Approved as shown.'}`;
+}
+
+function mockupDecision(item) {
+  const found = (item.notes || [])
+    .filter(note => note && note.author === 'david')
+    .map(note => {
+      const body = String(note.body || '');
+      const verdict = Object.keys(MOCKUP_VERDICTS).find(key => body.startsWith(MOCKUP_VERDICTS[key].tag));
+      return verdict ? { verdict, at: note.created_at, text: body.slice(MOCKUP_VERDICTS[verdict].tag.length).trim() } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  return found.length ? found[found.length - 1] : null;
+}
+
+function mockupReviewBlock(item, target) {
+  const key = target.task_id ? `task:${target.task_id}` : `update:${target.update_id}`;
+  const block = document.createElement('div');
+  block.className = 'mockup-review';
+  block.dataset.mockupReview = key;
+  let mode = mockupModes.get(key) || null;
+  let busy = false;
+  const setMode = next => { mode = next; if (next) mockupModes.set(key, next); else mockupModes.delete(key); };
+
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  async function send(verdict, text, input) {
+    let body;
+    try { body = mockupVerdictNote(verdict, text); }
+    catch (error) { showToast(error.message, true); if (input) input.focus(); return; }
+    busy = true;
+    paint();
+    try {
+      const created = await api('create_item_note', { ...target, body });
+      item.notes = [...(item.notes || []), created];
+      mockupDrafts.delete(key);
+      setMode(null);
+      busy = false;
+      paint();
+      showToast(MOCKUP_VERDICTS[verdict].toast);
+      renderTodo();
+    } catch (error) {
+      busy = false;
+      paint();
+      showToast(error.message, true);
+    }
+  }
+
+  function paint() {
+    block.replaceChildren();
+    const meta = item.metadata || {};
+    const head = make('p', 'mockup-review-head');
+    head.append(make('strong', '', 'Waiting on your approval'));
+    const decision = mockupDecision(item);
+    const status = make('span', 'mockup-review-status', decision
+      ? `${MOCKUP_VERDICTS[decision.verdict].label}${decision.at ? ` · ${formatDateTime(decision.at)}` : ''}`
+      : 'No answer yet');
+    status.dataset.verdict = decision ? decision.verdict : 'pending';
+    status.setAttribute('role', 'status');
+    head.append(status);
+    block.append(head);
+
+    if (meta.mockup_url) {
+      const link = make('a', 'mockup-review-image');
+      link.href = meta.mockup_url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const img = make('img');
+      img.src = meta.mockup_url;
+      img.alt = `Mockup for ${item.title}`;
+      img.loading = 'lazy';
+      link.append(img);
+      block.append(link);
+    }
+
+    const actions = make('div', 'mockup-review-actions');
+    const button = (verdict, text, className) => {
+      const node = make('button', className, text);
+      node.type = 'button';
+      node.dataset.mockupAction = verdict;
+      node.disabled = busy;
+      node.setAttribute('aria-pressed', String(mode === verdict));
+      return node;
+    };
+    const accept = button('accepted', decision ? 'Accept again' : 'Accept', 'primary-button small');
+    const reject = button('rejected', 'Reject', 'quiet-button small mockup-reject');
+    const withNotes = button('notes', 'Accept with notes', 'quiet-button small');
+    accept.addEventListener('click', () => { if (!busy) send('accepted', ''); });
+    reject.addEventListener('click', () => { setMode(mode === 'rejected' ? null : 'rejected'); paint(); });
+    withNotes.addEventListener('click', () => { setMode(mode === 'notes' ? null : 'notes'); paint(); });
+    actions.append(accept, reject, withNotes);
+    block.append(actions);
+
+    if (mode) {
+      const form = make('form', 'mockup-review-form');
+      form.dataset.mockupForm = mode;
+      const box = make('textarea', 'task-note-box');
+      box.rows = 3;
+      box.maxLength = 4000;
+      box.required = true;
+      box.placeholder = mode === 'rejected' ? 'Why is it rejected? What should change?' : 'What should change before it goes live?';
+      box.setAttribute('aria-label', mode === 'rejected' ? `Reason for rejecting ${item.title}` : `Notes for ${item.title}`);
+      box.value = mockupDrafts.get(key) || '';
+      box.disabled = busy;
+      box.addEventListener('input', () => mockupDrafts.set(key, box.value));
+      const row = make('div', 'task-note-actions');
+      const save = make('button', 'primary-button small', mode === 'rejected' ? 'Reject with this reason' : 'Accept with these notes');
+      save.type = 'submit';
+      save.disabled = busy;
+      const cancel = make('button', 'quiet-button small', 'Cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => { setMode(null); mockupDrafts.delete(key); paint(); });
+      row.append(save, cancel);
+      form.append(box, row);
+      const verdict = mode;
+      form.addEventListener('submit', event => {
+        if (event && event.preventDefault) event.preventDefault();
+        if (busy) return;
+        send(verdict, box.value, box);
+      });
+      block.append(form);
+    }
+
+    if (decision && decision.text && decision.verdict !== 'accepted') {
+      block.append(make('p', 'mockup-review-said', `You said: ${decision.text}`));
+    }
+  }
+
+  paint();
+  return block;
+}
+// WBR-533 mockup review: end
 
 function bindTodoSearch() {
   const box = el('todo-search');
