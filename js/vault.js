@@ -39,13 +39,13 @@ function vaultNewUserId() {
   return vaultContext && vaultContext.profile && vaultContext.profile.id;
 }
 
-function refreshVaultNewAccess(booksLoaded) {
+function refreshVaultNewAccess() {
   const api = window.VaultNewAccess;
   const userId = vaultNewUserId();
   if (!api || !userId) return;
   const saved = api.load(window.localStorage, userId);
   const result = api.reconcile(saved, {
-    book: booksLoaded ? vaultBooks.filter(b => !b.admin_preview).map(b => b.slug) : null,
+    book: booksState === 'ready' ? vaultBooks.filter(b => !b.admin_preview).map(b => b.slug) : null,
     course: coursesState === 'ready' ? vaultCourses.map(c => c.slug) : null
   });
   api.save(window.localStorage, userId, result.state);
@@ -343,11 +343,12 @@ async function loadBooks() {
     booksState = 'error';
   }
   renderBookShelf();
+  if (booksState === 'ready') refreshVaultNewAccess();
   return booksState === 'ready';
 }
 
 /* ── Classroom (Courses & Lesson Player) ───────────────────────────── */
-let coursesState = 'ready';
+let coursesState = 'idle';
 
 function parseLessonDurationSeconds(raw) {
   if (!raw) return 0;
@@ -490,6 +491,7 @@ async function loadCourses() {
     coursesState = 'error';
   }
   renderClassroom();
+  if (coursesState === 'ready') refreshVaultNewAccess();
   return coursesState === 'ready';
 }
 
@@ -1948,7 +1950,6 @@ EEEStudio.initialize(async context => {
 
   await loadCourses();
   const hasCourses = vaultCourses.length > 0;
-  refreshVaultNewAccess(booksLoaded);
 
   const tabs = vaultEl('vault-tabs');
   const booksSec = vaultEl('vault-books-section');

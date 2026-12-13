@@ -16,7 +16,8 @@ function memoryStorage() {
 test('first load records the existing shelf as seen, so nothing old glows', () => {
   const r = api.reconcile(api.emptyState(), { book: ['5e-framework', 'certainty'], course: ['och'] });
   assert.deepEqual([...r.fresh.book, ...r.fresh.course], []);
-  assert.equal(r.state.baseline, true);
+  assert.equal(r.state.baseline.book, true);
+  assert.equal(r.state.baseline.course, true);
 });
 
 test('a member who just got a new book sees it as new on the section and the item', () => {
@@ -33,12 +34,19 @@ test('opening the new book clears its dot, and the section has nothing new left'
   assert.equal(r.fresh.book.length, 0);
 });
 
-test('a list that failed to load marks nothing seen or new', () => {
+test('each shelf records its own first successful load; a partial failure does not mark old items new', () => {
   const r = api.reconcile(api.emptyState(), { book: null, course: null });
-  assert.equal(r.state.baseline, false);
+  assert.equal(r.state.baseline.book, false);
+  assert.equal(r.state.baseline.course, false);
   const first = api.reconcile(api.emptyState(), { book: ['a'], course: null }).state;
-  const later = api.reconcile(first, { book: ['a'], course: ['c'] });
-  assert.deepEqual([...later.fresh.course], ['c']);
+  const later = api.reconcile(first, { book: ['a', 'new-book'], course: ['c'] });
+  assert.deepEqual([...later.fresh.course], []);
+  assert.deepEqual([...later.fresh.book], ['new-book']);
+  const next = api.reconcile(later.state, { book: null, course: ['c', 'new-course'] });
+  assert.deepEqual([...next.fresh.course], ['new-course']);
+  const symmetric = api.reconcile(api.emptyState(), { book: null, course: ['course'] });
+  const recovered = api.reconcile(symmetric.state, { book: ['existing-book'], course: ['course'] });
+  assert.deepEqual([...recovered.fresh.book], []);
 });
 
 test('remembered per member: one member opening a book does not clear it for another', () => {
@@ -54,5 +62,6 @@ test('remembered per member: one member opening a book does not clear it for ano
 
 test('corrupt saved state is treated as a first load, never a crash', () => {
   const s = api.parseState('{not json');
-  assert.equal(s.baseline, false);
+  assert.equal(s.baseline.book, false);
+  assert.equal(s.baseline.course, false);
 });

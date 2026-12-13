@@ -32,7 +32,8 @@ assert.ok(studioJs.includes('followStudioNext()'), 'explicit ?next= fast path st
 assert.ok(!studioJs.includes('findNewestUnopenedGiftBook'), 'no device-independent gift redirect');
 assert.ok(!/location\.replace\('\/vault\?book='/.test(studioJs), 'sign-in never replaces location with a new book');
 const vaultJs = readFileSync(join(root, 'js', 'vault.js'), 'utf8');
-assert.match(vaultJs, /refreshVaultNewAccess\(booksLoaded\)/, 'Vault computes new access after loading');
+assert.match(vaultJs, /if \(booksState === 'ready'\) refreshVaultNewAccess\(\)/, 'Vault computes new access after each successful Book Shelf load or retry');
+assert.match(vaultJs, /if \(coursesState === 'ready'\) refreshVaultNewAccess\(\)/, 'Vault computes new access after each successful Classroom load');
 assert.match(vaultJs, /function openBook\(book\) \{\n  markVaultItemOpened\('book'/, 'opening a book clears its dot');
 assert.match(vaultJs, /function openCourse\(course\) \{\n  markVaultItemOpened\('course'/, 'opening a course clears its dot');
 const vaultHtml = readFileSync(join(root, 'api', '_hub', 'vault.html'), 'utf8');

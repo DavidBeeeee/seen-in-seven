@@ -11,7 +11,7 @@
   var PREFIX = 'vault_new_access_v1_';
 
   function emptyState() {
-    return { baseline: false, seen: { book: {}, course: {} } };
+    return { baseline: { book: false, course: false }, seen: { book: {}, course: {} } };
   }
 
   function parseState(raw) {
@@ -19,8 +19,8 @@
     if (!raw) return state;
     try {
       var data = JSON.parse(raw);
-      if (data && data.baseline === true) state.baseline = true;
       ['book', 'course'].forEach(function (kind) {
+        state.baseline[kind] = Boolean(data && data.baseline && data.baseline[kind] === true);
         var seen = data && data.seen && data.seen[kind];
         if (seen && typeof seen === 'object') {
           Object.keys(seen).forEach(function (key) { if (key) state.seen[kind][key] = 1; });
@@ -41,17 +41,17 @@
   function reconcile(state, current) {
     var next = parseState(JSON.stringify(state || emptyState()));
     var fresh = { book: [], course: [] };
-    var firstLoad = !next.baseline;
     ['book', 'course'].forEach(function (kind) {
       var slugs = current && Array.isArray(current[kind]) ? current[kind] : null;
       if (!slugs) return;
+      var firstLoad = !next.baseline[kind];
       slugs.forEach(function (slug) {
         if (!slug) return;
         if (firstLoad) { next.seen[kind][slug] = 1; return; }
         if (!next.seen[kind][slug]) fresh[kind].push(slug);
       });
+      next.baseline[kind] = true;
     });
-    if (firstLoad && current && (Array.isArray(current.book) || Array.isArray(current.course))) next.baseline = true;
     return { state: next, fresh: fresh };
   }
 
