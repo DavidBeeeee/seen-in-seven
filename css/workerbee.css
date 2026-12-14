@@ -816,3 +816,26 @@ body[data-workerbee-surface="cmo"] .done-filters input { max-width: 100%; min-wi
   body[data-workerbee-surface="cmo"] .wb-header { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 9px 14px; }
   body[data-workerbee-surface="cmo"] main.todo-main { padding: 16px 14px 48px; }
 }
+
+/* WBR-533. Accept, Reject and Accept with notes on a card waiting on David's
+   approval of a mockup. It sits above the card's note thread, which is where
+   the answer lands. */
+.queue-task-mockup { border-left: 2px solid var(--gold); padding-left: 9px; }
+.mockup-review { display: grid; gap: 7px; margin-top: 8px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.mockup-review-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin: 0; }
+.queue-task .mockup-review-head strong { display: inline; color: var(--gold); font-size: 12px; }
+.mockup-review-status { padding: 1px 7px; border-radius: 999px; background: var(--line-soft); color: var(--muted); font-size: 11px; font-weight: 700; }
+.mockup-review-status[data-verdict="accepted"], .mockup-review-status[data-verdict="notes"] { background: rgba(74, 222, 128, .14); color: var(--green); }
+.mockup-review-status[data-verdict="rejected"] { background: var(--ember-soft); color: var(--ember); }
+.mockup-review-image { display: block; max-width: 220px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.mockup-review-image img { display: block; width: 100%; height: auto; }
+.mockup-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mockup-review-actions button { min-height: 32px; padding: 0 12px; font-size: 12px; }
+.mockup-review-actions button[aria-pressed="true"] { border-color: var(--teal); color: var(--text); }
+.mockup-review-actions .mockup-reject:hover { border-color: var(--ember); }
+.mockup-review-form { display: grid; gap: 6px; }
+.mockup-review-said { margin: 0; color: var(--soft); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .mockup-review-actions button { flex: 1 1 auto; min-height: 38px; }
+  .mockup-review-image { max-width: 100%; }
+}
