@@ -111,6 +111,31 @@
   .vip h1 { font-size: 104px; }
   .b2 .front h2 { font-size: 86px; line-height: 1.02; }
   .b2 .side span { font-size: 26px; }
+  /* Placeholder-only books (2026-12-14, WBR-526): long exact titles, so smaller type */
+  .b3 .front h2 { font-size: 78px; line-height: 1.03; }
+  .b3 .front .s { font-size: 36px; }
+  .b3 .side span { font-size: 24px; }
+  .pad .front { background: linear-gradient(170deg, #f6f1e2, #ebe3cb); border-color: #c8a84b; }
+  .pad .front::before { background: linear-gradient(180deg, #0f3232, #1b5252); width: 100%; height: 34px; bottom: auto; }
+  .pad .front h2, .pad .front .by { color: #0f2a2a; }
+  .pad .front h2 em { color: #1f8a8a; }
+  .pad .front .k { color: #5a6f6f; margin-top: 10px; }
+  .pad .front .s { color: #3c5555; }
+  .pad .side { background: linear-gradient(90deg, #cfc6ab, #efe8d2); }
+  .pad .sheet { background: #f3ecd8; border-color: #cfc29a; }
+  .pad .lines { margin-top: 30px; gap: 14px; }
+  .pad .lines i::after { background: rgba(15,50,50,.28); }
+  .stages { display: flex; gap: 16px; margin-top: 34px; }
+  .stages i { font-style: normal; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 34px; color: #0f2a2a; border: 4px solid #1f8a8a; }
+  .stages i:first-child { background: #1f8a8a; color: #f6f1e2; }
+  /* Live 5E art in 3D: front keeps the JPEG's own 2:3 proportions, nothing drawn over it */
+  .vol.live { left: 250px; width: 720px; height: 1080px; --d: 120px; }
+  .vol.live .front { padding: 0; border: 0; background: #bfe3e3; }
+  .vol.live .front::before { width: 30px; background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(255,255,255,.12) 60%, rgba(0,0,0,0)); }
+  .vol.live .front img { display: block; width: 100%; height: 100%; }
+  .vol.live .front::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.16), transparent 38%, transparent 70%, rgba(0,0,0,.12)); pointer-events: none; }
+  .vol.live .side { background: linear-gradient(90deg, #7fc4c4, #a9dede); }
+  .vol.live .side span { color: #1d2a2a; font-size: 34px; }
 </style>
 </head>
 <body>
@@ -379,6 +404,39 @@
 <section class="cover tall b2" id="book-social-media-reply-strategy-3d">
   <div class="rings"></div><div class="floor"></div>
   <div class="stage3d"><div class="vol "><div class="side"><span>Social Media Reply Strategy</span></div><div class="front"><div class="k">Momentum Hub Library</div><div class="r"></div><h2>Social Media <em>Reply</em> Strategy</h2><div class="s">Five Steps to Stand Out and Start Real Conversations</div><div class="by"><div class="mark">DB</div>David Bee</div></div></div></div>
+</section>
+
+<!-- WBR-526 (2026-12-14): the four retired placeholder-only books, titles and
+     subtitles exactly as drafts/library/placeholder-books-cover-brief-2026-12-13.md
+     in WorkerBee. The worksheet is a light paper pad on purpose, so it reads
+     differently from the three dark digital books. Draft art until David picks. -->
+<section class="cover tall b3" id="content-strategy-worksheet">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol slim pad"><div class="sheet" style="transform: translate3d(40px,26px,-60px) rotate(4deg)"></div><div class="sheet" style="transform: translate3d(20px,12px,-32px) rotate(2deg)"></div><div class="front"><div class="k">Worksheet · 5 Stages</div><div class="r"></div><h2>Content <em>Strategy</em> Worksheet</h2><div class="s">5-Stage Content System Workbook</div><div class="stages"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div><div class="lines"><i></i><i></i></div><div class="by"><div class="mark">DB</div>David Bee</div></div><div class="side"></div></div></div>
+</section>
+
+<section class="cover tall b3" id="filming-video-shorts-guide">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol "><div class="side"><span>Filming Effective Video Shorts</span></div><div class="front"><div class="k">Momentum Hub Library</div><div class="r"></div><h2>In-Depth Guide to <em>Filming Effective Video Shorts</em> with Hooks</h2><div class="s">Hooks, Client Avatars, and Short-Form Filming Checklist</div><div class="by"><div class="mark">DB</div>David Bee</div></div></div></div>
+</section>
+
+<section class="cover tall b3" id="hooks-and-cta-scripts">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol "><div class="side"><span>Hooks and CTA Scripts for 2026</span></div><div class="front"><div class="k">Momentum Hub Library</div><div class="r"></div><h2><em>Hooks</em> and CTA Scripts for 2026</h2><div class="s">Hook Templates and Call-to-Action Swipe File</div><div class="by"><div class="mark">DB</div>David Bee</div></div></div></div>
+</section>
+
+<section class="cover tall b3" id="what-to-post">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol "><div class="side"><span>What to Post</span></div><div class="front"><div class="k">Momentum Hub Library</div><div class="r"></div><h2><em>What to Post</em> When You Don’t Have Experience or Time</h2><div class="s">The 30-Day Content Strategy Digital Book</div><div class="by"><div class="mark">DB</div>David Bee</div></div></div></div>
+</section>
+
+<!-- WBR-526 (2026-12-14): the live 5E cover, unchanged, wrapped in a 3D book.
+     The front face IS assets/vault/the-5e-framework-cover-751ce4e2.jpg at its
+     own 2:3 proportions; only spine, depth and light are added. The older
+     book-5e-framework-3d.png is a redesign and stays untouched. -->
+<section class="cover tall" id="book-5e-framework-3d-live">
+  <div class="rings"></div><div class="floor"></div>
+  <div class="stage3d"><div class="vol live"><div class="side"><span>The 5E Framework</span></div><div class="front"><img src="../../vault/the-5e-framework-cover-751ce4e2.jpg" alt="The 5E Framework: Building Trust Through Human-Centered Content"></div></div></div>
 </section>
 
 <script>
