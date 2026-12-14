@@ -18,13 +18,16 @@ const vaultHtml = read('api/_hub/vault.html');
 const vaultJs = read('js/vault.js');
 const hubPage = read('api/hub-page.js');
 
-// 1. Tools & Resources in the signed-in sidebar, between Certainty Sessions
-//    and the management divider, and a dismissible Start here strip.
+// 1. Tools & Resources in the signed-in sidebar, nested inside the Solution
+//    Vault dropdown (WBR-532, David 2026-12-12), and a dismissible Start here strip.
 const sidebar = html.slice(html.indexOf('id="studio-sidebar"'), html.indexOf('</aside>', html.indexOf('id="studio-sidebar"')));
-assert.match(sidebar, /<a class="nav-item" id="tools-nav-item" href="\/tools">[\s\S]*?<span>Tools &amp; Resources<\/span><\/a>/, 'sidebar links to /tools');
+assert.match(sidebar, /<a class="nav-item" id="tools-nav-item" href="\/tools" hidden><span>Tools &amp; Resources<\/span><\/a>/, 'sidebar links to /tools');
 const at = (s) => { const i = sidebar.indexOf(s); assert.ok(i >= 0, `sidebar missing ${s}`); return i; };
-assert.ok(at('<span>Certainty Sessions</span>') < at('id="tools-nav-item"'), 'Tools sits after Certainty Sessions');
+const vaultGroup = sidebar.slice(at('id="vault-nav-group"'), sidebar.indexOf('</details>', at('id="vault-nav-group"')));
+assert.ok(vaultGroup.includes('id="tools-nav-item"'), 'Tools sits inside the Solution Vault dropdown');
+assert.equal(sidebar.split('id="tools-nav-item"').length - 1, 1, 'no separate top-level Tools entry remains');
 assert.ok(at('id="tools-nav-item"') < at('id="management-divider"'), 'Tools sits above the management divider');
+assert.match(studioJs, /const vaultToolsNav = signedIn;/, 'Tools keeps the Solution Vault dropdown open for any signed-in member');
 assert.match(studioJs, /el\('tools-nav-item'\)\.hidden = !signedIn/, 'Tools link is for signed-in members');
 
 const memberView = html.slice(html.indexOf('id="studio-member-view"'));
@@ -112,6 +115,7 @@ function vaultSandbox(books) {
   const ctx = {
     document, window: {}, vaultEl: (id) => nodes[id] || null,
     EEEStudio: { refreshIcons() {} },
+    applyVaultNewDots() {},
     vaultBooks: books, booksState: 'ready',
     bookCardHtml: (b) => '<article>' + b.slug + '</article>'
   };

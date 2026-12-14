@@ -32,6 +32,65 @@ function vaultEscape(value) {
 }
 
 /* ── Section switching ──────────────────────────────────────────────── */
+/* WBR-535: gold dot on new access instead of jumping into it ──────── */
+let vaultNewAccess = { book: new Set(), course: new Set() };
+
+function vaultNewUserId() {
+  return vaultContext && vaultContext.profile && vaultContext.profile.id;
+}
+
+function refreshVaultNewAccess() {
+  const api = window.VaultNewAccess;
+  const userId = vaultNewUserId();
+  if (!api || !userId) return;
+  const saved = api.load(window.localStorage, userId);
+  const result = api.reconcile(saved, {
+    book: booksState === 'ready' ? vaultBooks.filter(b => !b.admin_preview).map(b => b.slug) : null,
+    course: coursesState === 'ready' ? vaultCourses.map(c => c.slug) : null
+  });
+  api.save(window.localStorage, userId, result.state);
+  vaultNewAccess = { book: new Set(result.fresh.book), course: new Set(result.fresh.course) };
+  applyVaultNewDots();
+}
+
+function markVaultItemOpened(kind, slug) {
+  const api = window.VaultNewAccess;
+  const userId = vaultNewUserId();
+  if (!api || !userId || !slug) return;
+  api.save(window.localStorage, userId, api.markSeen(api.load(window.localStorage, userId), kind, slug));
+  if (vaultNewAccess[kind] && vaultNewAccess[kind].delete(slug)) applyVaultNewDots();
+}
+
+function setVaultNewDot(el, on, label) {
+  if (!el) return;
+  el.classList.toggle('has-new-access', on);
+  let dot = el.querySelector(':scope > .vault-new-dot');
+  if (on && !dot) {
+    dot = document.createElement('span');
+    dot.className = 'vault-new-dot';
+    dot.setAttribute('role', 'img');
+    dot.setAttribute('aria-label', label);
+    el.appendChild(dot);
+  } else if (!on && dot) {
+    dot.remove();
+  }
+}
+
+function applyVaultNewDots() {
+  const books = vaultNewAccess.book;
+  const courses = vaultNewAccess.course;
+  document.querySelectorAll('#vault-books-grid .book-card[data-book-slug]').forEach(card => {
+    setVaultNewDot(card, books.has(card.dataset.bookSlug), 'New in your library');
+  });
+  document.querySelectorAll('#vault-courses-grid .book-card[data-course-slug]').forEach(card => {
+    setVaultNewDot(card, courses.has(card.dataset.courseSlug), 'New in your classroom');
+  });
+  setVaultNewDot(vaultEl('tab-books'), books.size > 0, 'Something new on your Book Shelf');
+  setVaultNewDot(vaultEl('tab-courses'), courses.size > 0, 'Something new in your Classroom');
+  setVaultNewDot(vaultEl('vault-books-count'), books.size > 0, 'Something new on your Book Shelf');
+  setVaultNewDot(vaultEl('vault-courses-count'), courses.size > 0, 'Something new in your Classroom');
+}
+
 function showSection(section) {
   const isBooks = section === 'books';
   const isCourses = section === 'courses';
@@ -209,6 +268,7 @@ function renderBookShelf() {
     books.map(bookCardHtml).join('') +
     (worksheets.length ? shelfHeading('Worksheets') + worksheets.map(bookCardHtml).join('') : '');
   attachVaultCoverFallbacks(grid);
+  applyVaultNewDots();
 
   EEEStudio.refreshIcons();
 }
@@ -283,11 +343,12 @@ async function loadBooks() {
     booksState = 'error';
   }
   renderBookShelf();
+  if (booksState === 'ready') refreshVaultNewAccess();
   return booksState === 'ready';
 }
 
 /* ── Classroom (Courses & Lesson Player) ───────────────────────────── */
-let coursesState = 'ready';
+let coursesState = 'idle';
 
 function parseLessonDurationSeconds(raw) {
   if (!raw) return 0;
@@ -413,6 +474,7 @@ function renderClassroom() {
     '</article>';
   }).join('');
   attachVaultCoverFallbacks(grid);
+  applyVaultNewDots();
 
   EEEStudio.refreshIcons();
 }
@@ -429,6 +491,7 @@ async function loadCourses() {
     coursesState = 'error';
   }
   renderClassroom();
+  if (coursesState === 'ready') refreshVaultNewAccess();
   return coursesState === 'ready';
 }
 
@@ -843,6 +906,7 @@ function toggleCurrentLessonComplete() {
 }
 
 function openCourse(course) {
+  markVaultItemOpened('course', course && course.slug);
   activeCourse = course;
   const player = vaultEl('vault-course-player');
   const coursesSec = vaultEl('vault-courses-section');
@@ -1543,6 +1607,7 @@ function viOpenAll() {
 }
 
 function openBook(book) {
+  markVaultItemOpened('book', book && book.slug);
   if (book.format === 'interactive') openInteractiveReader(book);
   else if (book.format === 'web' || usesWebFallback(book)) openWebReader(book);
   else openPdfReader(book);
