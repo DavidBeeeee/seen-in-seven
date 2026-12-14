@@ -370,6 +370,18 @@ const PROPOSED_BOOK_COVERS_2 = [
   { file: 'book-social-media-reply-strategy-3d', slug: 'social-media-reply-strategy', title: "David Bee's Social Media Reply Strategy", note: 'Full 3D book' }
 ];
 
+// WBR-526 (2026-12-14): the four retired books that still show the gold vault
+// placeholder, with exact titles from WorkerBee's placeholder-books cover brief,
+// plus the live 5E cover rendered in 3D without redesigning it. For David's pick
+// only; no live cover_url, publish state or grant changes here.
+const PROPOSED_PLACEHOLDER_BOOK_COVERS = [
+  { file: 'content-strategy-worksheet', slug: 'content-strategy-worksheet', title: 'Content Strategy Worksheet', note: 'Worksheet pad, 5-Stage Content System Workbook' },
+  { file: 'filming-video-shorts-guide', slug: 'filming-video-shorts-guide', title: 'In-Depth Guide to Filming Effective Video Shorts with Hooks', note: 'Full 3D book' },
+  { file: 'hooks-and-cta-scripts', slug: 'hooks-and-cta-scripts', title: 'Hooks and CTA Scripts for 2026', note: 'Full 3D book' },
+  { file: 'what-to-post', slug: 'what-to-post', title: "What to Post When You Don't Have Experience or Time", note: 'Full 3D book' },
+  { file: 'book-5e-framework-3d-live', slug: '5e-framework', title: 'The 5E Framework (your current cover in 3D)', note: 'Your live cover, unchanged, as a 3D book' }
+];
+
 function proposedVipCoverGroups(list = PROPOSED_VIP_COVERS) {
   return list.map(p => coverMockupGroup('Proposed VIP Vault Cover: ' + p.title, null, [
     coverMockupCard({ src: '/assets/covers/proposals/' + p.file + '.png', label: 'Proposed cover', note: p.note }, 'wide'),
@@ -450,6 +462,9 @@ function renderCoverMockups() {
   groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
     'Second batch: the other ten VIP Vault recordings and six more Library books in the same looks, so you can judge the whole set. Nothing changes for members until you pick.'));
   proposedVipCoverGroups(PROPOSED_VIP_COVERS_2).concat(proposedBookCoverGroups(PROPOSED_BOOK_COVERS_2)).forEach(group => { count += 2; groups.push(group); });
+  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+    'Placeholder books: real covers for the four books that still show the gold vault image, plus your current 5E cover as a 3D book. Nothing changes for members until you pick.'));
+  proposedBookCoverGroups(PROPOSED_PLACEHOLDER_BOOK_COVERS).forEach(group => { count += 2; groups.push(group); });
   const books = (studioAdminState.books || []).filter(b => b.status !== 'retired' && b.slug !== 'sample-web-book');
   if (books.length) {
     count += books.length;
