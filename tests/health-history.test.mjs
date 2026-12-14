@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory } from '../js/health-history.js';
+import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin } from '../js/health-history.js';
 import workerbee from '../api/workerbee.js';
 
 test('shapes existing ring rows without dropping zero or pressure pairs', () => {
@@ -30,7 +30,7 @@ test('reads only the existing authenticated endpoints; denial and malformed payl
   };
   await assert.rejects(fetchHistory('',null,fake),{status:401});
   assert.equal(hits.length,0);
-  assert.deepEqual(await fetchHistory('fixture',null,fake),{rows:[],latest:[],limited:false});
+  assert.deepEqual(await fetchHistory('fixture',null,fake),{rows:[],latest:[],limited:false,snapshot:{}});
   assert.deepEqual(hits.map(x=>x.url),['/api/workerbee?view=ring-history&days=3650','/api/workerbee?view=ring']);
   for(const hit of hits) assert.deepEqual(hit.options,{method:'GET',cache:'no-store',signal:null,headers:{Authorization:'Bearer fixture'}});
   await assert.rejects(fetchHistory('other',null,async()=>new Response('{}',{status:403})),{status:403});
@@ -56,4 +56,19 @@ test('the real history handler stops signed-out and authenticated non-admin call
     }
     assert.deepEqual(requests,['/auth/v1/user','/rest/v1/rpc/is_admin']);
   } finally { globalThis.fetch=fetchBefore; }
+});
+
+test('a day of steps is its highest count, and long runs thin without losing their average', () => {
+  const noon = new Date(2026, 11, 12, 12).getTime() / 1000;
+  const days = dailySteps(historyRows([
+    { kind:'steps', t:noon - 3600, value:1200 }, { kind:'steps', t:noon + 3600, value:4800 },
+    { kind:'steps', t:noon + 86400, value:300 }, { kind:'hr', t:noon, value:70 }
+  ]));
+  assert.deepEqual(days.map(d => d.value), [4800, 300]);
+  const rows = Array.from({ length: 100 }, (_, i) => ({ kind:'hr', t:i * 60, value:i % 2 ? 80 : 60 }));
+  const fewer = thin(rows, 0, 6000, 10);
+  assert.equal(fewer.length, 10);
+  assert.equal(measureStats(fewer).avg, 70);
+  assert.equal(thin(rows.slice(0, 5), 0, 6000, 10).length, 5);
+  assert.equal(historyRows([{ kind:'hr', t:100.0000004, value:60 }, { kind:'hr', t:100.0000001, value:60 }]).length, 1);
 });
