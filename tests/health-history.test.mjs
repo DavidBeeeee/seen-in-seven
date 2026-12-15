@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin } from '../js/health-history.js';
+import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend } from '../js/health-history.js';
 import workerbee from '../api/workerbee.js';
 
 test('shapes existing ring rows without dropping zero or pressure pairs', () => {
@@ -71,4 +71,43 @@ test('a day of steps is its highest count, and long runs thin without losing the
   assert.equal(measureStats(fewer).avg, 70);
   assert.equal(thin(rows.slice(0, 5), 0, 6000, 10).length, 5);
   assert.equal(historyRows([{ kind:'hr', t:100.0000004, value:60 }, { kind:'hr', t:100.0000001, value:60 }]).length, 1);
+});
+
+const at = (daysAgo, hour) => new Date(2026, 11, 14 - daysAgo, hour).getTime() / 1000;
+const NOW = at(0, 20);
+const day = (daysAgo, values, kind = 'hr') => values.map((value, i) => ({ kind, t: at(daysAgo, 9 + i), value }));
+
+test('each local day keeps its own count, low, average and high', () => {
+  assert.deepEqual(dailyStats([...day(1, [60, 70, 80]), ...day(0, [90]), ...day(0, [5], 'hrv')], 'hr'), [
+    { t: at(1, 0), n: 3, avg: 70, min: 60, max: 80 }, { t: at(0, 0), n: 1, avg: 90, min: 90, max: 90 }
+  ]);
+});
+
+test('today is only judged against enough real days, and never from too few readings', () => {
+  const before = [...day(1, [58, 70, 80]), ...day(2, [61, 72, 84]), ...day(3, [60, 75, 90])];
+  const learning = compareToday([...before.slice(0, 6), ...day(0, [64, 70, 75])], 'hr', 'min', NOW);
+  assert.deepEqual(learning, { value: 64, days: 2, low: null, high: null, state: 'learning' });
+  assert.equal(compareToday([], 'hr', 'min', NOW).value, null);
+  const states = [[59, 'usual'], [58, 'usual'], [61, 'usual'], [57, 'below'], [62, 'above']];
+  for (const [low, state] of states) {
+    const found = compareToday([...before, ...day(0, [low, 75, 80])], 'hr', 'min', NOW);
+    assert.deepEqual([found.value, found.low, found.high, found.state], [low, 58, 61, state]);
+  }
+  // Two readings today is not a day yet, and a thin earlier day does not widen the range.
+  const waiting = compareToday([...before, ...day(4, [40, 41]), ...day(0, [50, 51])], 'hr', 'min', NOW);
+  assert.deepEqual([waiting.value, waiting.low, waiting.days, waiting.state], [null, 58, 3, 'waiting']);
+});
+
+test('a window claims a change only when the window before it has enough days', () => {
+  const now7 = [...day(0, [70, 80]), ...day(1, [75, 75])];
+  assert.equal(windowTrend([], 'hr', 7, NOW), null);
+  const alone = windowTrend(now7, 'hr', 7, NOW);
+  assert.deepEqual([alone.avg, alone.min, alone.max, alone.days, alone.change], [75, 70, 80, 2, null]);
+  const thinBefore = [...now7, ...day(8, [60]), ...day(9, [60])];
+  assert.equal(windowTrend(thinBefore, 'hr', 7, NOW).change, null);
+  assert.equal(windowTrend([...thinBefore, ...day(10, [60])], 'hr', 7, NOW).change, 15);
+  const steps = [...day(0, [100, 4000], 'steps'), ...day(1, [200, 6000], 'steps')];
+  assert.equal(windowTrend(steps, 'steps', 7, NOW).avg, 5000);
+  const bp = day(0, [110, 120], 'bp').map((row, i) => ({ ...row, dia: 70 + i * 10 }));
+  assert.equal(windowTrend(bp, 'bp', 7, NOW).dia, 75);
 });
