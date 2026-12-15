@@ -819,7 +819,7 @@ function start() {
         card.type = 'button';
         card.className = 'card';
         card.dataset.k = of;
-        
+
         card.innerHTML = '<span></span><strong></strong><em></em><svg preserveAspectRatio="none" aria-hidden="true"></svg><small class="week"></small>';
         card.querySelector('span').textContent = LOOK[of].short;
         card.addEventListener('click', () => { choose(of, true); render(); });
