@@ -81,6 +81,16 @@ export async function readRingVitals() {
   return response.json();
 }
 
+// His saved readings for the past month, for the panel's ranges and averages.
+export async function readRingHistory() {
+  if (!session) return null;
+  const response = await fetch('/api/workerbee?view=ring-history&days=30', {
+    headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store'
+  });
+  if (!response.ok) throw new Error('Ring history unavailable.');
+  return (await response.json()).readings;
+}
+
 async function activate(nextSession) {
   session = nextSession;
   if (!session) {
@@ -1119,6 +1129,26 @@ async function refreshTodo(button) {
     showToast('Todo refreshed.');
   } catch {
     showToast('Couldn’t refresh. Your current list is still here. Try again.', true);
+  } finally {
+    button.textContent = 'Refresh';
+    button.disabled = false;
+  }
+}
+
+// WBR-541. David's phone opens this as a web app, which has no browser reload.
+// One button near the top fetches everything on the Dashboard again, the ring
+// panel included, and leaves what is on screen alone if that fails.
+async function refreshDashboard(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  document.dispatchEvent(new CustomEvent('workerbee:refresh'));
+  try {
+    await replaceFromServer({ fresh: true, signal: AbortSignal.timeout(12000) });
+    icons();
+    showToast('Dashboard refreshed.');
+  } catch {
+    showToast('Couldn’t refresh. What you had is still here. Try again.', true);
   } finally {
     button.textContent = 'Refresh';
     button.disabled = false;
@@ -3636,6 +3666,8 @@ function bindEvents() {
   } else if (surface === 'momentum300') {
     bindMomentum300Filters();
   } else {
+    const refreshButton = el('refresh-dashboard');
+    refreshButton?.addEventListener('click', () => refreshDashboard(refreshButton));
     el('toggle-journal').addEventListener('click', () => { journalExpanded = !journalExpanded; renderJournal(); });
     el('new-journal-button').addEventListener('click', () => { el('journal-form').hidden = false; el('journal-title').focus(); });
     el('cancel-journal').addEventListener('click', () => { el('journal-form').reset(); el('journal-form').hidden = true; });

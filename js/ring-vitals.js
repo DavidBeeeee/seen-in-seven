@@ -1,4 +1,5 @@
-import { readRingVitals } from '/js/workerbee.js';
+import { readRingHistory, readRingVitals } from '/js/workerbee.js';
+import { compareToday, historyRows, rangeRows, thin, windowTrend } from '/js/health-history.js';
 
 /* David's ring vitals, under WorkerBee's own.
 
@@ -36,6 +37,10 @@ let reached = false;      // the local connection has answered, one way or the o
 let mayLaunch = false;    // a click on Connect is waiting to see if the ring app answers
 let starting = 0;         // until when a launched ring app gets time to come up
 let polled = false;       // so has the saved record
+let month = [];           // the past 30 days of saved readings, oldest first
+let monthAt = 0;          // when they were last read
+let monthSig = '';
+const MONTH_FRESH = 900;  // seconds before looking again is worth the read
 const STALE = 300;        // the Mac checks in at least every 2 minutes
 const onMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 const NAMES = { hr: 'heart rate', spo2: 'oxygen', hrv: 'HRV', stress: 'stress', bp: 'blood pressure' };
@@ -121,6 +126,61 @@ async function poll(now = false) {
   if (!local) pollTimer = setTimeout(poll, measuring() ? 5000 : 30000);
 }
 
+// The past month, for each measure's week and what is usual for him.
+async function readMonth(now = false) {
+  const at = Date.now() / 1000;
+  if (now) monthAt = 0; // off screen, a refresh still counts the next time the panel is seen
+  if (!onScreen || document.hidden || at - monthAt < MONTH_FRESH) return;
+  monthAt = at;
+  try { month = historyRows(await readRingHistory() || month); } catch (_) { monthAt = 0; /* keep what we have */ }
+  drawMonth();
+}
+
+const short = value => (Math.abs(value) >= 100 || Number.isInteger(value) ? String(Math.round(value)) : value.toFixed(1));
+
+function drawMonth() {
+  const now = Date.now() / 1000;
+  const sig = `${month.length}|${month.length ? month[month.length - 1].t : 0}|${Math.floor(now / 60)}`;
+  if (sig === monthSig) return;
+  monthSig = sig;
+  document.querySelectorAll('[data-ring]').forEach(button => {
+    const key = button.dataset.ring;
+    button.style.setProperty('--c', KINDS[key].rgb.join(' '));
+    const week = windowTrend(month, key, 7, now);
+    const line = button.querySelector('em');
+    line.replaceChildren();
+    if (week) {
+      const average = document.createElement('b');
+      average.textContent = short(Math.round(week.avg)) + (week.dia ? `/${Math.round(week.dia)}` : '');
+      line.append('7-day average ', average, document.createElement('br'), `Low ${short(week.min)}, high ${short(week.max)}`);
+    }
+    spark(button.querySelector('svg'), rangeRows(month, 7, now).filter(row => row.kind === key), KINDS[key].rgb);
+  });
+  const rest = compareToday(month, 'hr', 'min', now);
+  const summary = $('ring-summary');
+  summary.hidden = rest.value === null;
+  if (rest.value !== null) {
+    const usual = { usual: ', in your usual range', above: ', higher than usual', below: ', lower than usual' }[rest.state] || '';
+    setText(summary, `Lowest heart rate so far today: ${short(rest.value)} bpm${usual}${rest.low === null ? '' : ` (${rest.low === rest.high ? '' : short(rest.low) + ' to '}${short(rest.high)})`}.`);
+  }
+}
+
+// One line for the week, stretched from the first saved reading to the last.
+function spark(graphic, rows, rgb) {
+  graphic.replaceChildren();
+  graphic.setAttribute('viewBox', '0 0 100 26');
+  graphic.setAttribute('preserveAspectRatio', 'none');
+  if (rows.length < 2) return;
+  const since = rows[0].t, span = Math.max(1, rows[rows.length - 1].t - since);
+  const points = thin(rows, since, span, 40);
+  const values = points.map(row => row.value);
+  const low = Math.min(...values), room = Math.max(1, Math.max(...values) - low);
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  line.setAttribute('points', points.map(row => `${(((row.t - since) / span) * 100).toFixed(1)},${(24 - ((row.value - low) / room) * 22).toFixed(1)}`).join(' '));
+  for (const [name, value] of [['fill', 'none'], ['stroke', `rgb(${rgb.join(' ')})`], ['stroke-width', '1.6'], ['stroke-linejoin', 'round'], ['stroke-linecap', 'round'], ['vector-effect', 'non-scaling-stroke']]) line.setAttribute(name, value);
+  graphic.append(line);
+}
+
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
@@ -134,7 +194,7 @@ async function refresh() {
       connect();
     }
   }
-  await Promise.all([poll(true), new Promise(done => setTimeout(done, 1500))]);
+  await Promise.all([poll(true), readMonth(true), new Promise(done => setTimeout(done, 1500))]);
   refreshing = false;
   render();
 }
@@ -361,6 +421,7 @@ if (panel) {
     render();
   });
   $('ring-refresh').addEventListener('click', refresh);
+  document.addEventListener('workerbee:refresh', refresh); // the Dashboard's own Refresh button
   document.querySelectorAll('[data-ring]').forEach(button => button.addEventListener('click', () => {
     kind = button.dataset.ring;
     render();
@@ -376,8 +437,9 @@ if (panel) {
     connect();
     render();
     poll();
+    readMonth();
   }).observe(panel);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); poll(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); poll(); readMonth(); } });
   setInterval(() => { if (onScreen && measuring()) render(); }, 1000);
   setInterval(() => { if (onScreen) render(); }, 30000);
 }

@@ -22,12 +22,12 @@ export const MEASURES = {
   steps: ['Steps', 'steps']
 };
 const LOOK = {
-  hr: { short: 'Heart', rgb: [255, 92, 92], span: 10, verb: 'heart rate' },
-  spo2: { short: 'Oxygen', rgb: [84, 196, 255], span: 4, verb: 'oxygen' },
-  hrv: { short: 'HRV', rgb: [190, 146, 255], span: 20, verb: 'HRV' },
-  stress: { short: 'Stress', rgb: [96, 222, 178], span: 10, verb: 'stress' },
-  bp: { short: 'Pressure', rgb: [255, 180, 92], span: 20, verb: 'blood pressure' },
-  steps: { short: 'Steps', rgb: [240, 214, 120], span: 1000, verb: 'steps' }
+  hr: { short: 'Heart', rgb: [255, 92, 92], day: [200, 40, 52], span: 10, verb: 'heart rate' },
+  spo2: { short: 'Oxygen', rgb: [84, 196, 255], day: [10, 106, 166], span: 4, verb: 'oxygen' },
+  hrv: { short: 'HRV', rgb: [190, 146, 255], day: [118, 70, 198], span: 20, verb: 'HRV' },
+  stress: { short: 'Stress', rgb: [96, 222, 178], day: [12, 116, 84], span: 10, verb: 'stress' },
+  bp: { short: 'Pressure', rgb: [255, 180, 92], day: [160, 88, 8], span: 20, verb: 'blood pressure' },
+  steps: { short: 'Steps', rgb: [240, 214, 120], day: [128, 96, 8], span: 1000, verb: 'steps' }
 };
 const KINDS = Object.keys(MEASURES);
 const MEASURABLE = ['hr', 'spo2', 'hrv', 'stress', 'bp'];
@@ -86,6 +86,53 @@ export function thin(rows, since, span, columns) {
   return [...slices.values()].map(s => ({
     kind: rows[0].kind, t: s.t / s.n, value: s.value / s.n, ...(s.d ? { dia: s.dia / s.d } : {})
   })).sort((a, b) => a.t - b.t);
+}
+
+// One local day at a time: how many readings, and their low, average and high.
+export function dailyStats(rows, kind) {
+  const days = new Map();
+  for (const row of rows) {
+    if (row.kind !== kind) continue;
+    const day = new Date(row.t * 1000);
+    day.setHours(0, 0, 0, 0);
+    const key = day.getTime() / 1000;
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(row);
+  }
+  return [...days].sort((a, b) => a[0] - b[0]).map(([t, list]) => ({ t, n: list.length, ...measureStats(list) }));
+}
+// Today beside the days before it. This compares David with David and nothing
+// else: no score, and no verdict until there are enough real days to compare.
+// Whole numbers throughout, so the words always agree with the figures shown.
+export const ENOUGH_READINGS = 3;
+export const ENOUGH_DAYS = 3;
+export function compareToday(rows, kind, stat, now) {
+  const start = new Date(now * 1000);
+  start.setHours(0, 0, 0, 0);
+  const midnight = start.getTime() / 1000;
+  const days = dailyStats(rangeRows(rows, 31, now), kind).filter(day => day.n >= ENOUGH_READINGS);
+  const today = days.find(day => day.t === midnight);
+  const before = days.filter(day => day.t < midnight).map(day => Math.round(day[stat]));
+  const out = { value: today ? Math.round(today[stat]) : null, days: before.length, low: null, high: null, state: 'learning' };
+  if (before.length < ENOUGH_DAYS) return out;
+  out.low = Math.min(...before);
+  out.high = Math.max(...before);
+  out.state = !today ? 'waiting' : out.value < out.low ? 'below' : out.value > out.high ? 'above' : 'usual';
+  return out;
+}
+// The average over a window, and how it moved against the window before it.
+// Steps average whole days. No earlier window means no change is claimed.
+export function windowTrend(rows, kind, days, now) {
+  const pick = (from, to) => {
+    const some = rows.filter(row => row.kind === kind && row.t > from && row.t <= to);
+    return { list: kind === 'steps' ? dailySteps(some) : some, days: dailyStats(some, kind).length };
+  };
+  const current = pick(now - days * DAY, now), before = pick(now - 2 * days * DAY, now - days * DAY);
+  const stats = measureStats(current.list);
+  if (!stats) return null;
+  const lows = measureStats(current.list, 'dia');
+  const prior = before.days >= ENOUGH_DAYS ? measureStats(before.list) : null;
+  return { ...stats, dia: lows ? lows.avg : null, days: current.days, change: prior ? stats.avg - prior.avg : null };
 }
 
 export async function fetchHistory(token, signal, fetcher = fetch) {
@@ -147,7 +194,9 @@ const svg = (tag, attrs = {}) => {
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
   return node;
 };
-const rgb = (kind, alpha = 1) => `rgb(${LOOK[kind].rgb.join(' ')} / ${alpha})`;
+const daylight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : { matches: false };
+const tone = kind => (daylight.matches ? LOOK[kind].day : LOOK[kind].rgb);
+const rgb = (kind, alpha = 1) => `rgb(${tone(kind).join(' ')} / ${alpha})`;
 
 /* ---- The page ---- */
 
@@ -361,6 +410,15 @@ function start() {
     const current = Date.now() / 1000 - Date.parse(saved.updated_at) / 1000 < STALE;
     return current && saved.vitals?.connected ? 'active' : 'off';
   }
+  // The saved step count belongs to the day the Mac saved it, not always today.
+  function stepsToday() {
+    if (Number.isFinite(local?.steps)) return { steps: local.steps, distance: local.distance };
+    const today = new Date().toDateString();
+    const v = saved?.vitals;
+    if (Number.isFinite(v?.steps) && new Date(saved.updated_at).toDateString() === today) return { steps: v.steps, distance: v.distance };
+    const row = latest('steps');
+    return row && new Date(row.t * 1000).toDateString() === today ? { steps: row.value } : null;
+  }
   function latest(of) {
     const r = ring();
     const live = r?.latest?.[of];
@@ -430,8 +488,9 @@ function start() {
     const last = latest(kind);
     let value = reading(last, kind), note = last ? ago(last.t) : 'No readings yet';
     if (kind === 'steps') {
-      value = Number.isFinite(r?.steps) ? fmt(r.steps, 'steps') : last && new Date(last.t * 1000).toDateString() === new Date().toDateString() ? reading(last) : '0';
-      note = Number.isFinite(r?.distance) ? number.format(r.distance / 1609.34) + ' miles' : '';
+      const walked = stepsToday();
+      value = walked ? fmt(walked.steps, 'steps') : '–';
+      note = !walked ? 'No steps saved yet today' : Number.isFinite(walked.distance) ? number.format(walked.distance / 1609.34) + ' miles' : '';
     } else if (m) {
       value = Number.isFinite(m.value) ? reading(m, kind) : value;
       note = kind === 'bp' ? 'Hold still for about 30 seconds' : kind === 'hrv' || kind === 'stress' ? 'Hold still for about 40 seconds'
@@ -454,20 +513,6 @@ function start() {
         : 'Measuring works on your Mac, with the ring app open';
     }
     setText($('hint'), hint);
-
-    // Today
-    setText($('steps'), Number.isFinite(r?.steps) ? fmt(r.steps, 'steps') : '–');
-    const pair = $('pair');
-    const miles = Number.isFinite(r?.distance) ? number.format(r.distance / 1609.34) : null;
-    const cals = Number.isFinite(local?.calories) ? whole.format(local.calories) : null;
-    const pairText = [miles && miles + ' miles', cals && cals + ' calories'].filter(Boolean).join(', ');
-    if (pair.dataset.text !== pairText) {
-      pair.dataset.text = pairText;
-      pair.replaceChildren();
-      if (miles) pair.append(Object.assign(document.createElement('b'), { textContent: miles }), ' miles');
-      if (miles && cals) pair.append(', ');
-      if (cals) pair.append(Object.assign(document.createElement('b'), { textContent: cals }), ' calories');
-    }
 
     const auto = local?.auto;
     $('auto-row').hidden = !auto;
@@ -517,7 +562,9 @@ function start() {
     charts.sig = sig;
     const now = Date.now() / 1000;
     drawTrend(now, width);
+    drawAverages(now);
     drawCards(now);
+    drawCompare(now);
     drawLog();
   }
 
@@ -584,7 +631,7 @@ function start() {
 
     // Grid and labels
     for (const v of ticks(lo, hi)) {
-      chart.append(svg('line', { x1: left, x2: left + plotW, y1: y(v), y2: y(v), stroke: 'rgb(255 255 255 / .07)' }));
+      chart.append(svg('line', { x1: left, x2: left + plotW, y1: y(v), y2: y(v), class: 'grid' }));
       const text = svg('text', { x: left - 10, y: y(v) + 4, 'text-anchor': 'end' });
       text.textContent = fmt(v, kind);
       chart.append(text);
@@ -638,7 +685,7 @@ function start() {
       }
       const end = points[points.length - 1];
       chart.append(svg('circle', { cx: x(end.t), cy: y(end.value), r: 9, fill: rgb(kind, .18) }));
-      chart.append(svg('circle', { cx: x(end.t), cy: y(end.value), r: 4.5, fill: colour, stroke: '#0d090d', 'stroke-width': 2 }));
+      chart.append(svg('circle', { cx: x(end.t), cy: y(end.value), r: 4.5, fill: colour, class: 'halo', 'stroke-width': 2 }));
     }
     chart.append(guide.line, guide.dot);
     guide.line.setAttribute('y1', top); guide.line.setAttribute('y2', top + plotH);
@@ -650,11 +697,90 @@ function start() {
       + (thinned ? 'Close readings are averaged together to fit. ' : '') + 'Times are local.');
   }
 
+  // The week and the month, whatever range the chart is showing.
+  function drawAverages(now) {
+    const holder = $('averages');
+    holder.replaceChildren();
+    const unit = shortUnit(kind);
+    for (const [span, title, before] of [[7, '7-day average', 'the 7 days before'], [30, '30-day average', 'the 30 days before']]) {
+      const trend = windowTrend(all, kind, span, now);
+      const box = document.createElement('div');
+      const dd = document.createElement('dd');
+      dd.append(trend ? fmt(trend.avg, kind) + (trend.dia ? '/' + fmt(trend.dia, kind) : '') : '–');
+      if (unit && trend) dd.append(Object.assign(document.createElement('small'), { textContent: unit }));
+      let line = 'No readings yet';
+      if (trend && trend.change === null) line = `From ${trend.days} ${trend.days === 1 ? 'day' : 'days'} so far`;
+      else if (trend) {
+        const shift = fmt(Math.abs(trend.change), kind);
+        line = shift === '0' ? 'Same as ' + before : (trend.change > 0 ? 'Up ' : 'Down ') + shift + ' from ' + before;
+      }
+      box.append(Object.assign(document.createElement('dt'), { textContent: title }), dd, Object.assign(document.createElement('dd'), { className: 'shift', textContent: line }));
+      holder.append(box);
+    }
+  }
+
+  // Today against his own recent days. Built only from saved readings.
+  const COMPARE = [
+    ['hr', 'min', 'Lowest heart rate', 'lowest heart rate'],
+    ['hrv', 'avg', 'Average HRV', 'average HRV'],
+    ['stress', 'avg', 'Average stress', 'average stress'],
+    ['spo2', 'avg', 'Average oxygen', 'average oxygen']
+  ];
+  const WORDS = { usual: 'In your usual range', above: 'Higher than usual', below: 'Lower than usual', waiting: 'Not enough readings yet today', learning: 'Learning your usual range' };
+  function drawCompare(now) {
+    const holder = $('compare');
+    holder.replaceChildren();
+    const found = COMPARE.map(([of, stat, title, word]) => ({ of, title, word, ...compareToday(all, of, stat, now) }));
+    for (const item of found) {
+      const row = document.createElement('div');
+      row.className = 'mark';
+      row.dataset.state = item.state;
+      row.style.setProperty('--c', tone(item.of).join(' '));
+      const unit = shortUnit(item.of);
+      const value = document.createElement('strong');
+      value.append(fmt(item.value ?? NaN, item.of));
+      if (unit && item.value !== null) value.append(Object.assign(document.createElement('small'), { textContent: unit }));
+      const bar = document.createElement('i');
+      bar.setAttribute('aria-hidden', 'true');
+      if (item.low !== null) {
+        const pad = Math.max((item.high - item.low) * 0.6, LOOK[item.of].span / 2);
+        const lo = Math.min(item.low, item.value ?? item.low) - pad, hi = Math.max(item.high, item.value ?? item.high) + pad;
+        const at = v => ((v - lo) / (hi - lo)) * 100;
+        const band = document.createElement('b');
+        band.style.left = at(item.low) + '%';
+        band.style.width = Math.max(2, at(item.high) - at(item.low)) + '%';
+        bar.append(band);
+        if (item.value !== null) {
+          const dot = document.createElement('em');
+          dot.style.left = at(item.value) + '%';
+          bar.append(dot);
+        }
+      }
+      const left = ENOUGH_DAYS - item.days;
+      const note = item.state === 'learning' ? `${left} more ${left === 1 ? 'day' : 'days'} of readings to go`
+        : `Usually ${item.low === item.high ? '' : fmt(item.low, item.of) + ' to '}${fmt(item.high, item.of)}${unit === '%' ? '%' : unit ? ' ' + unit : ''}`;
+      row.append(Object.assign(document.createElement('span'), { className: 'mark-name', textContent: item.title }), value, bar,
+        Object.assign(document.createElement('span'), { className: 'mark-state', textContent: WORDS[item.state] }),
+        Object.assign(document.createElement('span'), { className: 'mark-note', textContent: note }));
+      holder.append(row);
+    }
+    const said = state => found.filter(item => item.state === state).map(item => item.word);
+    const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    const usual = said('usual'), parts = [];
+    for (const [state, tail] of [['above', 'higher than usual'], ['below', 'lower than usual']]) {
+      const names = said(state);
+      if (names.length) parts.push(`Your ${list(names)} ${names.length > 1 ? 'are' : 'is'} ${tail} so far today.`);
+    }
+    if (usual.length) parts.push(parts.length ? 'The rest is in your usual range.' : `Your ${list(usual)} ${usual.length > 1 ? 'are' : 'is'} in your usual range so far today.`);
+    setText($('headline'), parts.join(' ') || (found.some(item => item.state === 'waiting') ? 'Not enough readings yet today to compare with your other days.'
+      : 'A few more days of readings and this page can show what is usual for you.'));
+  }
+
   // Hover or touch the chart to read any point.
   let plotPoints = [];
   const guide = {
-    line: svg('line', { stroke: 'rgb(255 255 255 / .35)', 'stroke-width': 1 }),
-    dot: svg('circle', { r: 5.5, stroke: '#0d090d', 'stroke-width': 2 })
+    line: svg('line', { class: 'guide', 'stroke-width': 1 }),
+    dot: svg('circle', { class: 'halo', r: 5.5, 'stroke-width': 2 })
   };
   function hideGuide() {
     guide.line.setAttribute('visibility', 'hidden');
@@ -693,8 +819,8 @@ function start() {
         card.type = 'button';
         card.className = 'card';
         card.dataset.k = of;
-        card.style.setProperty('--c', LOOK[of].rgb.join(' '));
-        card.innerHTML = '<span></span><strong></strong><em></em><svg preserveAspectRatio="none" aria-hidden="true"></svg>';
+
+        card.innerHTML = '<span></span><strong></strong><em></em><svg preserveAspectRatio="none" aria-hidden="true"></svg><small class="week"></small>';
         card.querySelector('span').textContent = LOOK[of].short;
         card.addEventListener('click', () => { choose(of, true); render(); });
         holder.append(card);
@@ -702,21 +828,27 @@ function start() {
     }
     for (const card of holder.children) {
       const of = card.dataset.k;
+      card.style.setProperty('--c', tone(of).join(' '));
       card.setAttribute('aria-pressed', String(of === kind));
-      const r = ring();
       const last = latest(of);
+      const walked = of === 'steps' ? stepsToday() : null;
       const strong = card.querySelector('strong');
-      const today = of === 'steps' && Number.isFinite(r?.steps) ? { value: r.steps, t: now } : last;
+      const today = of === 'steps' ? walked && { value: walked.steps, t: now } : last;
       strong.replaceChildren(reading(today, of));
       const unit = shortUnit(of);
       if (unit && today) strong.append(Object.assign(document.createElement('small'), { textContent: unit }));
-      card.querySelector('em').textContent = of === 'steps' ? 'Today' : last ? ago(last.t) : 'No readings yet';
-      card.setAttribute('aria-label', `${MEASURES[of][0]}: ${reading(today, of)} ${unit}. Show it over time.`);
-      spark(card.querySelector('svg'), of, rowsFor(of, days, now), now);
+      card.querySelector('em').textContent = of === 'steps' ? !walked ? 'None saved yet today' : 'Today' + (Number.isFinite(walked.distance) ? ', ' + number.format(walked.distance / 1609.34) + ' miles' : '') + (Number.isFinite(local?.calories) ? ', ' + whole.format(local.calories) + ' calories' : '') : last ? ago(last.t) : 'No readings yet';
+      const week = windowTrend(all, of, 7, now);
+      const range = !week ? 'Nothing in the past 7 days'
+        : of === 'steps' ? `7 days: ${fmt(week.avg, of)} a day, best ${fmt(week.max, of)}`
+        : `7 days: ${fmt(week.min, of)} to ${fmt(week.max, of)}, average ${fmt(week.avg, of)}`;
+      card.querySelector('.week').textContent = range;
+      card.setAttribute('aria-label', `${MEASURES[of][0]}: ${reading(today, of)} ${unit}. ${range}. Show it over time.`);
+      spark(card.querySelector('svg'), of, rowsFor(of, 7, now), now, 7);
     }
   }
 
-  function spark(graphic, of, rows, now) {
+  function spark(graphic, of, rows, now, days) {
     graphic.replaceChildren();
     const W = 200, H = 40;
     graphic.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -784,7 +916,7 @@ function start() {
   const canvas = $('dial');
   const ctx = canvas.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let colour = [...LOOK.hr.rgb], beat = 0, before = 0, lit = 0.35, frameId = 0;
+  let colour = [...tone('hr')], beat = 0, before = 0, lit = 0.35, frameId = 0;
 
   function wake() {
     if (!frameId && !document.hidden && loaded) frameId = requestAnimationFrame(draw);
@@ -805,7 +937,7 @@ function start() {
     const r = ring();
     const busy = measuring();
     const ok = light() === 'active';
-    const target = LOOK[kind].rgb;
+    const target = tone(kind);
     colour = colour.map((n, i) => (still ? target[i] : n + (target[i] - n) * 0.07));
     const tint = a => `rgba(${colour.map(Math.round).join(',')},${a})`;
     lit += ((busy ? 1 : ok ? 0.62 : 0.25) - lit) * (still ? 1 : 0.05);
@@ -830,7 +962,7 @@ function start() {
     ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = size * 0.008;
     ctx.beginPath(); ctx.arc(c, c, R - size * 0.026, 0, Math.PI * 2); ctx.stroke();
 
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = daylight.matches ? 'source-over' : 'lighter';
     const r0 = R - size * 0.058;
     for (let n = 0; n < 6; n++) {
       ctx.beginPath();
@@ -893,6 +1025,7 @@ function start() {
     poll();
     render(true);
   });
+  daylight.addEventListener('change', () => render(true));
   setInterval(() => { if (measuring()) render(); }, 1000);
   setInterval(() => render(), 30000);
 
@@ -933,4 +1066,5 @@ function xLabels(since, now, days) {
   return out;
 }
 
-if (typeof document !== 'undefined') start();
+// The Dashboard borrows the data shaping above; only the Health page has the dial.
+if (typeof document !== 'undefined' && document.getElementById('dial')) start();
