@@ -36,10 +36,12 @@ test('a new question lights its own card, on the side of the Board that owns it'
     [['task:t1', 'david', 'question'], ['update:u-A', 'workerbee', 'question'], ['update:u-B', 'david', 'question']]);
 });
 
-test('only an open question counts: not a report, a link, an acknowledged or an answered one', () => {
+test('only an open question counts: not a report, a link, or an answered one', () => {
   assert.equal(n.openQuestions([ask('a', 'Shipped it.')]).length, 0);
   assert.equal(n.openQuestions([ask('a', 'See https://x.test/?a=1')]).length, 0);
-  assert.equal(n.openQuestions([ask('a', 'Ship it?', { acknowledged_at: '2026-12-15T11:00:00Z' })]).length, 0);
+  const persisted = ask('a', 'Ship it?', { acknowledged_at: '2026-12-15T10:00:00Z' });
+  assert.equal(n.openQuestions([persisted]).length, 1, 'WorkerBee write receipt is not David opening the question');
+  assert.equal(unread(first(page([card('A')])), page([card('A', { notes: [persisted] })]))[0].key, 'a');
   assert.equal(n.openQuestions([ask('a'), { id: 'd', author: 'david', body: 'Blue', created_at: '2026-12-15T11:00:00Z' }]).length, 0);
   assert.equal(n.openQuestions([{ id: 'd', author: 'david', body: 'Why?', created_at: '2026-12-15T09:00:00Z' }, ask('a')]).length, 1);
   assert.equal(n.openQuestions(undefined).length, 0);
@@ -100,7 +102,7 @@ test('both pages load the styles, and every Board and Dashboard render repaints 
   for (const file of ['dashboard.html', 'todo.html']) assert.match(read(file), /\/css\/workerbee-notifications\.css/);
   assert.match(read('dashboard.html'), /id="wb-new-summary" href="\/todo" hidden/);
   const page = read('js/workerbee.js');
-  assert.match(page, /import \{ createNotifier \} from '\/js\/workerbee-notifications\.js'/);
+  assert.match(page, /import \{ createNotifier \} from '\/js\/workerbee-notifications\.js\?v=[^']+'/);
   assert.equal(page.split('notifier.refresh();').length - 1, 3);
   assert.match(page, /entry\.dataset\.noteId = note\.id/);
 });

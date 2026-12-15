@@ -56,7 +56,9 @@ export function openQuestions(notes) {
   const list = Array.isArray(notes) ? notes : [];
   const lastReply = list.filter(note => note.author === 'david')
     .reduce((latest, note) => Math.max(latest, Date.parse(note.created_at) || 0), 0);
-  return list.filter(note => note.author === 'workerbee' && note.id && !note.acknowledged_at
+  // The server acknowledges WorkerBee's own outgoing notes at creation.
+  // That stamp does not mean David has seen or answered the question.
+  return list.filter(note => note.author === 'workerbee' && note.id
     && asksSomething(note.body) && (Date.parse(note.created_at) || 0) >= lastReply);
 }
 

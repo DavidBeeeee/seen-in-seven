@@ -1,6 +1,6 @@
 import { dashboardPanels, isNewSince, boardCards, completedAt } from '/js/panels.mjs';
 import { isClosedWork, isStandingWork, isBlockedWork, isHeldWork, openWorkBands, bandLabel, bandPrimary, bandSupporting } from '/js/open-work.mjs';
-import { createNotifier } from '/js/workerbee-notifications.js';
+import { createNotifier } from '/js/workerbee-notifications.js?v=outgoing-note-1';
 
 const SUPABASE_URL = 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
