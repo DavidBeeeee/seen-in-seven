@@ -65,3 +65,28 @@ test('corrupt saved state is treated as a first load, never a crash', () => {
   assert.equal(s.baseline.book, false);
   assert.equal(s.baseline.course, false);
 });
+
+test('WBR-542: a new Video Room recording glows, and an existing one never does', () => {
+  const first = api.reconcile(api.emptyState(), { recording: ['r1', 'r2'] });
+  assert.deepEqual([...first.fresh.recording], []);
+  const later = api.reconcile(first.state, { recording: ['r1', 'r2', 'r3'] });
+  assert.deepEqual([...later.fresh.recording], ['r3']);
+  const opened = api.markSeen(later.state, 'recording', 'r3');
+  assert.deepEqual([...api.reconcile(opened, { recording: ['r1', 'r2', 'r3'] }).fresh.recording], []);
+});
+
+test('WBR-542: a member saved before recordings existed gets a recording baseline, and keeps book dots', () => {
+  const old = api.parseState(JSON.stringify({ baseline: { book: true, course: true }, seen: { book: { a: 1 }, course: {} } }));
+  const r = api.reconcile(old, { book: ['a', 'b'], course: [], recording: ['r1'] });
+  assert.deepEqual([...r.fresh.recording], []);
+  assert.deepEqual([...r.fresh.book], ['b']);
+  assert.equal(r.state.baseline.recording, true);
+  assert.equal(api.reconcile(api.emptyState(), { recording: null }).state.baseline.recording, false);
+});
+
+test('WBR-542: the Vault reads recordings on arrival and clears a dot on watch or complete', () => {
+  const vault = readFileSync(new URL('../js/vault.js', import.meta.url), 'utf8');
+  assert.match(vault, /if \(hasVideos\) loadVault\(\)\.catch/);
+  assert.match(vault, /recording: recordingsState === 'ready' \? vaultItems\.map/);
+  assert.match(vault, /markVaultItemOpened\('recording', card\.dataset\.recordingId\)/);
+});

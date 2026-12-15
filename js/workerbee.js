@@ -1,5 +1,6 @@
 import { dashboardPanels, isNewSince, boardCards, completedAt } from '/js/panels.mjs';
 import { isClosedWork, isStandingWork, isBlockedWork, isHeldWork, openWorkBands, bandLabel, bandPrimary, bandSupporting } from '/js/open-work.mjs';
+import { createNotifier } from '/js/workerbee-notifications.js';
 
 const SUPABASE_URL = 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
@@ -9,6 +10,8 @@ const el = id => document.getElementById(id);
 let session = null;
 let state = { sections: [], tasks: [], updates: [], journal: [], clients: [], events: [], products: [], changes: [], readState: null };
 let toastTimer = null;
+// WBR-542. Glowing dots for new questions and evolved cards.
+const notifier = createNotifier({ document, storage: window.localStorage, userId: () => session?.user?.id, getState: () => state });
 let journalExpanded = false;
 let todoOwner = 'workerbee';
 let todoFilter = '';
@@ -871,6 +874,7 @@ function renderDashboard() {
   renderDailyReport();
   renderDashboardRunReview();
   renderJournal();
+  notifier.refresh();
   icons();
 }
 
@@ -2351,6 +2355,7 @@ function renderTodo() {
     root.append(renderClientWorkspace());
     renderCaptures();
     renderTodoSearchCount({ workerbee: 0, david: 0, clients: activeClients.length });
+    notifier.refresh();
     icons();
     return;
   }
@@ -2508,6 +2513,7 @@ function renderTodo() {
   if (doneStrip) root.prepend(doneStrip);
   renderCaptures();
   renderTodoSearchCount(counts);
+  notifier.refresh();
   icons();
 }
 
@@ -3442,6 +3448,7 @@ function itemThread(item, target) {
   notes.forEach(note => {
     const entry = document.createElement('article');
     entry.className = 'task-note' + (note.author === 'workerbee' ? ' from-workerbee' : '');
+    if (note.id) entry.dataset.noteId = note.id;
     const meta = document.createElement('p');
     meta.className = 'task-note-meta';
     const who = document.createElement('strong');

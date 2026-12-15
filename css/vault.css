@@ -634,10 +634,15 @@
   animation: vault-new-glow 2.4s ease-in-out infinite;
 }
 .vault-tab.has-new-access { position: relative; }
-.book-card.has-new-access { position: relative; box-shadow: 0 0 0 1px rgba(245, 197, 66, 0.55), 0 0 18px rgba(245, 197, 66, 0.18); }
-.book-card.has-new-access > .vault-new-dot { position: absolute; top: 12px; left: 12px; margin: 0; width: 14px; height: 14px; z-index: 2; }
+.book-card.has-new-access, .vault-card.has-new-access { position: relative; box-shadow: 0 0 0 1px rgba(245, 197, 66, 0.55), 0 0 18px rgba(245, 197, 66, 0.18); }
+.book-card.has-new-access > .vault-new-dot, .vault-card.has-new-access > .vault-new-dot { position: absolute; top: 12px; left: 12px; margin: 0; width: 14px; height: 14px; z-index: 2; }
 @keyframes vault-new-glow {
   0%, 100% { box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.25), 0 0 8px 1px rgba(245, 197, 66, 0.6); }
   50% { box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.35), 0 0 16px 4px rgba(245, 197, 66, 0.9); }
 }
 @media (prefers-reduced-motion: reduce) { .vault-new-dot { animation: none; } }
+/* WBR-542: three tabs run past a phone's edge and scroll, so a dot after the
+   words would sit off screen. On small screens it rides the tab's icon. */
+@media (max-width: 720px) {
+  .vault-tab.has-new-access > .vault-new-dot { position: absolute; top: 5px; left: 20px; margin: 0; }
+}

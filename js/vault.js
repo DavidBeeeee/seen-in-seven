@@ -33,7 +33,8 @@ function vaultEscape(value) {
 
 /* ── Section switching ──────────────────────────────────────────────── */
 /* WBR-535: gold dot on new access instead of jumping into it ──────── */
-let vaultNewAccess = { book: new Set(), course: new Set() };
+let vaultNewAccess = { book: new Set(), course: new Set(), recording: new Set() };
+let recordingsState = 'idle';
 
 function vaultNewUserId() {
   return vaultContext && vaultContext.profile && vaultContext.profile.id;
@@ -46,10 +47,11 @@ function refreshVaultNewAccess() {
   const saved = api.load(window.localStorage, userId);
   const result = api.reconcile(saved, {
     book: booksState === 'ready' ? vaultBooks.filter(b => !b.admin_preview).map(b => b.slug) : null,
-    course: coursesState === 'ready' ? vaultCourses.map(c => c.slug) : null
+    course: coursesState === 'ready' ? vaultCourses.map(c => c.slug) : null,
+    recording: recordingsState === 'ready' ? vaultItems.map(item => String(item.id)) : null
   });
   api.save(window.localStorage, userId, result.state);
-  vaultNewAccess = { book: new Set(result.fresh.book), course: new Set(result.fresh.course) };
+  vaultNewAccess = { book: new Set(result.fresh.book), course: new Set(result.fresh.course), recording: new Set(result.fresh.recording) };
   applyVaultNewDots();
 }
 
@@ -79,12 +81,18 @@ function setVaultNewDot(el, on, label) {
 function applyVaultNewDots() {
   const books = vaultNewAccess.book;
   const courses = vaultNewAccess.course;
+  const recordings = vaultNewAccess.recording;
   document.querySelectorAll('#vault-books-grid .book-card[data-book-slug]').forEach(card => {
     setVaultNewDot(card, books.has(card.dataset.bookSlug), 'New in your library');
   });
   document.querySelectorAll('#vault-courses-grid .book-card[data-course-slug]').forEach(card => {
     setVaultNewDot(card, courses.has(card.dataset.courseSlug), 'New in your classroom');
   });
+  document.querySelectorAll('#vault-grid .vault-card[data-recording-id]').forEach(card => {
+    setVaultNewDot(card, recordings.has(card.dataset.recordingId), 'New in your Video Room');
+  });
+  setVaultNewDot(vaultEl('tab-videos'), recordings.size > 0, 'Something new in your Video Room');
+  setVaultNewDot(vaultEl('vault-count'), recordings.size > 0, 'Something new in your Video Room');
   setVaultNewDot(vaultEl('tab-books'), books.size > 0, 'Something new on your Book Shelf');
   setVaultNewDot(vaultEl('tab-courses'), courses.size > 0, 'Something new in your Classroom');
   setVaultNewDot(vaultEl('vault-books-count'), books.size > 0, 'Something new on your Book Shelf');
@@ -110,7 +118,7 @@ function showSection(section) {
   if (tabCourses) tabCourses.classList.toggle('active', isCourses);
   if (tabVideos) tabVideos.classList.toggle('active', isVideos);
 
-  if (isVideos && vaultItems.length === 0) {
+  if (isVideos && vaultItems.length === 0 && recordingsState !== 'loading') {
     loadVault().catch(console.error);
   }
 
@@ -1632,8 +1640,9 @@ function renderVault() {
   vaultEl('vault-grid').innerHTML = items.map(item => {
     const complete = vaultProgress.get(item.id) === true;
     const image = item.thumbnail_url || '/assets/covers/vip-vault-recording-cover.png';
-    return '<article class="vault-card"><div class="vault-card-media"><img src="' + vaultEscape(image) + '" alt=""><span>' + vaultEscape(item.topic || 'Speaker session') + '</span></div><div class="vault-card-copy"><h2>' + vaultEscape(item.title) + '</h2><p class="vault-speaker">' + vaultEscape(item.speaker || 'Colorado Mastermind') + '</p><p class="vault-description">' + vaultEscape(item.description || '') + '</p><div class="vault-card-actions"><a class="secondary-button" href="' + vaultEscape(item.video_url) + '" target="_blank" rel="noopener"><i data-lucide="play"></i><span>Watch</span></a><button class="secondary-button vault-complete' + (complete ? ' completed' : '') + '" type="button" data-complete-id="' + vaultEscape(item.id) + '"><i data-lucide="' + (complete ? 'check' : 'circle') + '"></i><span>' + (complete ? 'Completed' : 'Mark complete') + '</span></button></div></div></article>';
+    return '<article class="vault-card" data-recording-id="' + vaultEscape(item.id) + '"><div class="vault-card-media"><img src="' + vaultEscape(image) + '" alt=""><span>' + vaultEscape(item.topic || 'Speaker session') + '</span></div><div class="vault-card-copy"><h2>' + vaultEscape(item.title) + '</h2><p class="vault-speaker">' + vaultEscape(item.speaker || 'Colorado Mastermind') + '</p><p class="vault-description">' + vaultEscape(item.description || '') + '</p><div class="vault-card-actions"><a class="secondary-button" data-watch-recording href="' + vaultEscape(item.video_url) + '" target="_blank" rel="noopener"><i data-lucide="play"></i><span>Watch</span></a><button class="secondary-button vault-complete' + (complete ? ' completed' : '') + '" type="button" data-complete-id="' + vaultEscape(item.id) + '"><i data-lucide="' + (complete ? 'check' : 'circle') + '"></i><span>' + (complete ? 'Completed' : 'Mark complete') + '</span></button></div></div></article>';
   }).join('');
+  applyVaultNewDots();
   EEEStudio.refreshIcons();
 }
 
@@ -1643,15 +1652,21 @@ function renderTopics() {
 }
 
 async function loadVault() {
+  recordingsState = 'loading';
   const [itemsResult, progressResult] = await Promise.all([
     vaultContext.sb.from('solution_vault_items').select('*').eq('published', true).order('sort_order').order('created_at', { ascending: false }),
     vaultContext.sb.from('solution_vault_progress').select('item_id,completed').eq('user_id', vaultContext.profile.id)
   ]);
-  if (itemsResult.error) throw itemsResult.error;
-  vaultItems = itemsResult.data || [];
+  if (itemsResult.error || !Array.isArray(itemsResult.data)) {
+    recordingsState = 'error';
+    throw itemsResult.error || new Error('Unexpected recordings response');
+  }
+  vaultItems = itemsResult.data;
+  recordingsState = 'ready';
   vaultProgress = new Map((progressResult.data || []).map(row => [row.item_id, row.completed]));
   renderTopics();
   renderVault();
+  refreshVaultNewAccess();
 }
 
 async function toggleVaultComplete(itemId) {
@@ -1911,7 +1926,9 @@ function wireEvents() {
   const gridEl = vaultEl('vault-grid');
   if (gridEl) {
     gridEl.addEventListener('click', event => {
+      const card = event.target.closest('[data-recording-id]');
       const button = event.target.closest('[data-complete-id]');
+      if (card && (button || event.target.closest('[data-watch-recording]'))) markVaultItemOpened('recording', card.dataset.recordingId);
       if (button) toggleVaultComplete(button.dataset.completeId);
     });
   }
@@ -1966,6 +1983,9 @@ EEEStudio.initialize(async context => {
   if (tabBooks) tabBooks.hidden = !hasBooks;
   if (tabCourses) tabCourses.hidden = !hasCourses;
   if (tabVideos) tabVideos.hidden = !hasVideos;
+  // WBR-542: read the recordings up front, not on the first Video Room visit,
+  // or the tab could never say that something new is waiting inside it.
+  if (hasVideos) loadVault().catch(console.error);
 
   const sectionCount = [hasBooks, hasCourses, hasVideos].filter(Boolean).length;
   if (sectionCount >= 2) {
