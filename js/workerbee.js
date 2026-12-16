@@ -666,6 +666,93 @@ function walkthroughButton(walkthroughs) {
   return wrap;
 }
 
+// WBR-529. Claude Duet's deliveries. Duet has no lane and no Studio access: the
+// WorkerBee run that reviews a delivery publishes metadata.duet on the daily
+// report (WorkerBee runtime/daily-report.mjs, validateDuetSlot). Until the first
+// delivery there is nothing to show, so nothing is drawn: no empty card.
+function duetReport(records) {
+  // Newest report first. An explicit null there takes the section down even
+  // though yesterday's report still carries the last one.
+  if (!records.length || records[0].metadata.duet === null) return null;
+  const duet = records.map(record => record.metadata.duet)
+    .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+    .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))[0];
+  return duet && validDate(duet.lastDelivery) ? duet : null;
+}
+
+function duetPreviewUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch (error) { return null; }
+}
+
+function renderDuetReport(duet) {
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const section = make('section', 'duet-report');
+  section.setAttribute('aria-labelledby', 'duet-report-title');
+  const heading = make('div', 'daily-report-day-heading');
+  const title = make('h3', '', 'Claude Duet');
+  title.id = 'duet-report-title';
+  heading.append(title);
+  if (validDate(duet.updatedAt)) {
+    const updated = make('time', '', `Updated ${formatDateTime(duet.updatedAt)}`);
+    updated.dateTime = duet.updatedAt;
+    heading.append(updated);
+  }
+  section.append(heading);
+  const line = (className, label, text) => {
+    const row = make('p', className);
+    row.append(make('strong', '', label), document.createTextNode(` ${text}`));
+    return row;
+  };
+  if (duet.now) section.append(line('duet-now', 'Working on now:', duet.now));
+  if (duet.waitingOn && duet.waitingOn.what) {
+    section.append(line('duet-waiting', `Waiting on ${duet.waitingOn.who || 'an answer'}:`, duet.waitingOn.what));
+  }
+  const ready = Array.isArray(duet.ready) ? duet.ready.filter(item => item && item.title) : [];
+  if (ready.length) {
+    section.append(make('h4', '', 'Ready for you to look at'));
+    const list = make('ul', 'duet-previews');
+    ready.forEach(item => {
+      const row = make('li');
+      const href = duetPreviewUrl(item.url);
+      const name = make(href ? 'a' : 'strong', 'duet-preview-title', item.title);
+      if (href) {
+        name.href = href;
+        name.target = '_blank';
+        name.rel = 'noopener noreferrer';
+      }
+      row.append(name);
+      if (item.description) row.append(make('p', '', item.description));
+      const verdicts = make('div', 'duet-verdicts');
+      const gaps = [];
+      [['375', 'Phone'], ['1440', 'Desktop']].forEach(([width, device]) => {
+        const verdict = item.review && item.review[width];
+        // Only an explicit true is a pass. A missing review must not read as one.
+        const result = verdict && verdict.pass === true ? 'pass' : verdict && verdict.pass === false ? 'gap' : 'unknown';
+        const words = { pass: 'passes', gap: 'has a gap', unknown: 'not checked' }[result];
+        verdicts.append(make('span', `duet-verdict ${result}`, `${device} ${width} ${words}`));
+        if (result === 'gap' && verdict.gap) gaps.push(line('duet-gap', `${device} gap:`, verdict.gap));
+      });
+      row.append(verdicts, ...gaps);
+      list.append(row);
+    });
+    section.append(list);
+  }
+  const last = make('p', 'duet-last', 'Last delivery: ');
+  const when = make('time', '', formatDateTime(duet.lastDelivery));
+  when.dateTime = duet.lastDelivery;
+  last.append(when);
+  section.append(last);
+  return section;
+}
+
 function renderDailyReport() {
   const root = el('daily-report');
   const date = el('daily-report-date');
@@ -676,6 +763,8 @@ function renderDailyReport() {
     root.append(empty('Today’s scheduled WorkerBee results have not been published yet. A cycle is incomplete until its own report appears.'));
     return;
   }
+  const duet = duetReport(records);
+  if (duet) root.append(renderDuetReport(duet));
   date.textContent = records.length > 1 ? 'Today + Yesterday' : reportDayLabel(records[0].metadata.report_date);
   // The newest report is today's once the morning has written it. Until then
   // every lane stays open, because yesterday is still the latest picture.

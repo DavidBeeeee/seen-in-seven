@@ -553,6 +553,27 @@ h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; }
 
 /* WBR-348. Browsing what got moved off the list. */
 /* WBR-355. The walkthrough button on the morning card, and the panel it opens. */
+/* WBR-529. Claude Duet's deliveries, above the lane cards. Only drawn when a
+   delivery has been published, so there is no empty state to style. */
+.duet-report { min-width: 0; display: grid; gap: 9px; padding: 13px; border: 1px solid rgba(50, 184, 184, .42); border-radius: 8px; background: rgba(50, 184, 184, .06); overflow-wrap: anywhere; }
+.duet-report + .daily-report-day { padding-top: 15px; border-top: 1px solid var(--line); }
+.duet-report .daily-report-day-heading { flex-wrap: wrap; gap: 2px 12px; }
+.duet-report h4 { margin: 3px 0 0; color: var(--text); font-size: 13px; }
+.duet-report p { margin: 0; color: var(--soft); font-size: 13px; }
+.duet-report p strong { color: var(--text); }
+.duet-report .duet-waiting { padding: 9px 11px; border: 1px solid rgba(200, 168, 75, .58); border-radius: 7px; background: rgba(200, 168, 75, .09); }
+.duet-report .duet-waiting strong, .duet-report .duet-gap strong { color: var(--gold); }
+.duet-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.duet-previews li { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 11px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(6, 22, 22, .35); }
+.duet-preview-title { color: var(--teal-light); font-size: 14px; font-weight: 800; }
+a.duet-preview-title { min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+a.duet-preview-title:hover, a.duet-preview-title:focus-visible { color: var(--text); }
+.duet-verdicts { display: flex; flex-wrap: wrap; gap: 6px; }
+.duet-verdict { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.duet-verdict.pass { border-color: rgba(74, 222, 128, .45); color: var(--green); }
+.duet-verdict.gap { border-color: rgba(200, 168, 75, .58); color: var(--gold); }
+.duet-report .duet-last { color: var(--muted); font-size: 12px; }
+
 .report-walkthrough { display: grid; gap: 8px; margin-top: 10px; }
 .walkthrough-button { justify-self: start; }
 .walkthrough-stale-chip { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--ember); color: var(--bg-deep); font-size: 11px; font-weight: 800; }
