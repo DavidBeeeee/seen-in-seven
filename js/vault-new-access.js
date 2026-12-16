@@ -67,6 +67,12 @@
     return next;
   }
 
+  function hasFresh(result) {
+    return KINDS.some(function (kind) {
+      return Array.isArray(result && result.fresh && result.fresh[kind]) && result.fresh[kind].length > 0;
+    });
+  }
+
   function load(storage, userId) {
     try { return parseState(storage.getItem(keyFor(userId))); } catch (e) { return emptyState(); }
   }
@@ -80,6 +86,7 @@
     emptyState: emptyState,
     parseState: parseState,
     reconcile: reconcile,
+    hasFresh: hasFresh,
     markSeen: markSeen,
     load: load,
     save: save

@@ -8,6 +8,8 @@ let studioProfile = null;
 let studioAccess = [];
 let userHasBooks = false;
 let userHasCourses = false;
+let studioVaultLists = null;
+let studioVaultRequest = 0;
 let studioCatalogMode = 'automatic';
 let authMode = 'password';
 let pendingPasswordRecovery = new URLSearchParams(window.location.search).get('reset') === '1';
@@ -333,6 +335,8 @@ async function syncSignupName(user) {
 }
 
 async function hydrateStudio(session) {
+  ++studioVaultRequest;
+  studioVaultLists = null;
   studioSession = session;
   studioProfile = null;
   studioAccess = [];
@@ -365,6 +369,7 @@ async function hydrateStudio(session) {
   }
   studioAuthResolved = true;
   renderStudio();
+  if (studioProfile) void refreshStudioVaultUnread();
   if (pendingPasswordRecovery && studioSession && studioSession.user) {
     pendingPasswordRecovery = false;
     clearResetParam();
@@ -412,6 +417,46 @@ function shouldShowStartHere(signedIn, localProgress) {
   return true;
 }
 
+// Home and the Vault use the same member key and item identities. Successful
+// loads establish the per-kind baseline; errors leave that kind untouched.
+async function refreshStudioVaultUnread() {
+  const userId = studioProfile?.id;
+  const authId = studioSession?.user?.id;
+  if (!userId || !authId || !window.VaultNewAccess) return;
+  const request = ++studioVaultRequest;
+  const read = async (get, select) => {
+    try {
+      const { data, error } = await get();
+      return !error && Array.isArray(data) ? data.filter(row => !row.admin_preview).map(select).filter(Boolean) : null;
+    } catch { return null; }
+  };
+  const recordings = async () => {
+    try {
+      const { data, error } = await studioSb.rpc('has_studio_app_access', { target_app_key: 'vault' });
+      if (error || typeof data !== 'boolean') return null;
+      if (!data) return [];
+      return read(() => studioSb.from('solution_vault_items').select('id').eq('published', true), row => row.id && String(row.id));
+    } catch { return null; }
+  };
+  const [book, course, recording] = await Promise.all([
+    read(() => studioSb.rpc('my_solution_vault_books'), row => row.slug),
+    read(() => studioSb.rpc('my_classroom_courses'), row => row.slug),
+    recordings()
+  ]);
+  if (request !== studioVaultRequest || studioProfile?.id !== userId || studioSession?.user?.id !== authId) return;
+  studioVaultLists = { book, course, recording };
+  renderStudio();
+}
+
+function studioVaultHasUnread() {
+  const api = window.VaultNewAccess;
+  const userId = studioProfile?.id;
+  if (!studioSession?.user || !api || !userId || !studioVaultLists) return false;
+  const result = api.reconcile(api.load(window.localStorage, userId), studioVaultLists);
+  api.save(window.localStorage, userId, result.state);
+  return api.hasFresh(result);
+}
+
 function renderStudio() {
   const signedIn = Boolean(studioSession && studioSession.user);
   const showFrontDoor = !signedIn && (studioAuthResolved || !HAS_CACHED_SESSION);
@@ -426,9 +471,10 @@ function renderStudio() {
   const eeeCardVisible = shouldShowEeeCard(eeeUnlocked);
 
   // Solution Vault book access, classroom access, or standalone vault access
-  const vaultUnlocked = hasStudioAccess('vault') || userHasBooks || userHasCourses;
-  // If user is book-only or has standalone vault access without full EEE bundle, show vault-card
-  const showVaultCard = signedIn && vaultUnlocked && !hubBundle;
+  const vaultUnlocked = hasStudioAccess('vault') || hubBundle || userHasBooks || userHasCourses ||
+    Object.values(studioVaultLists || {}).some(list => list?.length > 0);
+  const showVaultCard = signedIn && vaultUnlocked;
+  const vaultHasUnread = studioVaultHasUnread();
 
   document.body.dataset.auth = signedIn ? 'signed-in' : (showFrontDoor ? 'signed-out' : 'pending');
   applyThemeForAuth(signedIn);
@@ -480,6 +526,8 @@ function renderStudio() {
   const vaultCard = el('vault-card');
   if (vaultCard) {
     vaultCard.hidden = !showVaultCard;
+    const dot = el('vault-home-new-dot');
+    if (dot) dot.hidden = !showVaultCard || !vaultHasUnread;
     if (showVaultCard) {
       const statusText = el('vault-status-text');
       if (statusText) {
@@ -854,4 +902,14 @@ window.setInterval(renderStudio, 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   loadStudioCatalogMode().then(renderStudio).catch(() => {});
+  void refreshStudioVaultUnread();
+});
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  renderStudio();
+  void refreshStudioVaultUnread();
+});
+window.addEventListener('storage', event => {
+  const api = window.VaultNewAccess;
+  if (api && studioProfile?.id && event.key === api.PREFIX + studioProfile.id) renderStudio();
 });

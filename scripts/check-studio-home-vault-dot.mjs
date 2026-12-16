@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// WBR-544: use the served home and Vault pages against member-scoped fixtures.
+// All network requests are isolated; no production account or grant is written.
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const modules = process.env.WALK_NODE_MODULES || join(root, 'node_modules');
+const { chromium } = createRequire(join(modules, 'noop.js'))('playwright-core');
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+const origin = 'http://vault-home.fixture.test';
+const files = { '/': '/index.html', '/vault': '/api/_hub/vault.html' };
+const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.jpg':'image/jpeg' };
+const book = slug => ({ slug, title: slug, format: 'web', chapters: [{ id:'one', title:'One', body:'Text' }] });
+const course = slug => ({ slug, title: slug, lessons: [{ id:'one', title:'One', body:'Text' }] });
+const recording = id => ({ id, title:id, topic:'Fixtures', video_url:origin+'/example-video' });
+
+function supabase({ kind, added, empty, bundle, badBooks, signOut }) {
+  const lists = {
+    book: [...(empty ? [] : [book('old-book')]), ...(added && kind==='book' ? [book('new-book')] : []), { ...book('admin-preview'), admin_preview:true }],
+    course: [...(empty ? [] : [course('old-course')]), ...(added && kind==='course' ? [course('new-course')] : [])],
+    recording: [...(empty ? [] : [recording('old-recording')]), ...(added && kind==='recording' ? [recording('new-recording')] : [])],
+  };
+  const session = signOut ? null : { access_token:'fixture', user:{ id:'auth-fixture', email:'member@example.test' } };
+  return `window.supabase = { createClient: () => {
+    const d=${JSON.stringify(lists)}, s=${JSON.stringify(session)}, profile={id:'member-fixture',name:'Fixture'}, bundle=${bundle};
+    const table={ users:profile, solution_vault_items:d.recording, solution_vault_progress:[], studio_catalog_settings:{catalog_mode:'automatic'}, studio_entitlements:bundle?[{app_key:'eee',status:'active'}]:[] };
+    const rpc={claim_studio_profile:profile,has_any_book_access:d.book.some(b=>!b.admin_preview),has_any_classroom_access:!!d.course.length,
+      has_studio_app_access:bundle,my_solution_vault_books:d.book,my_classroom_courses:d.course,my_hub_apps:bundle?['vault']:[],my_solution_vault_progress:[]};
+    return { auth:{getSession:async()=>({data:{session:s}}),onAuthStateChange:cb=>{queueMicrotask(()=>cb('INITIAL_SESSION',s));return{data:{subscription:{unsubscribe(){}}}};}},
+      rpc:async n=>({data:rpc[n]??null,error:n==='my_solution_vault_books'&&${badBooks}?{message:'fixture read failure'}:null}),
+      from:n=>{const r={data:table[n]??[],error:null};const q=new Proxy({},{get:(_,p)=>p==='then'?(f,g)=>Promise.resolve(r).then(f,g):()=>q});return q;} };
+  }};`;
+}
+
+async function walk(width,height,scheme,kind,{empty=false,bundle=true}={}) {
+  const ctx=await browser.newContext({viewport:{width,height},colorScheme:scheme,isMobile:width<500,hasTouch:width<500});
+  const faults=[];
+  let added=false, badBooks=false, signOut=false;
+  await ctx.addInitScript(theme=>localStorage.setItem('sis_theme_v1',theme),scheme);
+  await ctx.route('**/*',async route=>{
+    const u=new URL(route.request().url());
+    if (u.href.includes('supabase-js')) return route.fulfill({contentType:'application/javascript',body:supabase({kind,added,empty,bundle,badBooks,signOut})});
+    if (u.origin!==origin) return route.fulfill({status:200,body:''});
+    const file=join(root,files[u.pathname]||u.pathname);
+    if (existsSync(file)) return route.fulfill({contentType:mime[extname(file)]||'application/octet-stream',body:readFileSync(file)});
+    return route.fulfill(u.pathname.startsWith('/api/')?{json:{ok:true}}:{status:200,body:''});
+  });
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(7000);
+  page.on('pageerror',e=>faults.push(e.message));
+  page.on('console',m=>{if(m.type()==='error') faults.push(m.text());});
+  const dot=page.locator('#vault-home-new-dot');
+  const getSaved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('vault_new_access_v1_member-fixture')||'null'));
+  const readHome=async()=>{
+    await page.goto(origin+'/');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vault_new_access_v1_member-fixture')||'null')?.baseline?.recording===true);
+    await page.waitForFunction(()=>studioVaultLists!==null);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'home horizontal overflow');
+  };
+  try{
+    await readHome();
+    assert.equal(await dot.isVisible(),false,'no dot first load');
+    assert.equal((await getSaved()).seen.book['admin-preview'],undefined,'no admin preview in member baseline');
+    added=true;
+    await readHome();
+    assert.equal(await dot.isVisible(),true,'new '+kind+' lights home');
+    if (kind==='book') {
+      badBooks=true;await readHome();
+      assert.equal((await getSaved()).seen.book['new-book'],undefined,'failed read did not mark new grant seen');
+      badBooks=false;await readHome();
+      assert.equal(await dot.isVisible(),true,'successful retry restores unread dot');
+    }
+    if (empty && !bundle) {
+      // Prove a first standalone grant after an empty signed-in baseline lights
+      // the home card. The guarded live Vault access path is a separate review;
+      // this fixture does not replace or relax the existing app access check.
+      assert.deepEqual(faults,[],'console and page errors');
+      console.log(`${width}x${height} ${scheme}: first standalone book grant lights after an empty home baseline`);
+      return;
+    }
+    await page.locator('#vault-open-button').click();
+    const section=kind==='book'?'books':kind==='course'?'classroom':'video';
+    await page.goto(origin+'/vault?section='+section);
+    const action=kind==='book'?'[data-read-slug="new-book"]':kind==='course'?'button[data-course-slug="new-course"]':'[data-recording-id="new-recording"] [data-watch-recording]';
+    await page.locator(action).click();
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem('vault_new_access_v1_member-fixture')).seen[k]['new-'+k]===1,kind);
+    await readHome();
+    assert.equal(await dot.isVisible(),false,'read in Vault clears home dot');
+    signOut=true;await page.goto(origin+'/');
+    assert.equal(await dot.isVisible(),false,'signed out cannot see member dot');
+    assert.deepEqual(faults,[],'console and page errors');
+    console.log(`${width}x${height} ${scheme} ${kind}: baseline, grant, Vault open, home clear; no overflow/errors`);
+  } finally { await ctx.close(); }
+}
+
+try {
+  for(const [width,height] of [[375,812],[1440,900]]) for(const theme of ['dark','light']) {
+    for(const kind of ['book','course','recording']) await walk(width,height,theme,kind);
+  }
+  await walk(375,812,'dark','book',{empty:true,bundle:false});
+} finally { await browser.close(); }

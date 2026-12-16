@@ -723,3 +723,19 @@ html.studio-light .library-preview {
 
 /* Community Business Cards leads the signed-out front door (David 2026-11-19). */
 .front-door > #fd-cards-card { margin: 24px 0 28px; }
+.studio-vault-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.studio-vault-dot:not([hidden]) {
+  display: inline-block;
+  width: .6rem;
+  height: .6rem;
+  flex: none;
+  border-radius: 50%;
+  background: #e7bc5b;
+  box-shadow: 0 0 .45rem #e7bc5b, 0 0 .8rem rgba(231, 188, 91, .65);
+}
