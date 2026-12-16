@@ -25,6 +25,82 @@ assert.match(code, /limit 60/);
 assert.match(code, /limit 100/);
 assert.match(code, /to_jsonb\(h\) - 'before_state' - 'after_state'/);
 
+// WBR-529, 2026-12-15: the read returns a trimmed copy of old report and plan
+// snapshots. Everything outside the updates list must still be the function
+// production ran before it, so this compares against the file it replaced.
+{
+  const flat = text => text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim();
+  const bodies = text => [...text.matchAll(/as \$function\$([\s\S]*?)\$function\$|as \$\$([\s\S]*?)\$\$/gi)].map(m => flat(m[1] ?? m[2]));
+  const once = (text, from, to) => { assert.equal(text.split(from).length, 2, `expected once: ${from}`); return text.replace(from, () => to); };
+  const slimSql = read('2026-12-15-workerbee-bootstrap-updates-slim.sql');
+  const [oldBootstrap, oldRead] = bodies(read('2026-12-11-workerbee-read-updates-fast.sql'));
+  const [feed, slimBootstrap, slimRead] = bodies(slimSql);
+  const between = (text, start, end) => { const a = text.indexOf(start); const b = text.indexOf(end, a); assert(a >= 0 && b > a, start); return text.slice(a, b); };
+
+  let expected = once(oldBootstrap, between(oldBootstrap, ", update_notes as (", " select jsonb_build_object( 'sections'"), '');
+  expected = once(expected, "select jsonb_build_object( 'sections'", "select json_build_object( 'sections'");
+  expected = once(expected, between(expected, "'updates', coalesce((", "'journal'"), "'updates', public.workerbee_updates_feed(), ");
+  assert.equal(slimBootstrap, expected, 'only the updates list changed in workerbee_bootstrap');
+  let expectedRead = once(oldRead, between(oldRead, "return ( with update_notes as (", "elsif p_profile = 'operations'"), "return jsonb_build_object('updates', public.workerbee_updates_feed()::jsonb, 'generatedAt', to_jsonb(now())); ");
+  expectedRead = once(expectedRead, 'return public.workerbee_bootstrap(p_server_secret);', 'return public.workerbee_bootstrap(p_server_secret)::jsonb;');
+  assert.equal(slimRead, expectedRead, 'only the updates and full profiles changed in workerbee_read');
+  for (const text of [slimBootstrap, slimRead]) assert(text.indexOf('workerbee_authorized') > 0 && text.indexOf('workerbee_authorized') < text.indexOf('workerbee_updates_feed'), 'the secret gate runs first');
+
+  // Same rows, same order, same notes.
+  const rowWindow = "where u.status = 'active' or (u.status <> 'active' and coalesce(nullif(u.metadata->>'completed_at', '')::timestamptz, u.updated_at) >= now() - interval '90 days' and (u.status <> 'deferred' or u.updated_at >= now() - interval '14 days'))";
+  assert(oldBootstrap.includes(rowWindow) && feed.endsWith(rowWindow + ';'), 'row window unchanged');
+  assert(feed.includes(') order by u.created_at desc)') && feed.includes('json_agg(n order by n.created_at)'));
+  for (const column of ['id', 'kind', 'title', 'body', 'status', 'action_id', 'due_at', 'metadata', 'created_at', 'updated_at', 'notes']) assert(feed.includes(`'${column}', `), `returns ${column}`);
+
+  // Only these rows are trimmed, and active rows are decided first.
+  const trim = between(feed, "'metadata', case", "'created_at', u.created_at");
+  assert.equal(trim.trim(), "'metadata', case when u.status = 'active' then u.metadata when u.status = 'deferred' and u.kind = 'summary' and u.metadata->>'source' = 'daily-report' then jsonb_build_object('source', u.metadata->'source', 'report_date', u.metadata->'report_date') when u.kind = 'outcome' and u.metadata->>'source' = 'morning-work-order' and u.metadata->>'date' < shown.oldest_report then u.metadata - array['walkthrough', 'delivery', 'build_contract', 'done_when'] else u.metadata end,");
+  assert(feed.includes("'body', case when u.status = 'deferred' and u.kind = 'summary' and u.metadata->>'source' = 'daily-report' then '' else u.body end"));
+  assert(!feed.includes('work-order-history'), 'publish-plan compares history rows field by field; never trim them here');
+
+  // The ungated helper is private, and no stored row is touched.
+  const slim = flat(slimSql).toLowerCase();
+  assert.match(slim, /revoke all on function public\.workerbee_updates_feed \(\) from public, anon, authenticated, service_role;/);
+  assert.doesNotMatch(slim, /grant execute on function public\.workerbee_updates_feed/);
+  assert.match(slim, /grant execute on function public\.workerbee_bootstrap \(text\) to anon, authenticated, service_role;/, 'grants are restored after the drop');
+  assert.match(slim, /grant execute on function public\.workerbee_read \(text, text\) to anon, authenticated, service_role;/);
+  assert.doesNotMatch(slim, /\b(delete from|truncate|update public\.|insert into|alter table|drop table)\b/);
+  assert.doesNotMatch(slimSql, /\u2014/);
+
+  // The pages' own selectors, run on rows before and after the trim.
+  const { dashboardPanels, boardCards, completedAt } = await import('../js/panels.mjs');
+  const trimRow = (row, oldest) => {
+    const meta = row.metadata;
+    if (row.status === 'active') return row;
+    if (row.status === 'deferred' && row.kind === 'summary' && meta.source === 'daily-report') return { ...row, body: '', metadata: { source: meta.source, report_date: meta.report_date } };
+    if (row.kind === 'outcome' && meta.source === 'morning-work-order' && meta.date < oldest) {
+      const { walkthrough, delivery, build_contract, done_when, ...kept } = meta;
+      return { ...row, metadata: kept };
+    }
+    return row;
+  };
+  const now = Date.parse('2026-12-15T18:00:00Z');
+  const row = (id, kind, status, metadata) => ({ id, kind, status, title: id, body: `${id} body`, notes: [], created_at: '2026-12-15T10:00:00Z', updated_at: '2026-12-15T10:00:00Z', metadata });
+  const plan = (id, date) => row(id, 'outcome', 'completed', { source: 'morning-work-order', date, work_order_id: id, walkthrough: 'w', delivery: {}, build_contract: {}, done_when: 'd' });
+  const rows = [
+    row('today', 'summary', 'active', { source: 'daily-report', report_date: '2026-12-15', run_status: { runs: [1] } }),
+    row('yesterday', 'summary', 'active', { source: 'daily-report', report_date: '2026-12-14', run_status: { runs: [1] } }),
+    row('old-report', 'summary', 'deferred', { source: 'daily-report', report_date: '2026-12-13', run_status: { runs: [1] } }),
+    plan('plan-14', '2026-12-14'), plan('plan-13', '2026-12-13'),
+    row('history', 'outcome', 'completed', { source: 'work-order-history', date: '2026-12-13', walkthrough: 'w', done_when: 'd' }),
+    row('card', 'commitment', 'active', { source: 'roadmap', roadmap_item_id: 'WBR-1', owner: 'david' }),
+    row('done', 'commitment', 'completed', { source: 'roadmap', roadmap_item_id: 'WBR-2', completed_at: '2026-12-14T10:00:00Z' }),
+  ];
+  const slimRows = rows.map(entry => trimRow(entry, '2026-12-14'));
+  const pick = list => Object.fromEntries(Object.entries(dashboardPanels({ updates: list }, now)).map(([key, value]) => [key, Array.isArray(value) ? value.map(entry => entry.id) : value]));
+  assert.deepEqual(pick(slimRows), pick(rows));
+  assert.deepEqual(boardCards({ updates: slimRows }), boardCards({ updates: rows }));
+  assert.deepEqual(slimRows.map(completedAt), rows.map(completedAt), '90-day Analytics completion dates');
+  assert.deepEqual(slimRows.filter((entry, i) => entry !== rows[i]).map(entry => entry.id), ['old-report', 'plan-13']);
+  assert.equal(slimRows[4].metadata.work_order_id, 'plan-13');
+  console.log('Slim updates read: parity with the December 11 functions, row window, trim scope, privacy and page selectors passed.');
+}
+
 if (!process.env.PGLITE_MODULE) {
   console.log('Bootstrap SQL static contract passed; PGlite parity skipped (module not configured).');
 } else {
