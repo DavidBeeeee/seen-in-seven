@@ -316,15 +316,15 @@ const COVER_MOCKUP_PAIRS = [
 // OnlineCourseHost cover_url now answers 404. Shown for David's pick only; the
 // live solution_vault_courses.cover_url values are not changed by this panel.
 const PROPOSED_COURSE_COVERS = [
-  { slug: 'digital-guide-bundle', title: 'Digital Guide Bundle', note: 'Three guides: IDK WTF, Mastermind Action Guide, Goal Setting Workbook' },
-  { slug: 'content-clarity-gift-pack', title: 'The Content Clarity Gift Pack', note: 'The 5E Framework and the Content Toolkit' },
-  { slug: 'science-based-mindset-toolkit', title: 'Science Based Mindset Toolkit', note: 'Six-module advanced course' },
-  { slug: '3-reasons-youve-failed', title: "3 Reasons You've Failed In The Past", note: 'Five-part mini course' }
+  { slug: 'digital-guide-bundle', title: 'Digital Guide Bundle', note: 'Three guides: IDK WTF, Mastermind Action Guide, Goal Setting Workbook', status: 'rejected' },
+  { slug: 'content-clarity-gift-pack', title: 'The Content Clarity Gift Pack', note: 'The 5E Framework and the Content Toolkit', status: 'rejected' },
+  { slug: 'science-based-mindset-toolkit', title: 'Science Based Mindset Toolkit', note: 'Six-module advanced course', status: 'rejected' },
+  { slug: '3-reasons-youve-failed', title: "3 Reasons You've Failed In The Past", note: 'Five-part mini course', status: 'rejected' }
 ];
 
-function proposedCourseCoverGroups() {
+function proposedCourseCoverGroups(list = PROPOSED_COURSE_COVERS) {
   const courses = studioAdminState.courses || [];
-  return PROPOSED_COURSE_COVERS.map(p => {
+  return list.map(p => {
     const live = courses.find(c => c.slug === p.slug);
     const cards = [coverMockupCard({ src: '/assets/covers/proposals/' + p.slug + '.png', label: 'Proposed cover', note: p.note }, 'wide')];
     cards.push(coverMockupCard({ src: (live && live.cover_url) || '/assets/eee/vault.png', label: 'Cover today',
@@ -377,9 +377,9 @@ const PROPOSED_BOOK_COVERS_2 = [
 const PROPOSED_PLACEHOLDER_BOOK_COVERS = [
   { file: 'content-strategy-worksheet', slug: 'content-strategy-worksheet', title: 'Content Strategy Worksheet', note: 'Worksheet pad, 5-Stage Content System Workbook', status: 'accepted' },
   { file: 'filming-video-shorts-guide', slug: 'filming-video-shorts-guide', title: 'In-Depth Guide to Filming Effective Video Shorts with Hooks', note: 'Full 3D book', status: 'accepted' },
-  { file: 'hooks-and-cta-scripts', slug: 'hooks-and-cta-scripts', title: 'Hooks and CTA Scripts for 2026', note: 'Full 3D book', status: 'pending' },
-  { file: 'what-to-post', slug: 'what-to-post', title: "What to Post When You Don't Have Experience or Time", note: 'Full 3D book', status: 'pending' },
-  { file: 'book-5e-framework-3d-live', slug: '5e-framework', title: 'The 5E Framework (your current cover in 3D)', note: 'Your live cover, unchanged, as a 3D book', status: 'pending' }
+  { file: 'hooks-and-cta-scripts', slug: 'hooks-and-cta-scripts', title: 'Hooks and CTA Scripts for 2026', note: 'Full 3D book', status: 'accepted' },
+  { file: 'what-to-post', slug: 'what-to-post', title: "What to Post When You Don't Have Experience or Time", note: 'Full 3D book', status: 'accepted' },
+  { file: 'book-5e-framework-3d-live', slug: '5e-framework', title: 'The 5E Framework (your current cover in 3D)', note: 'Your live cover, unchanged, as a 3D book', status: 'accepted' }
 ];
 
 function proposedVipCoverGroups(list = PROPOSED_VIP_COVERS) {
@@ -448,10 +448,15 @@ function renderCoverMockups() {
   const groups = [];
   const pendingBookCovers = PROPOSED_PLACEHOLDER_BOOK_COVERS.filter(p => p.status === 'pending');
   const acceptedBookCovers = PROPOSED_PLACEHOLDER_BOOK_COVERS.filter(p => p.status === 'accepted');
+  const pendingCourseCovers = PROPOSED_COURSE_COVERS.filter(p => p.status === 'pending');
+  const rejectedCourseCovers = PROPOSED_COURSE_COVERS.filter(p => p.status === 'rejected');
+  const pendingTotal = pendingBookCovers.length + pendingCourseCovers.length;
 
   const reviewBar = coverMockupEl('div', 'cover-mockup-review-bar');
   reviewBar.appendChild(coverMockupEl('span', 'cover-mockup-review-note',
-    'Accept, reject, or leave notes on your Todo card one cover at a time, or review everything waiting right here.'));
+    pendingTotal
+      ? 'Accept, reject, or leave notes on your Todo card one cover at a time, or review everything waiting right here.'
+      : 'All caught up. No covers are waiting for your pick right now.'));
   const todoLink = coverMockupEl('a', 'secondary-button', 'Review on Todo');
   todoLink.href = '/todo';
   reviewBar.appendChild(todoLink);
@@ -459,13 +464,15 @@ function renderCoverMockups() {
 
   if (pendingBookCovers.length) {
     groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
-      'Books waiting for your pick: three remaining mockups. Nothing changes for members until you accept one.'));
+      'Books waiting for your pick: nothing changes for members until you accept one.'));
     proposedBookCoverGroups(pendingBookCovers).forEach(group => groups.push(group));
   }
 
-  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
-    'Unpublished courses waiting for your pick: four covers for courses whose old OnlineCourseHost image returns 404.'));
-  proposedCourseCoverGroups().forEach(group => groups.push(group));
+  if (pendingCourseCovers.length) {
+    groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+      'Unpublished courses waiting for your pick: covers for courses whose old OnlineCourseHost image returns 404.'));
+    proposedCourseCoverGroups(pendingCourseCovers).forEach(group => groups.push(group));
+  }
 
   const archive = document.createElement('details');
   archive.className = 'cover-mockup-archive';
@@ -476,6 +483,12 @@ function renderCoverMockups() {
     archiveBody.appendChild(coverMockupEl('p', 'cover-mockup-note',
       'Already accepted: applied to the catalog records cleanly.'));
     proposedBookCoverGroups(acceptedBookCovers).forEach(group => archiveBody.appendChild(group));
+  }
+
+  if (rejectedCourseCovers.length) {
+    archiveBody.appendChild(coverMockupEl('p', 'cover-mockup-note',
+      'Saved for decoration (not used because these courses already have covers on OnlineCourseHost).'));
+    proposedCourseCoverGroups(rejectedCourseCovers).forEach(group => archiveBody.appendChild(group));
   }
 
   archiveBody.appendChild(coverMockupEl('p', 'cover-mockup-note',
@@ -523,7 +536,6 @@ function renderCoverMockups() {
   groups.push(archive);
 
   host.replaceChildren(...groups);
-  const pendingTotal = pendingBookCovers.length + PROPOSED_COURSE_COVERS.length;
   const counter = adminEl('cover-mockups-count');
   if (counter) counter.textContent = pendingTotal + ' to review';
 }

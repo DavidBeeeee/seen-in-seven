@@ -108,18 +108,19 @@ test('earlier proposals, including the older 5E 3D redesign, are byte-for-byte u
   }
 });
 
-test('Admin Cover Mockups shows only pending covers at top and tucks accepted, live, and decoration covers into the collapsed archive', () => {
+test('Admin Cover Mockups shows 0 pending at top and tucks all 5 accepted book covers plus rejected course/decoration covers into the collapsed archive', () => {
   const start = admin.indexOf('const PROPOSED_PLACEHOLDER_BOOK_COVERS = [');
   assert.ok(start > 0, 'list missing');
   const list = admin.slice(start, admin.indexOf('];', start));
   for (const name of BRIEF.map(b => b.slug)) assert.match(list, new RegExp("file: '" + name + "', slug: '" + name + "'"));
   assert.match(list, new RegExp("file: '" + LIVE_5E + "', slug: '5e-framework'"));
-  assert.match(list, /status: 'accepted'/);
-  assert.match(list, /status: 'pending'/);
-  assert.match(admin, /PROPOSED_PLACEHOLDER_BOOK_COVERS\.filter\(p => p\.status === 'pending'\)/);
-  assert.match(admin, /proposedBookCoverGroups\(pendingBookCovers\)\.forEach/);
+  assert.equal((list.match(/status: 'accepted'/g) || []).length, 5);
+  assert.equal((list.match(/status: 'pending'/g) || []).length, 0);
+  const cStart = admin.indexOf('const PROPOSED_COURSE_COVERS = [');
+  const cList = admin.slice(cStart, admin.indexOf('];', cStart));
+  assert.equal((cList.match(/status: 'rejected'/g) || []).length, 4);
+  assert.match(admin, /All caught up\. No covers are waiting for your pick right now\./);
+  assert.match(admin, /Saved for decoration \(not used because these courses already have covers on OnlineCourseHost\)/);
   assert.match(admin, /className = 'cover-mockup-archive'/);
-  assert.match(admin, /Saved for decoration and already live \(reference only\)/);
-  assert.match(admin, /Saved for decoration \(rejected for existing book covers; kept for future design accents\)/);
   assert.match(admin, /pendingTotal \+ ' to review'/);
 });
