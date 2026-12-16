@@ -375,11 +375,11 @@ const PROPOSED_BOOK_COVERS_2 = [
 // plus the live 5E cover rendered in 3D without redesigning it. For David's pick
 // only; no live cover_url, publish state or grant changes here.
 const PROPOSED_PLACEHOLDER_BOOK_COVERS = [
-  { file: 'content-strategy-worksheet', slug: 'content-strategy-worksheet', title: 'Content Strategy Worksheet', note: 'Worksheet pad, 5-Stage Content System Workbook' },
-  { file: 'filming-video-shorts-guide', slug: 'filming-video-shorts-guide', title: 'In-Depth Guide to Filming Effective Video Shorts with Hooks', note: 'Full 3D book' },
-  { file: 'hooks-and-cta-scripts', slug: 'hooks-and-cta-scripts', title: 'Hooks and CTA Scripts for 2026', note: 'Full 3D book' },
-  { file: 'what-to-post', slug: 'what-to-post', title: "What to Post When You Don't Have Experience or Time", note: 'Full 3D book' },
-  { file: 'book-5e-framework-3d-live', slug: '5e-framework', title: 'The 5E Framework (your current cover in 3D)', note: 'Your live cover, unchanged, as a 3D book' }
+  { file: 'content-strategy-worksheet', slug: 'content-strategy-worksheet', title: 'Content Strategy Worksheet', note: 'Worksheet pad, 5-Stage Content System Workbook', status: 'accepted' },
+  { file: 'filming-video-shorts-guide', slug: 'filming-video-shorts-guide', title: 'In-Depth Guide to Filming Effective Video Shorts with Hooks', note: 'Full 3D book', status: 'accepted' },
+  { file: 'hooks-and-cta-scripts', slug: 'hooks-and-cta-scripts', title: 'Hooks and CTA Scripts for 2026', note: 'Full 3D book', status: 'pending' },
+  { file: 'what-to-post', slug: 'what-to-post', title: "What to Post When You Don't Have Experience or Time", note: 'Full 3D book', status: 'pending' },
+  { file: 'book-5e-framework-3d-live', slug: '5e-framework', title: 'The 5E Framework (your current cover in 3D)', note: 'Your live cover, unchanged, as a 3D book', status: 'pending' }
 ];
 
 function proposedVipCoverGroups(list = PROPOSED_VIP_COVERS) {
@@ -446,40 +446,65 @@ function renderCoverMockups() {
   const host = adminEl('cover-mockups-panel');
   if (!host) return;
   const groups = [];
-  let count = 0;
+  const pendingBookCovers = PROPOSED_PLACEHOLDER_BOOK_COVERS.filter(p => p.status === 'pending');
+  const acceptedBookCovers = PROPOSED_PLACEHOLDER_BOOK_COVERS.filter(p => p.status === 'accepted');
+
+  const reviewBar = coverMockupEl('div', 'cover-mockup-review-bar');
+  reviewBar.appendChild(coverMockupEl('span', 'cover-mockup-review-note',
+    'Accept, reject, or leave notes on your Todo card one cover at a time, or review everything waiting right here.'));
+  const todoLink = coverMockupEl('a', 'secondary-button', 'Review on Todo');
+  todoLink.href = '/todo';
+  reviewBar.appendChild(todoLink);
+  groups.push(reviewBar);
+
+  if (pendingBookCovers.length) {
+    groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+      'Books waiting for your pick: three remaining mockups. Nothing changes for members until you accept one.'));
+    proposedBookCoverGroups(pendingBookCovers).forEach(group => groups.push(group));
+  }
+
+  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
+    'Unpublished courses waiting for your pick: four covers for courses whose old OnlineCourseHost image returns 404.'));
+  proposedCourseCoverGroups().forEach(group => groups.push(group));
+
+  const archive = document.createElement('details');
+  archive.className = 'cover-mockup-archive';
+  const summary = coverMockupEl('summary', '', 'Saved for decoration and already live (reference only)');
+  const archiveBody = coverMockupEl('div', 'cover-mockup-archive-body');
+
+  if (acceptedBookCovers.length) {
+    archiveBody.appendChild(coverMockupEl('p', 'cover-mockup-note',
+      'Already accepted: applied to the catalog records cleanly.'));
+    proposedBookCoverGroups(acceptedBookCovers).forEach(group => archiveBody.appendChild(group));
+  }
+
+  archiveBody.appendChild(coverMockupEl('p', 'cover-mockup-note',
+    'Saved for decoration (rejected for existing book covers; kept for future design accents).'));
+  proposedBookCoverGroups(PROPOSED_BOOK_COVERS).concat(proposedBookCoverGroups(PROPOSED_BOOK_COVERS_2))
+    .forEach(group => archiveBody.appendChild(group));
+
+  archiveBody.appendChild(coverMockupEl('p', 'cover-mockup-note',
+    'Live defaults, Video Vault thumbnails, and current Library and Classroom covers.'));
   COVER_MOCKUP_PAIRS.forEach(pair => {
-    count += 2;
-    groups.push(coverMockupGroup(pair.title, null,
+    archiveBody.appendChild(coverMockupGroup(pair.title, null,
       [coverMockupCard(pair.next, pair.shape), coverMockupCard(pair.today, pair.shape)], 'cover-mockup-pair'));
   });
-  const proposalIntro = coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
-    'Proposed Course Covers: four new designs for courses whose old cover no longer loads. Nothing changes for members until you pick one.');
-  groups.push(proposalIntro);
-  proposedCourseCoverGroups().forEach(group => { count += 2; groups.push(group); });
-  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
-    'Samples: three VIP Vault recordings and three 3D books. Pick the look you like and the rest get made to match. Nothing changes for members until you do.'));
-  proposedVipCoverGroups().concat(proposedBookCoverGroups()).forEach(group => { count += 2; groups.push(group); });
-  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
-    'Second batch: the other ten VIP Vault recordings and six more Library books in the same looks, so you can judge the whole set. Nothing changes for members until you pick.'));
-  proposedVipCoverGroups(PROPOSED_VIP_COVERS_2).concat(proposedBookCoverGroups(PROPOSED_BOOK_COVERS_2)).forEach(group => { count += 2; groups.push(group); });
-  groups.push(coverMockupEl('p', 'cover-mockup-note cover-mockup-proposed-intro',
-    'Placeholder books: real covers for the four books that still show the gold vault image, plus your current 5E cover as a 3D book. Nothing changes for members until you pick.'));
-  proposedBookCoverGroups(PROPOSED_PLACEHOLDER_BOOK_COVERS).forEach(group => { count += 2; groups.push(group); });
+  proposedVipCoverGroups().concat(proposedVipCoverGroups(PROPOSED_VIP_COVERS_2))
+    .forEach(group => archiveBody.appendChild(group));
+
   const books = (studioAdminState.books || []).filter(b => b.status !== 'retired' && b.slug !== 'sample-web-book');
   if (books.length) {
-    count += books.length;
-    groups.push(coverMockupGroup('Library shelf: current book covers',
+    archiveBody.appendChild(coverMockupGroup('Library shelf: current book covers',
       'What members see on the Book Shelf today. Books marked fallback have no cover of their own yet.',
       books.map(b => coverMockupCard({ src: b.cover_url || COVER_FALLBACK_BOOK, label: b.title,
         note: (b.cover_url ? '' : 'Fallback cover · ') + ({ published: 'Published', unpublished: 'Unpublished', draft: 'Draft' }[b.status] || b.status) }, 'tall')),
       'cover-mockup-shelf'));
   } else if (studioAdminState.errors && studioAdminState.errors.books) {
-    groups.push(coverMockupGroup('Library shelf', 'Books could not load: ' + studioAdminState.errors.books, [], 'cover-mockup-shelf'));
+    archiveBody.appendChild(coverMockupGroup('Library shelf', 'Books could not load: ' + studioAdminState.errors.books, [], 'cover-mockup-shelf'));
   }
   const courses = (studioAdminState.courses || []).filter(c => c.status !== 'retired');
   if (courses.length) {
-    count += courses.length;
-    groups.push(coverMockupGroup('Classroom: current course covers',
+    archiveBody.appendChild(coverMockupGroup('Classroom: current course covers',
       'What members see on Classroom course cards today.',
       courses.map(c => coverMockupCard({ src: c.cover_url || '/assets/covers/welcome-package-cover.png', label: c.title,
         note: (c.cover_url ? '' : 'No cover set · ') + (c.status === 'published' ? 'Published' : c.status) }, 'wide')),
@@ -493,10 +518,14 @@ function renderCoverMockups() {
     a.rel = 'noopener';
     links.appendChild(a);
   });
-  groups.push(links);
+  archiveBody.appendChild(links);
+  archive.append(summary, archiveBody);
+  groups.push(archive);
+
   host.replaceChildren(...groups);
+  const pendingTotal = pendingBookCovers.length + PROPOSED_COURSE_COVERS.length;
   const counter = adminEl('cover-mockups-count');
-  if (counter) counter.textContent = count + ' covers';
+  if (counter) counter.textContent = pendingTotal + ' to review';
 }
 
 function renderStudioAdmin() {
