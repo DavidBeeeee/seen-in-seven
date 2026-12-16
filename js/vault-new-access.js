@@ -9,9 +9,14 @@
   'use strict';
 
   var PREFIX = 'vault_new_access_v1_';
+  // WBR-542 added recordings. A member saved before a kind existed has no
+  // baseline for it, so that kind's next load is its first and nothing old glows.
+  var KINDS = ['book', 'course', 'recording'];
 
   function emptyState() {
-    return { baseline: { book: false, course: false }, seen: { book: {}, course: {} } };
+    var state = { baseline: {}, seen: {} };
+    KINDS.forEach(function (kind) { state.baseline[kind] = false; state.seen[kind] = {}; });
+    return state;
   }
 
   function parseState(raw) {
@@ -19,7 +24,7 @@
     if (!raw) return state;
     try {
       var data = JSON.parse(raw);
-      ['book', 'course'].forEach(function (kind) {
+      KINDS.forEach(function (kind) {
         state.baseline[kind] = Boolean(data && data.baseline && data.baseline[kind] === true);
         var seen = data && data.seen && data.seen[kind];
         if (seen && typeof seen === 'object') {
@@ -40,8 +45,9 @@
   // moment never marks anything seen or new.
   function reconcile(state, current) {
     var next = parseState(JSON.stringify(state || emptyState()));
-    var fresh = { book: [], course: [] };
-    ['book', 'course'].forEach(function (kind) {
+    var fresh = {};
+    KINDS.forEach(function (kind) { fresh[kind] = []; });
+    KINDS.forEach(function (kind) {
       var slugs = current && Array.isArray(current[kind]) ? current[kind] : null;
       if (!slugs) return;
       var firstLoad = !next.baseline[kind];
