@@ -181,7 +181,9 @@ const studioHtml = read('index.html');
 assert.ok(studioHtml.includes('id="vault-nav-books" href="/vault?section=books"') && studioHtml.includes('id="vault-nav-videos" href="/vault?section=video"'), 'sidebar links straight to Book Shelf and Video Room');
 assert.ok(studioJs.includes("el('vault-nav-books').hidden = !vaultBooksNav;") && studioJs.includes("el('vault-nav-videos').hidden = !vaultVideos;"), 'each sidebar section shows only with its access');
 assert.ok(vaultJs.includes("params.get('section') === 'video'"), 'the Video Room link opens the Video Room');
-assert.ok(adminJs.includes("rpc('admin_grant_book', { p_email: email, p_book_slug: '5e-framework' })"), 'enrollment grants the seeded slug');
+assert.ok(adminJs.includes("rpc('admin_grant_book', { p_email: email, p_book_slug: book.slug })") && adminJs.includes("slug: '5e-framework', inputId: 'enrollment-book-5e'"), 'enrollment grants the seeded slug');
+// WBR-545: the GOATED gift book is offered on the enroll form and granted the same way.
+assert.ok(adminJs.includes("slug: 'idk-wtf-im-doing', inputId: 'enrollment-book-idkwtf'") && read('admin.html').includes('id="enrollment-book-idkwtf"'), 'enrollment can gift the IDKWTF book');
 assert.ok(adminJs.includes("rpc('admin_revoke_book_grant', { p_grant_id: grantId })"), 'revoke targets one source grant');
 assert.ok(adminJs.includes("rpc('admin_set_book_status'"), 'publish and unpublish go through the status function');
 for (const fn of ['admin_update_book_details', 'admin_replace_book_file', 'admin_restore_previous_book_file']) {

@@ -1071,6 +1071,13 @@ async function sendStudioAccessEmail(email, appKey, nextPath) {
   return error || null;
 }
 
+// Books the enroll form can give on their own, with no Studio app access
+// (WBR-445). The GOATED Tiny Challenge gift is the IDKWTF book (WBR-545).
+const ENROLLMENT_GIFT_BOOKS = [
+  { slug: '5e-framework', inputId: 'enrollment-book-5e', title: 'The 5E Framework' },
+  { slug: 'idk-wtf-im-doing', inputId: 'enrollment-book-idkwtf', title: "IDK WTF I'm Doing... And It's Okay!" }
+];
+
 async function enrollCustomer(event) {
   event.preventDefault();
   const email = adminEl('enrollment-email').value.trim().toLowerCase();
@@ -1082,7 +1089,8 @@ async function enrollCustomer(event) {
     setEnrollmentMessage('Enter an email address first.', 'error');
     return;
   }
-  const giveBook = Boolean(adminEl('enrollment-book-5e') && adminEl('enrollment-book-5e').checked);
+  const giftBooks = ENROLLMENT_GIFT_BOOKS.filter(book => adminEl(book.inputId) && adminEl(book.inputId).checked);
+  const giveBook = giftBooks.length > 0;
   if (!appKeys.length && !giveBook) {
     setEnrollmentMessage('Choose at least one app or book to give this person.', 'error');
     return;
@@ -1104,16 +1112,20 @@ async function enrollCustomer(event) {
     }
 
     let bookNote = '';
-    if (giveBook) {
-      const { error: bookError } = await adminSb.rpc('admin_grant_book', { p_email: email, p_book_slug: '5e-framework' });
-      if (bookError && !appKeys.length) throw bookError;
-      bookNote = bookError
-        ? ' The 5E Framework was NOT granted: ' + bookError.message
-        : ' The 5E Framework is on their Book Shelf as a lifetime gift.';
+    let grantedBooks = 0;
+    for (const book of giftBooks) {
+      const { error: bookError } = await adminSb.rpc('admin_grant_book', { p_email: email, p_book_slug: book.slug });
+      if (bookError) {
+        bookNote += ' ' + book.title + ' was NOT granted: ' + bookError.message;
+      } else {
+        grantedBooks += 1;
+        bookNote += ' ' + book.title + ' is on their Book Shelf as a lifetime gift.';
+      }
     }
+    if (giveBook && !grantedBooks && !appKeys.length) throw new Error(bookNote.trim());
 
     const bookOnly = giveBook && !appKeys.length;
-    const linkError = await sendStudioAccessEmail(email, appKeys[0], bookOnly ? '/vault?book=5e-framework' : null);
+    const linkError = await sendStudioAccessEmail(email, appKeys[0], bookOnly ? '/vault?book=' + encodeURIComponent(giftBooks[0].slug) : null);
     setEnrollmentMessage(
       (linkError
         ? 'Access is ready for ' + email + ', but the Studio access email could not be sent.'
