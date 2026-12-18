@@ -19,11 +19,11 @@ const priorFetch = globalThis.fetch;
 const priorSecret = process.env.WORKERBEE_STUDIO_SECRET;
 process.env.WORKERBEE_STUDIO_SECRET = 'test-only-secret-not-a-real-credential-1234';
 try {
-  for (const [view, expected] of [['certainty-week', 'certainty_admin_week'], ['hub-scores', 'workerbee_read']]) {
+  for (const [view, expected] of [['certainty-week', 'certainty_admin_week'], ['hub-scores', 'workerbee_read_json']]) {
     const calls = [];
     globalThis.fetch = async (url, options) => {
       calls.push({ url, body: JSON.parse(options.body) });
-      return { ok: true, json: async () => expected === 'workerbee_read' ? {updates: []} : [] };
+      return { ok: true, json: async () => expected === 'workerbee_read_json' ? {updates: []} : [] };
     };
     const res = { setHeader() {}, status(code) { assert.equal(code,200); return this; }, json(body) { return body; } };
     await workerbeeHandler({ method:'GET', query:{view}, headers:{'x-workerbee-secret':process.env.WORKERBEE_STUDIO_SECRET} },res);

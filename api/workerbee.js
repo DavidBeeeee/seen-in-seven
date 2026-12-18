@@ -307,7 +307,7 @@ export default async function handler(req, res) {
       // Never send private client plans, journal entries, or the 1,200 rows to
       // a Hub home card. Morning's normal publication keeps this source fresh.
       if (req.query?.view === 'hub-scores') {
-        const scores = await rpc('workerbee_read', { p_profile: 'hub-scores', p_server_secret: auth.serverSecret }, auth.token);
+        const scores = await rpc('workerbee_read_json', { p_profile: 'hub-scores', p_server_secret: auth.serverSecret }, auth.token);
         return json(res, 200, hubScoreSummary(scores));
       }
       // This week's Certainty bookings for the Dashboard, read live so the
@@ -323,7 +323,7 @@ export default async function handler(req, res) {
         const days = Number.parseInt(req.query.days, 10) || 30;
         return json(res, 200, await rpc('workerbee_ring_history', { p_rows: null, p_days: days, p_server_secret: auth.serverSecret }, auth.token));
       }
-      const result = await rpc('workerbee_bootstrap', { p_server_secret: auth.serverSecret }, auth.token);
+      const result = await rpc('workerbee_bootstrap_json', { p_server_secret: auth.serverSecret }, auth.token);
       return json(res, 200, auth.compact ? compactChatGPTState(result) : result);
     }
     const body = req.body && typeof req.body === 'object' ? req.body : {};

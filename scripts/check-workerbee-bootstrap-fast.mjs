@@ -113,6 +113,65 @@ assert.match(code, /to_jsonb\(h\) - 'before_state' - 'after_state'/);
   console.log('Slim updates read: parity with the December 11 functions, row window, trim scope, privacy and page selectors passed.');
 }
 
+// WBR-529, 2026-12-17: the json readers. Additive: two new functions beside the
+// jsonb ones, which stay exactly as they are. The bootstrap body is the December
+// 16 body with only the outer conversion to jsonb removed, so the payload holds
+// the same rows, order and fields; only object key order may differ.
+{
+  const flat = text => text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim();
+  const bodies = text => [...text.matchAll(/as \$function\$([\s\S]*?)\$function\$/gi)].map(m => flat(m[1]));
+  const once = (text, from, to) => { assert.equal(text.split(from).length, 2, `expected once: ${from}`); return text.replace(from, () => to); };
+  const jsonSql = read('2026-12-17-workerbee-read-json-fast.sql');
+  const [, liveBootstrap, liveRead] = bodies(read('2026-12-16-workerbee-bootstrap-updates-fast-inplace.sql'));
+  const [jsonBootstrap, jsonRead] = bodies(jsonSql);
+
+  let expected = once(liveBootstrap, "select to_jsonb(json_build_object( 'sections'", "select json_build_object( 'sections'");
+  expected = once(expected, "'generatedAt', to_jsonb(now()) )) ); end;", "'generatedAt', to_jsonb(now()) ) ); end;");
+  assert.equal(jsonBootstrap, expected, 'workerbee_bootstrap_json is workerbee_bootstrap without the outer jsonb conversion');
+  assert(!/\bto_jsonb\(json_build_object\(/.test(jsonBootstrap) && !/workerbee_updates_feed\(\)\s*::\s*jsonb/.test(jsonSql), 'the updates feed is never converted to jsonb');
+
+  // The read: same gate first, updates and full built as json, every other
+  // profile answered by the existing reader unchanged.
+  assert(jsonRead.indexOf('workerbee_authorized(p_server_secret)') > 0 && jsonRead.indexOf('workerbee_authorized') < jsonRead.indexOf('workerbee_updates_feed'), 'the secret gate runs first');
+  assert(jsonRead.includes("raise exception 'WorkerBee access denied' using errcode = '42501'"));
+  assert(jsonRead.includes("if p_profile = 'updates' then return json_build_object('updates', public.workerbee_updates_feed(), 'generatedAt', to_jsonb(now()));"));
+  assert(liveRead.includes("return to_jsonb(json_build_object('updates', public.workerbee_updates_feed(), 'generatedAt', to_jsonb(now())));"), 'same updates payload as workerbee_read');
+  assert(jsonRead.includes("elsif p_profile = 'full' then return public.workerbee_bootstrap_json(p_server_secret);"));
+  assert(jsonRead.includes('return public.workerbee_read(p_profile, p_server_secret)::json;'));
+
+  // Additive only: no drop anywhere (not even in a comment), no row writes,
+  // and exactly the two new functions are created.
+  assert.doesNotMatch(jsonSql, /\bdrop\b/i, 'the migration removes nothing');
+  assert.doesNotMatch(flat(jsonSql).toLowerCase(), /\b(delete from|truncate|insert into|alter table|alter function)\b|\bupdate public\./);
+  const creates = [...jsonSql.matchAll(/^CREATE\b.*$/gim)].map(m => m[0]);
+  assert.deepEqual(creates, [
+    'CREATE OR REPLACE FUNCTION public.workerbee_bootstrap_json (p_server_secret text DEFAULT NULL::text)',
+    "CREATE OR REPLACE FUNCTION public.workerbee_read_json (p_profile text DEFAULT 'all'::text, p_server_secret text DEFAULT NULL::text)",
+  ]);
+  for (const name of ['workerbee_bootstrap_json', 'workerbee_read_json']) {
+    const head = jsonSql.slice(jsonSql.indexOf(`FUNCTION public.${name} (`), jsonSql.indexOf('AS $function$', jsonSql.indexOf(`FUNCTION public.${name} (`)));
+    for (const line of ['RETURNS json\n', 'STABLE', 'SECURITY DEFINER', "SET search_path TO ''", "SET work_mem TO '16MB'"]) assert(head.includes(line), `${name}: ${line.trim()}`);
+  }
+  const acl = flat(jsonSql).toLowerCase();
+  assert.match(acl, /revoke all on function public\.workerbee_bootstrap_json \(text\) from public; grant execute on function public\.workerbee_bootstrap_json \(text\) to anon, authenticated, service_role;/);
+  assert.match(acl, /revoke all on function public\.workerbee_read_json \(text, text\) from public; grant execute on function public\.workerbee_read_json \(text, text\) to anon, authenticated, service_role;/);
+  assert.doesNotMatch(acl, /grant execute on function public\.workerbee_updates_feed/, 'the ungated helper stays private');
+  assert.doesNotMatch(jsonSql, /—/);
+
+  // The API reads through the json functions and no longer calls the jsonb ones.
+  const api = readFileSync(new URL('../api/workerbee.js', import.meta.url), 'utf8');
+  assert.match(api, /rpc\('workerbee_bootstrap_json', \{ p_server_secret: auth\.serverSecret \}/);
+  assert.match(api, /rpc\('workerbee_read_json', \{ p_profile: 'hub-scores', p_server_secret: auth\.serverSecret \}/);
+  assert.doesNotMatch(api, /rpc\('workerbee_(bootstrap|read)',/);
+
+  // Key order is the one visible difference: parsed payloads must compare equal.
+  const sortKeys = value => Array.isArray(value) ? value.map(sortKeys) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sortKeys(value[key])])) : value;
+  const jsonbText = '{"tasks": [{"id": 1, "notes": []}], "updates": [{"id": 7, "metadata": {"a": 1, "b": [2]}}], "generatedAt": "2026-12-17T00:00:00+00:00"}';
+  const jsonText = '{"updates" : [{"metadata": {"b": [2], "a": 1}, "id": 7}], "tasks" : [{"notes": [], "id": 1}], "generatedAt" : "2026-12-17T00:00:00+00:00"}';
+  assert.deepEqual(sortKeys(JSON.parse(jsonText)), sortKeys(JSON.parse(jsonbText)));
+  console.log('Json readers: additive zero-DROP migration, body parity with the live jsonb reader, 42501 gate, grants and API caller passed.');
+}
+
 if (!process.env.PGLITE_MODULE) {
   console.log('Bootstrap SQL static contract passed; PGlite parity skipped (module not configured).');
 } else {
