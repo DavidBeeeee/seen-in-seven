@@ -31,11 +31,12 @@ assert.ok(hubPage.includes("{ target_app_key: ACCESS }"), 'browser gate uses the
 
 const common = read('js', 'eee-common.js');
 assert.ok(common.includes("target_app_key: eeePageAccessKey()"));
+assert.ok(common.includes("rpc('has_vault_access')"), 'Vault client gate also checks book/course-only Vault access');
 assert.ok(common.includes("rpc('my_hub_apps')") && common.includes('await eeeApplyAppAccess();'), 'the Hub hides apps a person does not have');
 for (const html of ['eee', 'storysculpt', 'navigator', 'vault', 'certainty']) {
   // gate-hook-v1 (Certainty, WBR-458) and egress-v1 (egress report, WBR-458) are
   // later builds of the same shared script.
-  assert.ok(/eee-common\.js\?v=(per-app-access-v1|gate-hook-v1|egress-v1)/.test(read('api', '_hub', html + '.html')), html + '.html loads the new shared script');
+  assert.ok(/eee-common\.js\?v=(per-app-access-v1|gate-hook-v1|egress-v1|vault-book-access-v1)/.test(read('api', '_hub', html + '.html')), html + '.html loads the new shared script');
 }
 
 // 3. Studio home opens the Hub card for any one app, Boardroom for the bundle.

@@ -33,6 +33,12 @@ function eeePageAccessKey() {
 }
 
 async function eeeHasAccess() {
+  if (eeePageAccessKey() === 'vault') {
+    try {
+      const { data: vaultAllowed, error: vaultError } = await eeeSb.rpc('has_vault_access');
+      if (!vaultError && vaultAllowed === true) return true;
+    } catch (error) {}
+  }
   const { data, error } = await eeeSb.rpc('has_studio_app_access', { target_app_key: eeePageAccessKey() });
   if (error) throw error;
   return data === true;
@@ -152,4 +158,4 @@ async function eeeAccessToken(fallback) {
   return fallback || '';
 }
 
-window.EEEStudio = { initialize: eeeInitialize, refreshIcons: eeeRefreshIcons, supabase: eeeSb, accessToken: eeeAccessToken };
+window.EEEStudio = { initialize: eeeInitialize, refreshIcons: eeeRefreshIcons, supabase: eeeSb, accessToken: eeeAccessToken, showGate: eeeShowGate };

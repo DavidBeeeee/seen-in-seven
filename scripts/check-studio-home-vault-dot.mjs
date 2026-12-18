@@ -29,6 +29,7 @@ function supabase({ kind, added, empty, bundle, badBooks, signOut }) {
     const d=${JSON.stringify(lists)}, s=${JSON.stringify(session)}, profile={id:'member-fixture',name:'Fixture'}, bundle=${bundle};
     const table={ users:profile, solution_vault_items:d.recording, solution_vault_progress:[], studio_catalog_settings:{catalog_mode:'automatic'}, studio_entitlements:bundle?[{app_key:'eee',status:'active'}]:[] };
     const rpc={claim_studio_profile:profile,has_any_book_access:d.book.some(b=>!b.admin_preview),has_any_classroom_access:!!d.course.length,
+      has_vault_access:bundle||d.book.some(b=>!b.admin_preview)||!!d.course.length,
       has_studio_app_access:bundle,my_solution_vault_books:d.book,my_classroom_courses:d.course,my_hub_apps:bundle?['vault']:[],my_solution_vault_progress:[]};
     return { auth:{getSession:async()=>({data:{session:s}}),onAuthStateChange:cb=>{queueMicrotask(()=>cb('INITIAL_SESSION',s));return{data:{subscription:{unsubscribe(){}}}};}},
       rpc:async n=>({data:rpc[n]??null,error:n==='my_solution_vault_books'&&${badBooks}?{message:'fixture read failure'}:null}),
@@ -97,9 +98,47 @@ async function walk(width,height,scheme,kind,{empty=false,bundle=true}={}) {
   } finally { await ctx.close(); }
 }
 
+async function verifyBookOnlyMemberOpensVault() {
+  const ctx=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',isMobile:true,hasTouch:true});
+  const faults=[];
+  const emptyLists={book:[book('content-lies')],course:[],recording:[]};
+  const session={access_token:'fixture',user:{id:'auth-fixture',email:'bookonly@example.test'}};
+  const bookOnlySb=`window.supabase={createClient:()=>{
+    const d=${JSON.stringify(emptyLists)},s=${JSON.stringify(session)},profile={id:'member-bookonly',name:'BookOnly'};
+    const table={users:profile,solution_vault_items:[],solution_vault_progress:[],studio_catalog_settings:{catalog_mode:'automatic'},studio_entitlements:[]};
+    const rpc={claim_studio_profile:profile,has_any_book_access:true,has_any_classroom_access:false,has_vault_access:true,
+      has_studio_app_access:false,my_solution_vault_books:d.book,my_classroom_courses:[],my_hub_apps:[],my_solution_vault_progress:[]};
+    return{auth:{getSession:async()=>({data:{session:s}}),onAuthStateChange:cb=>{queueMicrotask(()=>cb('INITIAL_SESSION',s));return{data:{subscription:{unsubscribe(){}}}};}},
+      rpc:async n=>({data:rpc[n]??null,error:null}),
+      from:n=>{const r={data:table[n]??[],error:null};const q=new Proxy({},{get:(_,p)=>p==='then'?(f,g)=>Promise.resolve(r).then(f,g):()=>q});return q;}};
+  }};`;
+  await ctx.route('**/*',async route=>{
+    const u=new URL(route.request().url());
+    if (u.href.includes('supabase-js')) return route.fulfill({contentType:'application/javascript',body:bookOnlySb});
+    if (u.origin!==origin) return route.fulfill({status:200,body:''});
+    const file=join(root,files[u.pathname]||u.pathname);
+    if (existsSync(file)) return route.fulfill({contentType:mime[extname(file)]||'application/octet-stream',body:readFileSync(file)});
+    return route.fulfill(u.pathname.startsWith('/api/')?{json:{ok:true}}:{status:200,body:''});
+  });
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(7000);
+  page.on('pageerror',e=>faults.push(e.message));
+  page.on('console',m=>{if(m.type()==='error') faults.push(m.text());});
+  try{
+    await page.goto(origin+'/vault');
+    await page.waitForSelector('#eee-app:not([hidden])');
+    await page.waitForSelector('[data-book-slug="content-lies"]');
+    assert.equal(await page.locator('#eee-access-gate').isVisible(),false,'book-only member clears #eee-access-gate');
+    assert.equal(await page.locator('[data-book-slug="content-lies"]').isVisible(),true,'book-only member sees granted book card');
+    assert.deepEqual(faults,[],'book-only /vault console and page errors');
+    console.log('390x844 dark book-only: clears #eee-access-gate and renders granted book card');
+  }finally{await ctx.close();}
+}
+
 try {
   for(const [width,height] of [[375,812],[1440,900]]) for(const theme of ['dark','light']) {
     for(const kind of ['book','course','recording']) await walk(width,height,theme,kind);
   }
   await walk(375,812,'dark','book',{empty:true,bundle:false});
+  await verifyBookOnlyMemberOpensVault();
 } finally { await browser.close(); }
