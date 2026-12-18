@@ -238,7 +238,7 @@ try {
       nextWriteReply = null;
       return { ok: reply.ok, status: reply.status, text: async () => JSON.stringify(reply.data), json: async () => reply.data };
     }
-    if (url.endsWith('/rest/v1/rpc/workerbee_bootstrap')) {
+    if (url.endsWith('/rest/v1/rpc/workerbee_bootstrap_json')) {
       return {
         ok: true,
         status: 200,
