@@ -172,6 +172,7 @@
 }
 .vi-page * { box-sizing: border-box; }
 .vi-kicker { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--vi-vivid); margin: 0 0 18px; }
+.vi-kicker:empty { display: none; }
 .vi-h1 { font-family: 'Lora', Georgia, serif; font-weight: 600; font-size: 46px; line-height: 1.04; letter-spacing: -.022em; margin: 0 0 26px; color: var(--vi-paper); }
 .vi-h1 i { font-style: italic; font-weight: 500; color: var(--vi-gold-lt); }
 .vi-intro p { font-size: 18px; line-height: 1.64; margin: 0 0 15px; color: rgba(247, 244, 236, .82); max-width: 46ch; }
