@@ -146,6 +146,8 @@ a { color: inherit; text-decoration: none; }
 .app-card { display: grid; grid-template-columns: minmax(300px, 42%) minmax(0, 1fr); min-height: 330px; overflow: hidden; border-radius: var(--radius-card, 16px); border: 1px solid var(--studio-border); background: var(--studio-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); }
 .app-preview { position: relative; min-height: 330px; overflow: hidden; background: #0d2828; border-right: 1px solid var(--studio-border); border-top-left-radius: var(--radius-card, 16px); border-bottom-left-radius: var(--radius-card, 16px); }
 .app-preview img { width: 100%; height: 100%; object-fit: cover; object-position: left top; display: block; }
+/* WBR-552: the Vault art is a centered square, so crop around the tablet, not its corner. */
+.app-preview img.vault-card-art { object-position: center; }
 .locked-cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(5, 20, 20, 0.66); backdrop-filter: blur(4px); }
 .lock-icon { width: 54px; height: 54px; border-radius: 12px; display: grid; place-items: center; background: rgba(8, 28, 28, 0.9); color: #f8fafa; border: 1px solid rgba(248, 250, 250, 0.25); }
 .lock-icon svg { width: 23px; height: 23px; }

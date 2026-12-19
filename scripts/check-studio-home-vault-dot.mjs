@@ -37,6 +37,29 @@ function supabase({ kind, added, empty, bundle, badBooks, signOut }) {
   }};`;
 }
 
+// WBR-552: the home Vault card shows the dedicated Solution Vault art, never
+// the 5E Framework book cover, and crops around the centered tablet.
+const homeHtml=readFileSync(join(root,'index.html'),'utf8');
+const vaultCardHtml=homeHtml.slice(homeHtml.indexOf('id="vault-card"'),homeHtml.indexOf('</article>',homeHtml.indexOf('id="vault-card"')));
+assert.match(vaultCardHtml,/<img [^>]*src="\/assets\/eee\/vault\.png"/,'vault card uses dedicated Vault art');
+assert.doesNotMatch(vaultCardHtml,/the-5e-framework-cover/,'vault card no longer shows the 5E cover');
+assert.ok(existsSync(join(root,'assets/eee/vault.png')),'dedicated Vault art is committed');
+
+async function checkVaultCardArt(page,label) {
+  await page.waitForSelector('#vault-card:not([hidden])');
+  const art=page.locator('#vault-card .app-preview img');
+  await page.waitForFunction(()=>{const i=document.querySelector('#vault-card .app-preview img');return i&&i.complete&&i.naturalWidth>0;});
+  const facts=await art.evaluate(i=>{const r=i.getBoundingClientRect(),c=getComputedStyle(i);
+    return {src:new URL(i.src).pathname,natural:i.naturalWidth+'x'+i.naturalHeight,w:r.width,h:r.height,fit:c.objectFit,pos:c.objectPosition};});
+  assert.equal(facts.src,'/assets/eee/vault.png',label+' vault art src');
+  assert.equal(facts.natural,'640x640',label+' vault art decoded');
+  assert.ok(facts.w>100&&facts.h>100,label+' vault art has a real box '+facts.w+'x'+facts.h);
+  assert.equal(facts.fit,'cover',label+' vault art fills the preview');
+  assert.equal(facts.pos,'50% 50%',label+' vault art centered on the tablet');
+  if (process.env.VAULT_CARD_SHOT_DIR) await page.locator('#vault-card').screenshot({path:join(process.env.VAULT_CARD_SHOT_DIR,label.replace(/\W+/g,'-')+'.png')});
+  console.log(label+': home Vault card shows /assets/eee/vault.png '+Math.round(facts.w)+'x'+Math.round(facts.h)+' centered');
+}
+
 async function walk(width,height,scheme,kind,{empty=false,bundle=true}={}) {
   const ctx=await browser.newContext({viewport:{width,height},colorScheme:scheme,isMobile:width<500,hasTouch:width<500});
   const faults=[];
@@ -64,6 +87,7 @@ async function walk(width,height,scheme,kind,{empty=false,bundle=true}={}) {
   };
   try{
     await readHome();
+    if (kind==='book' && !empty) await checkVaultCardArt(page,`${width}x${height} ${scheme}`);
     assert.equal(await dot.isVisible(),false,'no dot first load');
     assert.equal((await getSaved()).seen.book['admin-preview'],undefined,'no admin preview in member baseline');
     added=true;
