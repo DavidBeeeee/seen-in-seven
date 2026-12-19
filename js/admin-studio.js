@@ -545,6 +545,7 @@ function renderStudioAdmin() {
   renderMetrics();
   renderAppSummary();
   renderBooksSummary();
+  renderEnrollmentGiftBooks();
   renderCoverMockups();
   renderHubUsage();
   renderEeeVisibility();
@@ -1071,6 +1072,86 @@ async function sendStudioAccessEmail(email, appKey, nextPath) {
   return error || null;
 }
 
+// Book gifts on the enrollment form (WBR-503). Any published book can be given
+// on its own or alongside apps. A book on its own is a gift, not an app
+// enrollment: no Studio app access is created for a book-only recipient
+// (WBR-445). Retired, unpublished and sample books are never offered.
+function publishedGiftBooks(books) {
+  return (Array.isArray(books) ? books : [])
+    .filter(book => book && book.slug && book.status === 'published' && book.slug !== 'sample-web-book')
+    .slice()
+    .sort((a, b) => String(a.title || a.slug).localeCompare(String(b.title || b.slug)));
+}
+
+function giftBookTitle(slug) {
+  const book = (studioAdminState.books || []).find(item => item.slug === slug);
+  if (book && book.title) return book.title;
+  const box = document.querySelector('#enrollment-gift-books input[data-book-slug="' + String(slug).replace(/["\\]/g, '') + '"]');
+  const label = box && box.parentElement ? box.parentElement.textContent.replace(/\(Book\)\s*$/, '').trim() : '';
+  return label || slug;
+}
+
+function renderEnrollmentGiftBooks() {
+  const container = adminEl('enrollment-gift-books');
+  if (!container) return;
+  // Keep the accessible fallback boxes when the catalog did not load.
+  if (studioAdminState.errors && studioAdminState.errors.books) return;
+  if (!Array.isArray(studioAdminState.books)) return;
+  const checked = new Set(selectedGiftBookSlugs());
+  const books = publishedGiftBooks(studioAdminState.books);
+  container.innerHTML = books.length
+    ? books.map(book => '<label><input id="enrollment-book-' + safeAttr(book.slug) + '" class="enrollment-gift-book" type="checkbox" data-book-slug="' + safeAttr(book.slug) + '"> ' + escapeHtml(book.title || book.slug) + ' (Book)</label>').join('')
+    : '<span class="enrollment-gift-empty">No published books to gift yet.</span>';
+  // Carry a box the admin already ticked across a refresh as live state only,
+  // so a form reset still clears it.
+  container.querySelectorAll('input.enrollment-gift-book').forEach(box => { box.checked = checked.has(box.dataset.bookSlug); });
+}
+
+function selectedGiftBookSlugs() {
+  const container = adminEl('enrollment-gift-books');
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('input.enrollment-gift-book'))
+    .filter(box => box.checked && box.dataset && box.dataset.bookSlug)
+    .map(box => box.dataset.bookSlug);
+}
+
+// Grants each book through the existing admin_grant_book RPC, one at a time,
+// and reports exactly which ones landed.
+async function grantGiftBooks(email, slugs) {
+  const granted = [];
+  const failed = [];
+  for (const slug of slugs) {
+    let result;
+    try {
+      result = await adminSb.rpc('admin_grant_book', { p_email: email, p_book_slug: slug });
+    } catch (error) {
+      result = { error };
+    }
+    if (result && result.error) failed.push({ slug, message: result.error.message || 'unknown error' });
+    else granted.push(slug);
+  }
+  return { granted, failed };
+}
+
+// The book-only magic link opens the first book that was actually granted,
+// never a checked book whose grant failed.
+function bookOnlyNextPath(bookResult) {
+  const first = bookResult && bookResult.granted && bookResult.granted[0];
+  return first ? '/vault?book=' + encodeURIComponent(first) : null;
+}
+
+function bookGiftNote(bookResult) {
+  if (!bookResult) return '';
+  const parts = [];
+  if (bookResult.granted.length) {
+    parts.push(' On their Book Shelf as lifetime gifts: ' + bookResult.granted.map(giftBookTitle).join(', ') + '.');
+  }
+  for (const failure of bookResult.failed) {
+    parts.push(' ' + giftBookTitle(failure.slug) + ' was NOT granted: ' + failure.message);
+  }
+  return parts.join('');
+}
+
 async function enrollCustomer(event) {
   event.preventDefault();
   const email = adminEl('enrollment-email').value.trim().toLowerCase();
@@ -1082,8 +1163,8 @@ async function enrollCustomer(event) {
     setEnrollmentMessage('Enter an email address first.', 'error');
     return;
   }
-  const giveBook = Boolean(adminEl('enrollment-book-5e') && adminEl('enrollment-book-5e').checked);
-  if (!appKeys.length && !giveBook) {
+  const bookSlugs = selectedGiftBookSlugs();
+  if (!appKeys.length && !bookSlugs.length) {
     setEnrollmentMessage('Choose at least one app or book to give this person.', 'error');
     return;
   }
@@ -1092,8 +1173,6 @@ async function enrollCustomer(event) {
   button.querySelector('span').textContent = 'Enrolling...';
   setEnrollmentMessage('');
   try {
-    // A book on its own is a gift, not an app enrollment: no Studio app access
-    // is created for a book-only recipient (WBR-445).
     if (appKeys.length) {
       const { error } = await adminSb.rpc('admin_enroll_studio_customer', {
         target_email: email,
@@ -1103,22 +1182,20 @@ async function enrollCustomer(event) {
       if (error) throw error;
     }
 
-    let bookNote = '';
-    if (giveBook) {
-      const { error: bookError } = await adminSb.rpc('admin_grant_book', { p_email: email, p_book_slug: '5e-framework' });
-      if (bookError && !appKeys.length) throw bookError;
-      bookNote = bookError
-        ? ' The 5E Framework was NOT granted: ' + bookError.message
-        : ' The 5E Framework is on their Book Shelf as a lifetime gift.';
+    const bookResult = bookSlugs.length ? await grantGiftBooks(email, bookSlugs) : null;
+    const bookNote = bookGiftNote(bookResult);
+    const bookOnly = !appKeys.length;
+    if (bookOnly && (!bookResult || !bookResult.granted.length)) {
+      // Nothing was granted, so there is nothing to open: no access email.
+      throw new Error('No book was granted, so no access email was sent.' + bookNote);
     }
 
-    const bookOnly = giveBook && !appKeys.length;
-    const linkError = await sendStudioAccessEmail(email, appKeys[0], bookOnly ? '/vault?book=5e-framework' : null);
+    const linkError = await sendStudioAccessEmail(email, appKeys[0], bookOnly ? bookOnlyNextPath(bookResult) : null);
     setEnrollmentMessage(
       (linkError
         ? 'Access is ready for ' + email + ', but the Studio access email could not be sent.'
         : 'Access is ready for ' + email + ' and their Studio access email is on its way.') + bookNote,
-      linkError || /NOT granted/.test(bookNote) ? 'error' : 'success'
+      linkError || (bookResult && bookResult.failed.length) ? 'error' : 'success'
     );
     adminEl('enrollment-form').reset();
     adminEl('enrollment-seeninseven').checked = true;
