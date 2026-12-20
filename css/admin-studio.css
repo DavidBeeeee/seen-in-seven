@@ -212,7 +212,7 @@
   .enrollment-form-head .status-chip { display: inline-flex; margin-top: 10px; }
   .enrollment-fields > label, .enrollment-fields fieldset, .enrollment-fields .secondary-button { display: block; width: 100%; margin-top: 10px; }
   .enrollment-fields fieldset { min-height: auto; }
-  .enrollment-fields fieldset label { display: inline-flex; margin: 4px 10px 0 0; }
+  .enrollment-fields fieldset label { display: inline-flex; margin: 4px 10px 0 0; white-space: normal; }
   .search-field, .customer-toolbar select { width: 100%; min-width: 0; height: 42px; }
 }
 
