@@ -90,6 +90,14 @@
       "destination": "/cmo.html"
     },
     {
+      "source": "/employee-dashboard",
+      "destination": "/cmo.html"
+    },
+    {
+      "source": "/employee-dashboard/",
+      "destination": "/cmo.html"
+    },
+    {
       "source": "/todo",
       "destination": "/todo.html"
     },

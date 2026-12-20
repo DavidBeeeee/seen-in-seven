@@ -292,7 +292,7 @@ function appendPassNotes(card, item) {
   if (item.edited) {
     const edited = document.createElement('p');
     edited.className = 'cmo-desk-item-edited';
-    edited.textContent = `${item.origin === 'created' ? 'Added' : 'Edited'} on /cmo by ${item.editedBy || 'CMO'} · ${formatStamp(item.editedAt)}`
+    edited.textContent = `${item.origin === 'created' ? 'Added' : 'Edited'} on Employee Dashboard by ${item.editedBy || 'CMO'} · ${formatStamp(item.editedAt)}`
       + (item.baseUpdatedAfterEdit ? ' · WorkerBee republished this item after your edit' : '');
     card.append(edited);
   }
@@ -814,13 +814,13 @@ async function loadQuestions({ isRefresh = false } = {}) {
   } catch (error) {
     if (isRefresh && payload) {
       deskRefreshError = {
-        message: error.message || 'Could not reach the CMO desk source.',
+        message: error.message || 'Could not reach the Employee Dashboard source.',
         at: new Date().toISOString(),
       };
       renderEmployeeDesk();
       showOnly('cmo-app');
     } else {
-      el('cmo-error-message').textContent = error.message || 'Could not load CMO desk.';
+      el('cmo-error-message').textContent = error.message || 'Could not load the Employee Dashboard.';
       showOnly('cmo-error-card');
     }
   } finally {
@@ -888,6 +888,24 @@ el('cmo-recovery-form')?.addEventListener('submit', async (event) => {
   }
   if (msg) msg.textContent = 'Password saved.';
   await loadQuestions();
+});
+
+// WBR-553. Back only uses browser history when the previous page was on this
+// site and was not this page under either address. Otherwise it goes to Studio.
+function canGoBack(referrer, origin, historyLength) {
+  if (!referrer || historyLength <= 1) return false;
+  try {
+    const previous = new URL(referrer);
+    if (previous.origin !== origin) return false;
+    return !/^\/(cmo|cmo\.html|employee-dashboard)\/?$/.test(previous.pathname);
+  } catch {
+    return false;
+  }
+}
+
+el('cmo-back-button')?.addEventListener('click', () => {
+  if (canGoBack(document.referrer, window.location.origin, window.history.length)) window.history.back();
+  else window.location.assign('/');
 });
 
 el('cmo-sign-out')?.addEventListener('click', async () => {

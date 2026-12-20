@@ -422,7 +422,47 @@ assert.doesNotMatch(cmoJs, /SERVICE_ROLE|SUPABASE_SECRET|WORKERBEE_STUDIO_SECRET
 assert.match(cmoJs, /Source refresh failed/);
 assert.match(cmoJs, /lastGoodDesk/);
 assert.doesNotMatch(cmoApi, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY|is_admin|provision_admin_account/);
-assert.ok(vercel.rewrites.some((r) => r.source === '/cmo' && r.destination === '/cmo.html'));
+// WBR-553. The page is named Employee Dashboard; the old /cmo address still opens it.
+for (const source of ['/cmo', '/cmo/', '/employee-dashboard', '/employee-dashboard/']) {
+  assert.ok(vercel.rewrites.some((r) => r.source === source && r.destination === '/cmo.html'), `${source} must open cmo.html`);
+}
+assert.match(cmoHtml, /<title>Employee Dashboard<\/title>/);
+assert.doesNotMatch(cmoHtml, /CMO desk|AI Employee Desk/);
+assert.doesNotMatch(cmoJs, /CMO desk|on \/cmo by/);
+assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-1/);
+const headerActions = cmoHtml.match(/<div class="header-actions">[\s\S]*?<\/div>/)?.[0] || '';
+assert.match(headerActions, /<button class="quiet-button" id="cmo-back-button" type="button">Back<\/button>/);
+assert.match(headerActions, /<a class="quiet-button" id="cmo-studio-link" href="\/">Studio<\/a>/);
+assert.match(headerActions, /id="cmo-sign-out"/);
+
+// Run the shipped Back handler against fake pages rather than matching its text.
+const backSource = cmoJs.match(/function canGoBack\([\s\S]*?\n}\n[\s\S]*?el\('cmo-back-button'\)\?\.addEventListener\('click', [\s\S]*?\n}\);/)?.[0];
+assert.ok(backSource, 'js/cmo.js must wire #cmo-back-button');
+function clickBack(referrer, historyLength) {
+  let handler = null;
+  let result = null;
+  const fakeWindow = {
+    location: { origin: 'https://studio.test', assign: (url) => { result = url; } },
+    history: { length: historyLength, back: () => { result = 'history.back'; } },
+  };
+  new Function('el', 'document', 'window', backSource)(
+    (id) => (id === 'cmo-back-button' ? { addEventListener: (type, fn) => { handler = fn; } } : null),
+    { referrer },
+    fakeWindow,
+  );
+  handler();
+  return result;
+}
+assert.equal(clickBack('https://studio.test/', 3), 'history.back');
+assert.equal(clickBack('https://studio.test/network?tab=1', 2), 'history.back');
+assert.equal(clickBack('https://studio.test/', 1), '/');
+assert.equal(clickBack('', 5), '/');
+assert.equal(clickBack('not a url', 5), '/');
+assert.equal(clickBack('https://elsewhere.test/', 5), '/');
+assert.equal(clickBack('https://studio.test.evil.test/', 5), '/');
+for (const self of ['/cmo', '/cmo/', '/cmo.html', '/employee-dashboard', '/employee-dashboard/', '/cmo?x=1', '/employee-dashboard#cmo-m300']) {
+  assert.equal(clickBack(`https://studio.test${self}`, 5), '/', `Back from ${self} must go to Studio`);
+}
 assert.match(migration, /elsif p_profile = 'cmo-questions' then/);
 assert.match(deskMigration, /'employeeDesk', desk_data/);
 assert.match(deskMigration, /metadata \? 'ai_employee_desk'/);
@@ -484,7 +524,7 @@ for (const label of ["'Edit'", "'Add note'", "'Add item'", 'Saving...', 'Not sav
 // Studio sidebar shows the CMO link only to CMO_EMAILS accounts (display only).
 const studioHtml = read('index.html');
 const studioJs = read('js/studio.js');
-assert.match(studioHtml, /id="cmo-nav-item" href="\/cmo" hidden/);
+assert.match(studioHtml, /id="cmo-nav-item" href="\/employee-dashboard" hidden>[\s\S]{0,120}?<span>Employee Dashboard<\/span>/);
 assert.match(studioJs, /const CMO_EMAILS = \['davidkamau\.t\+cmo@gmail\.com'\]/);
 assert.match(studioJs, /el\('cmo-nav-item'\)\.hidden = !\(signedIn && \(isAdmin \|\| CMO_EMAILS\.includes/);
 for (const email of parseCmoEmails(undefined)) assert.ok(studioJs.includes(`'${email}'`), `studio.js CMO_EMAILS missing ${email}`);
@@ -502,4 +542,4 @@ assert.ok(workerbeeApi.indexOf("channel === 'cmo-questions'") > -1 && workerbeeA
   assert.equal(res.statusCode, 403, 'anonymous caller on the CMO channel gets 403');
 }
 
-console.log('CMO questions route, /cmo page, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');
+console.log('CMO questions route, Employee Dashboard page (/employee-dashboard and /cmo), Back and Studio buttons, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');
