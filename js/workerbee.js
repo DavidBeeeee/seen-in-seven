@@ -3370,9 +3370,20 @@ function mockupVerdictNote(verdict, text = '') {
   return `${entry.tag} ${words || 'Approved as shown.'}`;
 }
 
+// WBR-554. When a newer mockup is posted on a card David already answered, the
+// publisher stamps metadata.mockup_updated_at. Only an answer given at or after
+// that moment is about the picture on screen. No usable stamp means the card has
+// never been revised, so the latest answer stands.
+function mockupUpdatedAt(item) {
+  const stamp = item.metadata?.mockup_updated_at;
+  return typeof stamp === 'string' && !Number.isNaN(Date.parse(stamp)) ? stamp : null;
+}
+
 function mockupDecision(item) {
+  const updatedAt = mockupUpdatedAt(item);
   const found = (item.notes || [])
     .filter(note => note && note.author === 'david')
+    .filter(note => !updatedAt || Date.parse(note.created_at) >= Date.parse(updatedAt))
     .map(note => {
       const body = String(note.body || '');
       const verdict = Object.keys(MOCKUP_VERDICTS).find(key => body.startsWith(MOCKUP_VERDICTS[key].tag));
@@ -3528,6 +3539,8 @@ function renderMockupStrip(items) {
   waiting.forEach(item => {
     const entry = document.createElement('article');
     entry.className = 'mockup-strip-item';
+    const updatedAt = mockupUpdatedAt(item);
+    if (updatedAt) entry.dataset.mockupUpdatedAt = updatedAt;
     const title = document.createElement('h3');
     const ref = item.metadata?.roadmap_item_id || item.metadata?.queue_item_id || '';
     title.textContent = `${ref ? `${ref} · ` : ''}${item.title}`;
