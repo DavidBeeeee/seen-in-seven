@@ -869,3 +869,22 @@ body[data-workerbee-surface="cmo"] .done-filters input { max-width: 100%; min-wi
   .mockup-review-actions button { flex: 1 1 auto; min-height: 38px; }
   .mockup-review-image { max-width: 100%; }
 }
+
+/* WBR-499. Undecided mockups, always open, above everything else on /todo. */
+.mockup-strip { margin: 0 0 14px; padding: 14px; border: 1px solid var(--gold); border-radius: 12px; background: var(--surface); }
+.mockup-strip h2 { margin: 0; color: var(--gold); font-size: 17px; }
+.mockup-strip-item { min-width: 0; margin-top: 10px; }
+.mockup-strip-item + .mockup-strip-item { padding-top: 10px; border-top: 1px solid var(--line); }
+.mockup-strip-item h3 { margin: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.mockup-strip-ask { margin: 4px 0 0; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
+
+/* WBR-499. The brand would not shrink and pushed Sign out off a phone screen.
+   The Employee Dashboard already sizes its own header, so it is left out. */
+@media (max-width: 420px) {
+  body:not([data-workerbee-surface="cmo"]) .wb-header { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-inline: 10px; }
+  body:not([data-workerbee-surface="cmo"]) .wb-brand { width: auto; min-width: 0; gap: 8px; }
+  body:not([data-workerbee-surface="cmo"]) .wb-brand img { flex: none; }
+  body:not([data-workerbee-surface="cmo"]) .wb-brand small { letter-spacing: .02em; }
+  body:not([data-workerbee-surface="cmo"]) .wb-header nav { min-width: 0; gap: 2px; }
+  body:not([data-workerbee-surface="cmo"]) .wb-header nav a { padding: 0 7px; white-space: nowrap; }
+}

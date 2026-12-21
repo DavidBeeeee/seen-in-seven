@@ -12,7 +12,7 @@
   <link rel="manifest" href="/workerbee.webmanifest">
   <link rel="apple-touch-icon" href="/assets/workerbee-mark.svg">
   <link rel="icon" href="/assets/workerbee-mark.svg">
-  <link rel="stylesheet" href="/css/workerbee.css?v=todo-mockup-review-1">
+  <link rel="stylesheet" href="/css/workerbee.css?v=todo-mockup-strip-1">
   <link rel="stylesheet" href="/css/workerbee-notifications.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
@@ -72,6 +72,8 @@
            no sentence under it is a number somebody has to guess the meaning
            of, so the bands it is made of are written out here. -->
       <p class="todo-count-legend" id="todo-count-legend" role="status"></p>
+      <!-- WBR-499. Mockups David has not answered yet, filled by renderMockupStrip. -->
+      <section id="mockup-strip" class="mockup-strip" aria-labelledby="mockup-strip-heading" hidden></section>
       <!-- WBR-347. David asked for this on 2026-09-15: a place to enter a new
            todo above the quadrants, one input each, so a thought can be put down
            without first deciding which heading it belongs under. What lands here
@@ -101,6 +103,6 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script type="module" src="/js/workerbee.js?v=todo-refresh-1&amp;r=mockup-review-1&amp;n=notification-dots-2"></script>
+  <script type="module" src="/js/workerbee.js?v=todo-refresh-1&amp;r=mockup-strip-1&amp;n=notification-dots-2"></script>
 </body>
 </html>
