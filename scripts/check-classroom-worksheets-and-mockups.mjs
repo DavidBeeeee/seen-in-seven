@@ -50,10 +50,10 @@ for (const fixed of ['medical regimen, lifestyle', 'This might be the best tool'
 }
 console.log('PASS migration touches seven lessons and keeps every course unpublished');
 
-// 3. The cover is a proposal; the live one is untouched until David picks.
+// 3. The cover is a proposal; David accepted it on 2026-12-20 and the course cover is made from it.
 const png = read('assets/covers/proposals/course-digital-guide-bundle-3books.png');
 assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', 'PNG header');
 assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1600, 900]);
 assert.equal(sha256(read('assets/covers/courses/digital-guide-bundle.webp')),
-  '992825f37fe21240228872ed73ce2d48630472e337c34c6b9dded499b9decd8c', 'Live bundle cover unchanged');
-console.log('PASS three-book cover proposal 1600x900, live cover unchanged');
+  'fa20a1cb137971db399be3ba0dd723d59815713f2f027b48d43b8ea4f76cebc5', 'Bundle cover is the accepted three-book art');
+console.log('PASS three-book cover proposal 1600x900, accepted art is the course cover');

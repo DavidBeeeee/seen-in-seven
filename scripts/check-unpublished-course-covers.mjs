@@ -6,7 +6,8 @@ const covers = [
   ['3-reasons-youve-failed', 563, 374, '48fffe385205f92fbed18a860f20c39bbd1991ac9c8b7fe84b2e011680f40c22'],
   ['science-based-mindset-toolkit', 563, 317, '486258b01637279cfca464d1086a77cf861acc8b2ef3415d13342a8e66ff8bb4'],
   ['content-clarity-gift-pack', 1200, 1200, '058de2f8077e9cf5293a72491775083ccbfcf043e458493548f0c37f80752960'],
-  ['digital-guide-bundle', 563, 317, '992825f37fe21240228872ed73ce2d48630472e337c34c6b9dded499b9decd8c'],
+  // Three-book cover David accepted on /todo, 2026-12-20. It replaced the four-book original.
+  ['digital-guide-bundle', 1200, 675, 'fa20a1cb137971db399be3ba0dd723d59815713f2f027b48d43b8ea4f76cebc5'],
 ];
 const read = path => readFileSync(new URL(path, import.meta.url));
 const sql = read('../supabase_migrations/2026-12-17-unpublished-course-covers.sql').toString();
@@ -35,5 +36,5 @@ for (const [slug, width, height, digest] of covers) {
     size = [1 + (bits & 0x3fff), 1 + ((bits >>> 14) & 0x3fff)];
   }
   assert.deepEqual(size, [width, height], slug);
-  console.log(`PASS ${slug} original WebP ${width}×${height}`);
+  console.log(`PASS ${slug} cover WebP ${width}×${height}`);
 }
