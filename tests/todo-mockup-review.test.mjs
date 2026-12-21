@@ -206,7 +206,7 @@ test('only open mockup cards waiting on David get the controls; other Todo cards
 });
 
 test('the page loads the new code and styles without breaking the existing refresh check', () => {
-  assert.match(html, /workerbee\.js\?v=todo-refresh-1&amp;r=mockup-strip-1/);
+  assert.match(html, /workerbee\.js\?v=todo-refresh-1&amp;r=mockup-strip-2&amp;n=notification-dots-2/);
   assert.match(html, /workerbee\.css\?v=todo-mockup-strip-1/);
   for (const selector of ['.mockup-review {', '.mockup-review-actions', '.mockup-review-status[data-verdict="rejected"]', '.queue-task-mockup']) assert.ok(css.includes(selector), selector);
   assert.ok(!/admin|proposals\/\*/.test(reviewSource.replace(/\/admin keeps|\/assets\/covers\/proposals/g, '')), 'the /todo controls do not reach into /admin');
@@ -246,6 +246,76 @@ test('a decided or closed mockup leaves the top strip; a WorkerBee note is not a
   assert.equal(stripRoot.hidden, true, 'closed');
   h.renderMockupStrip([mockupCard({ notes: [verdictNote('[mockup: accepted] quoted', { author: 'workerbee' }), verdictNote('Which book is this?')] })]);
   assert.equal(stripRoot.hidden, false, 'only David answering with a verdict decides it');
+});
+
+// WBR-554. The card stays open while the picture on it changes.
+const revisedCard = (stamp, notes = []) => mockupCard({ metadata: { ...mockupCard().metadata, mockup_updated_at: stamp }, notes });
+
+test('a verdict on an older mockup does not answer the new one: the card is back in the strip with fresh controls', async () => {
+  const h = harness();
+  for (const body of ['[mockup: accepted] Approved as shown.', '[mockup: rejected] Wrong art.', '[mockup: accepted with notes] Warmer gold.']) {
+    const item = revisedCard('2026-12-20T18:00:01Z', [verdictNote(body)]);
+    assert.equal(h.mockupDecision(item), null, body);
+    h.renderMockupStrip([item]);
+    assert.equal(stripRoot.hidden, false, body);
+    const entry = stripRoot.find(byClass('mockup-strip-item'));
+    assert.equal(entry.dataset.mockupUpdatedAt, '2026-12-20T18:00:01Z');
+    assert.equal(entry.find(byClass('mockup-review-status')).dataset.verdict, 'pending');
+    assert.equal(entry.find(byAction('accepted')).textContent, 'Accept', 'not "Accept again"');
+    for (const action of ['rejected', 'notes']) assert.ok(entry.find(byAction(action)), action);
+    assert.equal(entry.find(byClass('mockup-review-said')), undefined, 'the old words are not shown as the answer');
+  }
+
+  const item = revisedCard('2026-12-13T17:00:00Z', [verdictNote('[mockup: accepted] Approved as shown.', { created_at: '2026-12-12T09:00:00Z' })]);
+  h.renderMockupStrip([item]);
+  assert.equal(stripRoot.hidden, false);
+  await stripRoot.find(byAction('accepted')).fire('click');
+  h.renderMockupStrip([item]);
+  assert.equal(stripRoot.hidden, true, 'answering the new mockup takes it off again');
+  assert.equal(item.notes.length, 2, 'the earlier answer stays in the thread');
+});
+
+test('a verdict at or after the mockup update decides it, compared as moments rather than as text', () => {
+  const h = harness();
+  const accepted = at => verdictNote('[mockup: accepted] Approved as shown.', { created_at: at });
+  for (const [stamp, at, decided] of [
+    ['2026-12-20T18:00:00Z', '2026-12-20T18:00:00Z', true],
+    ['2026-12-20T18:00:00Z', '2026-12-20T18:00:00.468103+00:00', true],
+    ['2026-12-20T18:00:00Z', '2026-12-21T09:00:00Z', true],
+    ['2026-12-20T20:00:00-05:00', '2026-12-20T23:00:00Z', false],
+    ['2026-12-20T20:00:00+05:00', '2026-12-20T16:00:00Z', true],
+    ['2026-12-20T18:00:00Z', undefined, false]
+  ]) {
+    h.renderMockupStrip([revisedCard(stamp, [accepted(at)])]);
+    assert.equal(stripRoot.hidden, decided, `${stamp} answered ${at}`);
+  }
+  const both = revisedCard('2026-12-20T19:00:00Z', [accepted('2026-12-20T18:00:00Z'), verdictNote('[mockup: rejected] Too dark.', { created_at: '2026-12-20T20:00:00Z' })]);
+  assert.equal(h.mockupDecision(both).verdict, 'rejected');
+});
+
+test('a missing or unreadable update time keeps the old rule: the latest verdict stands', () => {
+  const h = harness();
+  const notes = [verdictNote('[mockup: accepted] Approved as shown.', { created_at: '2026-12-20T20:00:00Z' }), verdictNote('[mockup: rejected] Wrong art.', { created_at: '2026-12-20T18:00:00Z' })];
+  for (const stamp of [undefined, null, '', 'not a date']) {
+    const item = revisedCard(stamp, notes);
+    assert.equal(h.mockupDecision(item).verdict, 'accepted', String(stamp));
+    h.renderMockupStrip([item]);
+    assert.equal(stripRoot.hidden, true, String(stamp));
+    h.renderMockupStrip([revisedCard(stamp)]);
+    assert.equal(stripRoot.hidden, false, String(stamp));
+    assert.equal('mockupUpdatedAt' in stripRoot.find(byClass('mockup-strip-item')).dataset, false, 'no attribute without a real time');
+  }
+});
+
+test('a note from anyone but David never answers a revised mockup, however new it is', () => {
+  const h = harness();
+  const late = { created_at: '2026-12-21T12:00:00Z' };
+  h.renderMockupStrip([revisedCard('2026-12-20T18:00:00Z', [
+    verdictNote('[mockup: accepted] Approved as shown.', { author: 'workerbee', ...late }),
+    verdictNote('[mockup: accepted] Approved as shown.', { author: 'muse', ...late }),
+    verdictNote('Which book is this?', late)
+  ])]);
+  assert.equal(stripRoot.hidden, false);
 });
 
 test('the strip sits above the capture box and the quadrants, and is cleared on the Clients tab', () => {
