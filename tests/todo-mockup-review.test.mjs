@@ -58,7 +58,8 @@ class FakeNode {
   all(predicate) { const out = []; const walk = n => { for (const c of n.children) { if (predicate(c)) out.push(c); walk(c); } }; walk(this); return out; }
   find(predicate) { return this.all(predicate)[0]; }
 }
-const fakeDocument = { createElement: tag => new FakeNode(tag) };
+const stripRoot = new FakeNode('section');
+const fakeDocument = { createElement: tag => new FakeNode(tag), getElementById: id => (id === 'mockup-strip' ? stripRoot : null) };
 const byClass = name => node => node.className.split(' ').includes(name);
 const byAction = action => node => node.dataset.mockupAction === action;
 
@@ -88,7 +89,7 @@ function harness({ failWith } = {}) {
     itemThread: (item, target) => { const n = new FakeNode('div'); n.className = 'task-thread'; n.dataset.target = JSON.stringify(target); return n; }
   };
   const names = Object.keys(deps);
-  const exported = new Function(...names, `${reviewSource}\n${boardRowSource}\nreturn { isMockupReview, mockupVerdictNote, mockupDecision, mockupReviewBlock, boardRow };`)(...names.map(n => deps[n]));
+  const exported = new Function(...names, `${reviewSource}\n${boardRowSource}\nreturn { isMockupReview, mockupVerdictNote, mockupDecision, mockupReviewBlock, renderMockupStrip, boardRow };`)(...names.map(n => deps[n]));
   return { ...exported, calls, toasts, state, renders: () => renders };
 }
 
@@ -205,8 +206,65 @@ test('only open mockup cards waiting on David get the controls; other Todo cards
 });
 
 test('the page loads the new code and styles without breaking the existing refresh check', () => {
-  assert.match(html, /workerbee\.js\?v=todo-refresh-1&amp;r=mockup-review-1/);
-  assert.match(html, /workerbee\.css\?v=todo-mockup-review-1/);
+  assert.match(html, /workerbee\.js\?v=todo-refresh-1&amp;r=mockup-strip-1/);
+  assert.match(html, /workerbee\.css\?v=todo-mockup-strip-1/);
   for (const selector of ['.mockup-review {', '.mockup-review-actions', '.mockup-review-status[data-verdict="rejected"]', '.queue-task-mockup']) assert.ok(css.includes(selector), selector);
   assert.ok(!/admin|proposals\/\*/.test(reviewSource.replace(/\/admin keeps|\/assets\/covers\/proposals/g, '')), 'the /todo controls do not reach into /admin');
+});
+
+const verdictNote = (body, extra = {}) => ({ id: 'n1', author: 'david', body, created_at: '2026-12-20T18:00:00Z', ...extra });
+
+test('an undecided mockup shows in the top strip with its picture, its ask and working answers', async () => {
+  const h = harness();
+  const item = mockupCard({ metadata: { ...mockupCard().metadata, roadmap_item_id: 'WBR-499' } });
+  const plain = { id: 'upd-2', title: 'Send Scott the email cleanup', status: 'active', metadata: { needs_from_david: 'Opt-out list' }, notes: [] };
+  h.renderMockupStrip([plain, item]);
+  assert.equal(stripRoot.hidden, false);
+  assert.equal(stripRoot.children[0].textContent, 'Mockups waiting for your yes');
+  assert.equal(stripRoot.all(byClass('mockup-strip-item')).length, 1, 'only the mockup is listed');
+  assert.match(stripRoot.textContent, /WBR-499 · Approve the 3D cover mockup/);
+  assert.equal(stripRoot.find(byClass('mockup-strip-ask')).textContent, 'Accept or reject the mockup');
+  assert.equal(stripRoot.find(byClass('mockup-review-image')).href, '/assets/covers/proposals/5e-framework.png');
+  for (const action of ['accepted', 'rejected', 'notes']) assert.ok(stripRoot.find(byAction(action)), action);
+  assert.equal(stripRoot.all(node => node.tagName === 'DETAILS').length, 0, 'nothing in the strip is collapsed');
+  assert.ok(h.boardRow(item).find(byClass('mockup-review')), 'the quadrant card keeps its own controls');
+
+  await stripRoot.find(byAction('accepted')).fire('click');
+  assert.deepEqual(h.calls, [{ action: 'create_item_note', payload: { update_id: 'upd-1', body: '[mockup: accepted] Approved as shown.' } }]);
+  h.renderMockupStrip([plain, item]);
+  assert.equal(stripRoot.hidden, true, 'answering it takes it off the strip');
+});
+
+test('a decided or closed mockup leaves the top strip; a WorkerBee note is not an answer', () => {
+  const h = harness();
+  for (const body of ['[mockup: accepted] Approved as shown.', '[mockup: rejected] Wrong art.', '[mockup: accepted with notes] Warmer gold.']) {
+    h.renderMockupStrip([mockupCard({ notes: [verdictNote(body)] })]);
+    assert.equal(stripRoot.hidden, true, body);
+    assert.equal(stripRoot.children.length, 0, body);
+  }
+  h.renderMockupStrip([mockupCard({ status: 'completed' })]);
+  assert.equal(stripRoot.hidden, true, 'closed');
+  h.renderMockupStrip([mockupCard({ notes: [verdictNote('[mockup: accepted] quoted', { author: 'workerbee' }), verdictNote('Which book is this?')] })]);
+  assert.equal(stripRoot.hidden, false, 'only David answering with a verdict decides it');
+});
+
+test('the strip sits above the capture box and the quadrants, and is cleared on the Clients tab', () => {
+  const at = html.indexOf('id="mockup-strip"');
+  assert.ok(at > 0 && at < html.indexOf('class="capture-strip"') && at < html.indexOf('id="todo-board"'));
+  const render = slice('function renderTodo() {', '\nfunction clientPlan(');
+  assert.match(render, /if \(isClients\) \{\s*renderMockupStrip\(\[\]\);/);
+  assert.match(render, /renderMockupStrip\(liveBoard\.filter\(boardCardMatches\)\s*\.filter\([^\n]*=== todoOwner\)\);/);
+});
+
+test('the bundle description migration changes one word on the unpublished bundle and publishes nothing', () => {
+  const sql = fs.readFileSync(new URL('../supabase_migrations/2026-12-20-dgb-course-description-document.sql', import.meta.url), 'utf8').replace(/^--.*$/gm, '').trim();
+  const before = 'Three digital guides: IDKWTF I am Doing, Mastermind Action Guide, and Ultimate Goal Setting Workbook.';
+  const [set, where] = sql.split(/\nwhere /);
+  assert.equal(sql.split(';').filter(part => part.trim()).length, 1, 'one statement');
+  assert.match(set, /^update public\.solution_vault_courses\nset description = /);
+  assert.ok(set.includes(`'${before.replace('Action Guide', 'Action Document')}'`));
+  assert.doesNotMatch(set, /status/);
+  assert.match(where, /slug = 'digital-guide-bundle'\s+and status = 'unpublished'\s+and description = '/);
+  assert.ok(where.includes(`'${before}'`));
+  assert.doesNotMatch(sql, /'published'|delete|insert|drop/i);
 });

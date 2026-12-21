@@ -2432,6 +2432,7 @@ function renderTodo() {
     clientPicker.value = previous;
   }
   if (isClients) {
+    renderMockupStrip([]);
     const activeClients = state.clients.filter(client => !client.archived_at);
     el('clients-task-count').textContent = String(activeClients.length);
     document.querySelectorAll('[data-todo-owner]').forEach(button => {
@@ -2600,6 +2601,8 @@ function renderTodo() {
   if (standingItems.length) root.append(standingPanel(standingItems));
   const doneStrip = doneThisWeekStrip(todoOwner);
   if (doneStrip) root.prepend(doneStrip);
+  renderMockupStrip(liveBoard.filter(boardCardMatches)
+    .filter(item => (item.metadata?.owner === 'david' ? 'david' : 'workerbee') === todoOwner));
   renderCaptures();
   renderTodoSearchCount(counts);
   notifier.refresh();
@@ -3500,6 +3503,44 @@ function mockupReviewBlock(item, target) {
 
   paint();
   return block;
+}
+
+// WBR-499. A mockup waiting on David sat inside a collapsed group in a
+// quadrant, so he had to know it was there to find it. This strip lists every
+// undecided one at the top of the page, always open, with the same three
+// answers. It repeats the card rather than moving it: the quadrant card keeps
+// its thread and the counts do not change. Any answer takes it off the strip.
+function mockupsAwaitingAnswer(items) {
+  return items.filter(item => isMockupReview(item) && !mockupDecision(item));
+}
+
+function renderMockupStrip(items) {
+  const root = document.getElementById('mockup-strip');
+  if (!root) return;
+  const waiting = mockupsAwaitingAnswer(items);
+  root.replaceChildren();
+  root.hidden = !waiting.length;
+  if (!waiting.length) return;
+  const heading = document.createElement('h2');
+  heading.id = 'mockup-strip-heading';
+  heading.textContent = 'Mockups waiting for your yes';
+  root.append(heading);
+  waiting.forEach(item => {
+    const entry = document.createElement('article');
+    entry.className = 'mockup-strip-item';
+    const title = document.createElement('h3');
+    const ref = item.metadata?.roadmap_item_id || item.metadata?.queue_item_id || '';
+    title.textContent = `${ref ? `${ref} · ` : ''}${item.title}`;
+    entry.append(title);
+    if (item.metadata?.needs_from_david) {
+      const ask = document.createElement('p');
+      ask.className = 'mockup-strip-ask';
+      ask.textContent = item.metadata.needs_from_david;
+      entry.append(ask);
+    }
+    entry.append(mockupReviewBlock(item, { update_id: item.id }));
+    root.append(entry);
+  });
 }
 // WBR-533 mockup review: end
 
