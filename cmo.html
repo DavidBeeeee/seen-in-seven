@@ -29,7 +29,7 @@
     <section class="auth-card" id="cmo-auth-card">
       <p class="eyebrow">Employee Dashboard</p>
       <h1>Sign in to open the Employee Dashboard.</h1>
-      <p>Edit the AI employee open items and read the Momentum 300 scores.</p>
+      <p>Muse, Duet and David sign in here to edit the AI employee open items and read the Momentum 300 scores.</p>
       <form id="cmo-auth-form">
         <label for="cmo-auth-email">Email</label>
         <input id="cmo-auth-email" type="email" autocomplete="email" required>
@@ -65,7 +65,8 @@
         <div class="cmo-desk-head">
           <div>
             <p class="eyebrow">AI Employee Framework</p>
-            <h1 id="cmo-desk-heading">Open items and roster</h1>
+            <h1 id="cmo-desk-heading">Open items by AI employee</h1>
+            <p class="cmo-team-viewer" id="cmo-team-viewer"></p>
             <p class="cmo-desk-timestamps" id="cmo-desk-timestamps"></p>
             <p class="cmo-edit-note" id="cmo-edit-note"></p>
             <p class="cmo-save-status" id="cmo-save-status" role="status" aria-live="polite"></p>
@@ -77,8 +78,8 @@
         </div>
 
         <div class="cmo-desk-alert" id="cmo-desk-error" role="alert" hidden></div>
-        <div class="cmo-roster" id="cmo-roster" role="tablist" aria-label="AI employee roster"></div>
-        <div class="cmo-employee-meta" id="cmo-employee-meta"></div>
+        <div class="cmo-roster" id="cmo-roster" role="tablist" aria-label="Employee Dashboard agents"></div>
+        <div class="cmo-employee-meta" id="cmo-employee-meta" role="tabpanel" aria-live="polite"></div>
 
         <div class="cmo-desk-columns" id="cmo-desk-columns">
           <section class="cmo-desk-column" id="cmo-col-supervisor" aria-labelledby="cmo-col-supervisor-title">
@@ -138,6 +139,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/cmo.js?v=employee-dashboard-1"></script>
+  <script type="module" src="/js/cmo.js?v=employee-dashboard-2"></script>
 </body>
 </html>

@@ -10,13 +10,62 @@ let payload = null;
 let lastGoodDesk = null;
 let lastDeskRefreshAt = null;
 let deskRefreshError = null;
-let selectedEmployeeId = null;
+// WBR-550. The Team Desk remembers which agent you were looking at across
+// refreshes and reloads: ?agent= in the address wins, then this browser's
+// last choice, then the signed-in agent's own seat, then the first seat.
+const AGENT_STORAGE_KEY = 'workerbee_team_desk_agent';
+const AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+let selectedEmployeeId = readStoredAgent();
 let selectedApp = null;
 let selectedList = 'all';
 let selectedScore = 'all';
 let searchText = '';
 let lastSaveMessage = '';
 let openEditor = null;
+
+function readStoredAgent() {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('agent');
+    if (fromUrl && AGENT_ID_PATTERN.test(fromUrl)) return fromUrl;
+    const stored = window.localStorage?.getItem(AGENT_STORAGE_KEY);
+    return stored && AGENT_ID_PATTERN.test(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberAgent(agentId) {
+  if (!agentId || !AGENT_ID_PATTERN.test(agentId)) return;
+  try {
+    window.localStorage?.setItem(AGENT_STORAGE_KEY, agentId);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('agent') !== agentId) {
+      url.searchParams.set('agent', agentId);
+      window.history?.replaceState(window.history.state, '', url);
+    }
+  } catch {
+    // Ignore storage or history restrictions; the choice still holds for this visit.
+  }
+}
+
+// The seats to show. Uses the server's Team Desk list when present, and
+// falls back to the plain roster for an older API response.
+function teamSeats(roster) {
+  const agents = Array.isArray(payload?.teamDesk?.agents) ? payload.teamDesk.agents : null;
+  if (agents && agents.length) {
+    return agents.map((agent) => ({
+      ...agent,
+      onRoster: roster.some((entry) => entry.id === agent.id),
+    }));
+  }
+  return roster.map((entry) => ({ id: entry.id, name: entry.name, title: entry.role, reserved: false, onRoster: true }));
+}
+
+function viewerCanEdit(agentId) {
+  const viewer = payload?.teamDesk?.viewer;
+  if (!viewer) return true;
+  return Array.isArray(viewer.canEditAgents) && viewer.canEditAgents.includes(agentId);
+}
 
 function cacheKey(userId) {
   return userId ? `workerbee_cmo_desk:${userId}` : '';
@@ -97,6 +146,7 @@ function canEditDesk() {
     && payload?.cmoEdits?.status === 'ready'
     && payload?.employeeDesk?.status === 'ready'
     && !deskRefreshError
+    && viewerCanEdit(selectedEmployeeId)
   );
 }
 
@@ -486,30 +536,76 @@ function renderEmployeeDesk() {
   ].filter(Boolean).join(' · ');
 
   const roster = activeDesk.roster;
+  const seats = teamSeats(roster);
+  const viewer = payload?.teamDesk?.viewer || null;
   if (!selectedEmployeeId || !roster.some((entry) => entry.id === selectedEmployeeId)) {
-    selectedEmployeeId = roster[0].id;
+    const ownSeat = viewer?.agentId && roster.some((entry) => entry.id === viewer.agentId) ? viewer.agentId : null;
+    selectedEmployeeId = ownSeat || roster[0].id;
   }
   const current = roster.find((entry) => entry.id === selectedEmployeeId) || roster[0];
+  rememberAgent(current.id);
 
-  for (const emp of roster) {
+  const viewerLine = el('cmo-team-viewer');
+  if (viewerLine) {
+    const own = viewer?.agentId ? seats.find((seat) => seat.id === viewer.agentId) : null;
+    viewerLine.textContent = viewer?.isAdmin
+      ? 'Signed in as David. You can work every desk.'
+      : own
+        ? `Signed in as ${own.name}${own.title ? ` (${own.title})` : ''}. You can edit your own desk and read the rest of the team.`
+        : '';
+  }
+
+  const tabButtons = [];
+  for (const seat of seats) {
+    const emp = roster.find((entry) => entry.id === seat.id) || null;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'cmo-roster-card' + (emp.id === current.id ? ' active' : '');
+    btn.id = `cmo-agent-tab-${seat.id}`;
+    const isActive = Boolean(emp && emp.id === current.id);
+    btn.className = 'cmo-roster-card' + (isActive ? ' active' : '') + (emp ? '' : ' is-reserved');
     btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', String(emp.id === current.id));
+    btn.setAttribute('aria-selected', String(isActive));
+    btn.setAttribute('aria-controls', 'cmo-employee-meta');
+    btn.tabIndex = isActive ? 0 : -1;
+    btn.dataset.agent = seat.id;
 
     const name = document.createElement('strong');
-    name.textContent = `${emp.name} (${emp.role})`;
+    name.textContent = `${seat.name}${seat.title ? ` (${seat.title})` : ''}`;
     const counts = document.createElement('small');
-    const c = emp.counts || {};
-    counts.textContent = `Supervisor: ${c.waitingOnSupervisor ?? 0} · ${emp.name}: ${c.waitingOnEmployee ?? 0} · SOP ${emp.sop?.version || 'unversioned'}`;
+    if (emp) {
+      const c = emp.counts || {};
+      counts.textContent = `Supervisor: ${c.waitingOnSupervisor ?? 0} · ${emp.name}: ${c.waitingOnEmployee ?? 0} · SOP ${emp.sop?.version || 'unversioned'}`;
+    } else {
+      // A seat with no published desk yet: no account, no items, nothing to click into.
+      btn.disabled = true;
+      btn.setAttribute('aria-disabled', 'true');
+      counts.textContent = seat.reserved ? 'Reserved seat. Not hired yet.' : 'Not on the desk yet.';
+    }
     btn.append(name, counts);
-    btn.addEventListener('click', () => {
-      selectedEmployeeId = emp.id;
-      renderEmployeeDesk();
-    });
+    if (emp) {
+      btn.addEventListener('click', () => {
+        selectedEmployeeId = emp.id;
+        openEditor = null;
+        renderEmployeeDesk();
+        el(`cmo-agent-tab-${emp.id}`)?.focus();
+      });
+      tabButtons.push(btn);
+    }
     rosterEl.append(btn);
   }
+  // Arrow keys move between the agents who have a desk (WAI-ARIA tabs pattern).
+  rosterEl.onkeydown = (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || !tabButtons.length) return;
+    const index = tabButtons.findIndex((btn) => btn.dataset.agent === current.id);
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabButtons.length;
+    if (event.key === 'ArrowLeft') next = (index - 1 + tabButtons.length) % tabButtons.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = tabButtons.length - 1;
+    event.preventDefault();
+    tabButtons[next].click();
+  };
+  metaEl.setAttribute('aria-labelledby', `cmo-agent-tab-${current.id}`);
 
   const metaGrid = document.createElement('div');
   metaGrid.className = 'cmo-meta-grid';
@@ -535,6 +631,10 @@ function renderEmployeeDesk() {
       `${current.name}: ${current.role}`,
       `Supervisor: ${current.supervisor || 'WorkerBee'}`,
       `Last check: ${formatStamp(current.lastCheck?.at)}`,
+    ]),
+    makeMetaBlock('Model and Capabilities', [
+      `Model: ${current.model || 'Not published'}`,
+      (current.capabilities || []).length ? `Can do: ${current.capabilities.join(', ')}` : 'Capabilities: not published yet',
     ]),
     makeMetaBlock('SOP and Acknowledgement', [
       `Version: ${current.sop?.version || 'Unknown'}`,
@@ -603,7 +703,9 @@ function renderEmployeeDesk() {
   if (editNote) {
     editNote.textContent = canEditDesk()
       ? 'You can edit these desk items, add items and add pass notes. Momentum 300 scores stay read-only.'
-      : (payload?.cmoEdits?.error || 'Desk editing is paused until the desk source refreshes.');
+      : (payload?.cmoEdits?.status === 'ready' && payload?.employeeDesk?.status === 'ready' && !deskRefreshError && !viewerCanEdit(selectedEmployeeId))
+        ? `This is ${current.name}'s desk. You can read it; only ${current.name} or David can change it.`
+        : (payload?.cmoEdits?.error || 'Desk editing is paused until the desk source refreshes.');
   }
   setSaveStatus(lastSaveMessage, lastSaveMessage.startsWith('Not saved') ? 'error' : lastSaveMessage ? 'ok' : '');
 
