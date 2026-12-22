@@ -878,6 +878,15 @@ body[data-workerbee-surface="cmo"] .done-filters input { max-width: 100%; min-wi
 .mockup-strip-item h3 { margin: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .mockup-strip-ask { margin: 4px 0 0; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
 
+/* WBR-556. Five links: a label never breaks in two, a full row wraps, and the
+   links take their own row until the header is wide enough for one line. */
+body:not([data-workerbee-surface="cmo"]) .wb-header nav { flex-wrap: wrap; }
+body:not([data-workerbee-surface="cmo"]) .wb-header nav a { white-space: nowrap; }
+@media (min-width: 721px) and (max-width: 1100px) {
+  body:not([data-workerbee-surface="cmo"]) .wb-header { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
+  body:not([data-workerbee-surface="cmo"]) .wb-header nav { grid-column: 1 / -1; grid-row: 2; }
+}
+
 /* WBR-499. The brand would not shrink and pushed Sign out off a phone screen.
    The Employee Dashboard already sizes its own header, so it is left out. */
 @media (max-width: 420px) {

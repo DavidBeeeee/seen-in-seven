@@ -56,3 +56,34 @@ test('a failed refresh says so, keeps the page, and can be tried again', async (
   assert.equal(seen.icons, 0);
   assert.deepEqual([button.disabled, button.textContent], [false, 'Refresh']);
 });
+
+// WBR-556. The Employee Dashboard link sits right after Todo on the four private pages.
+const privatePages = ['dashboard', 'todo', 'analytics', 'momentum300'];
+
+for (const page of privatePages) {
+  test(`${page}.html links to the Employee Dashboard straight after Todo`, () => {
+    const markup = read(`${page}.html`);
+    const nav = markup.match(/<nav aria-label="WorkerBee pages">([\s\S]*?)<\/nav>/)[1];
+    const links = [...nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(link => [link[1], link[2]]);
+    assert.deepEqual(links, [
+      ['/dashboard', 'Dashboard'],
+      ['/todo', 'Todo'],
+      ['/employee-dashboard', 'Employee Dashboard'],
+      ['/analytics', 'Analytics'],
+      ['/momentum300', 'Momentum 300'],
+    ]);
+    assert.equal(nav.match(/<a class="active" href="([^"]+)"/)[1], `/${page}`);
+    // Todo keeps its earlier key, which its own test pins, and adds this one after it.
+    const version = page === 'todo' ? 'v=todo-mockup-strip-1&amp;h=header-fit-2' : 'v=header-fit-2';
+    assert.ok(markup.includes(`href="/css/workerbee.css?${version}"`));
+  });
+}
+
+test('the Employee Dashboard page itself still carries no link to the private pages', () => {
+  assert.doesNotMatch(read('cmo.html'), /href="\/(?:dashboard|todo|analytics|momentum300)(?:\.html)?(?:[/?#][^"]*)?"/);
+});
+
+test('five links wrap instead of running off the side, and leave the Employee Dashboard header alone', () => {
+  assert.match(css, /body:not\(\[data-workerbee-surface="cmo"\]\) \.wb-header nav \{ flex-wrap: wrap; \}/);
+  assert.match(css, /body:not\(\[data-workerbee-surface="cmo"\]\) \.wb-header nav a \{ white-space: nowrap; \}/);
+});
