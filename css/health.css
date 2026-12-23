@@ -156,6 +156,31 @@ body[data-kind="bp"] #value, body[data-kind="steps"] #value { font-size: 40px; }
 .mark[data-state="above"] .mark-state, .mark[data-state="below"] .mark-state { color: rgb(var(--c)); font-weight: 600; }
 .mark[data-state="learning"] .mark-state, .mark[data-state="waiting"] .mark-state { color: var(--soft); }
 
+/* Sleep (WBR-555): its own night-blue whatever measure is chosen */
+.sleep { --s: 132 150 255; --deep: 92 108 235; --light: 150 170 255; --rem: 214 150 255; --awake: 246 196 83; }
+.sleep .eyebrow { color: rgb(var(--s)); }
+.sleep-line { margin-top: 14px; font-size: clamp(17px, 1.8vw, 20px); }
+.sleep-line b { font-size: clamp(28px, 3.4vw, 40px); font-weight: 300; letter-spacing: -.02em; }
+.hypno { display: block; width: 100%; height: 96px; margin-top: 16px; border-radius: 14px; background: var(--faint); }
+.hypno-times { display: flex; justify-content: space-between; color: var(--soft); font-size: 13px; margin-top: 6px; }
+.stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; padding: 0; list-style: none; }
+.stages li { padding: 12px 14px; border-radius: 16px; background: var(--faint); min-width: 0; }
+.stages li span { display: flex; align-items: center; gap: 7px; color: var(--soft); font-size: 14px; }
+.stages li span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: rgb(var(--c)); flex: none; }
+.stages li b { display: block; font-size: 22px; font-weight: 300; letter-spacing: -.02em; }
+.stages li small { color: var(--soft); font-size: 13px; }
+.sleep-sub { margin-top: 22px; font-size: 16px; font-weight: 500; }
+.nights { display: block; width: 100%; height: 140px; margin-top: 10px; }
+.sleep-fine { padding-bottom: 0; margin-top: 10px; }
+.sleep[data-empty] .hypno, .sleep[data-empty] .hypno-times, .sleep[data-empty] .stages,
+.sleep[data-empty] .sleep-sub, .sleep[data-empty] .nights { display: none; }
+@media (prefers-color-scheme: light) {
+  .sleep { --s: 52 70 196; --deep: 44 58 170; --light: 110 130 230; --rem: 140 70 196; --awake: 160 110 8; }
+}
+@media (max-width: 600px) {
+  .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Over time */
 .trend { margin-top: clamp(28px, 5vw, 56px); padding: clamp(20px, 3vw, 34px); border-radius: 28px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .trend-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

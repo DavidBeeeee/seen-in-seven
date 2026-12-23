@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend } from '../js/health-history.js';
+import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS } from '../js/health-history.js';
+import { cleanRingReadings } from '../api/workerbee.js';
 import workerbee from '../api/workerbee.js';
 
 test('shapes existing ring rows without dropping zero or pressure pairs', () => {
@@ -30,7 +31,7 @@ test('reads only the existing authenticated endpoints; denial and malformed payl
   };
   await assert.rejects(fetchHistory('',null,fake),{status:401});
   assert.equal(hits.length,0);
-  assert.deepEqual(await fetchHistory('fixture',null,fake),{rows:[],latest:[],limited:false,snapshot:{}});
+  assert.deepEqual(await fetchHistory('fixture',null,fake),{rows:[],latest:[],limited:false,snapshot:{},sleep:[]});
   assert.deepEqual(hits.map(x=>x.url),['/api/workerbee?view=ring-history&days=3650','/api/workerbee?view=ring']);
   for(const hit of hits) assert.deepEqual(hit.options,{method:'GET',cache:'no-store',signal:null,headers:{Authorization:'Bearer fixture'}});
   await assert.rejects(fetchHistory('other',null,async()=>new Response('{}',{status:403})),{status:403});
@@ -110,4 +111,92 @@ test('a window claims a change only when the window before it has enough days', 
   assert.equal(windowTrend(steps, 'steps', 7, NOW).avg, 5000);
   const bp = day(0, [110, 120], 'bp').map((row, i) => ({ ...row, dia: 70 + i * 10 }));
   assert.equal(windowTrend(bp, 'bp', 7, NOW).dia, 75);
+});
+
+/* ---- Sleep (WBR-555). Synthetic fixtures only: no real sleep values. ---- */
+const H = 3600;
+const local = (day, hour, minute = 0) => new Date(2026, 0, day, hour, minute).getTime() / 1000;
+const stretch = (from, to, dia) => ({ kind: 'sleep', t: from, value: to, dia });
+
+test('sleep stretches are kept only when well formed, and duplicates collapse', () => {
+  const got = sleepStretches([
+    stretch(local(10, 23), local(11, 0), 1), stretch(local(10, 23), local(11, 0), 1),
+    stretch(local(11, 1), local(11, 0), 2),           // ends before it starts
+    stretch(local(11, 1), local(11, 2), 9),           // unknown stage
+    stretch(local(11, 1), local(12, 2), 2),           // longer than any real stretch
+    { kind: 'hr', t: local(11, 1), value: 60 }, null
+  ]);
+  assert.deepEqual(got, [{ start: local(10, 23), end: local(11, 0), stage: 'deep' }]);
+});
+
+test('one night groups across midnight with stage totals; a long break or an afternoon starts another', () => {
+  const nights = sleepNights(sleepStretches([
+    stretch(local(10, 22, 30), local(10, 23, 30), 2),   // light 1h
+    stretch(local(10, 23, 30), local(11, 1), 1),        // deep 1.5h, crosses midnight
+    stretch(local(11, 1), local(11, 1, 20), 3),         // awake 20m
+    stretch(local(11, 1, 20), local(11, 3), 4),         // rem 1h40
+    stretch(local(11, 4), local(11, 6), 2),             // back to sleep after 1h: same night
+    stretch(local(11, 23), local(12, 6), 2)             // next night
+  ]));
+  assert.equal(nights.length, 2);
+  const [first, second] = nights;
+  assert.equal(first.night, local(10, 0));
+  assert.equal(first.start, local(10, 22, 30));
+  assert.equal(first.end, local(11, 6));
+  assert.deepEqual(first.stages, { deep: 1.5 * H, light: 3 * H, rem: (100 / 60) * H, awake: (20 / 60) * H });
+  assert.equal(first.asleep, 1.5 * H + 3 * H + (100 / 60) * H);
+  assert.equal(Math.round(first.restorative * 1000), Math.round(((1.5 + 100 / 60) / (4.5 + 100 / 60)) * 1000));
+  assert.equal(first.parts.length, 5);
+  assert.equal(second.night, local(11, 0));
+  assert.equal(duration(first.asleep), '6h 10m');
+  assert.equal(duration(25 * 60), '25m');
+});
+
+test('no sleep and only-awake nights are honest empties, not zeros dressed as results', () => {
+  assert.deepEqual(sleepNights([]), []);
+  const awake = sleepNights(sleepStretches([stretch(local(10, 23), local(11, 0), 3)]));
+  assert.equal(awake[0].asleep, 0);
+  assert.equal(awake[0].restorative, null);
+  const now = local(14, 12);
+  assert.deepEqual(usualSleep([], now), { state: 'learning', nights: 0, low: null, high: null });
+});
+
+const nightOf = (day, hours) => sleepNights(sleepStretches([stretch(local(day, 23), local(day, 23) + hours * H, 2)]))[0];
+
+test('his usual is the middle of his own recent nights, never counting the latest, and waits for enough', () => {
+  const now = local(20, 12);
+  const few = [nightOf(15, 6), nightOf(16, 7), nightOf(19, 8)];
+  assert.equal(usualSleep(few, now).state, 'learning');
+  assert.equal(usualSleep(few, now).nights, ENOUGH_NIGHTS - 1);
+  const more = [nightOf(14, 5), nightOf(15, 6), nightOf(16, 7), nightOf(17, 8), nightOf(18, 9), nightOf(19, 1)];
+  assert.deepEqual(usualSleep(more, now), { state: 'ready', nights: 5, low: 6 * H, high: 8 * H });
+});
+
+test('next-day pairing uses only the waking day, needs enough mornings, and compares longer with shorter', () => {
+  const now = local(28, 23);
+  const nights = [5, 9, 5, 9, 5, 9].map((h, i) => nightOf(20 + i, h));
+  const morning = (night, hr, hrv, n = 3) => Array.from({ length: n }, (_, k) => [
+    { kind: 'hr', t: night.end + (k + 1) * H, value: hr }, { kind: 'hrv', t: night.end + (k + 1) * H + 60, value: hrv }
+  ]).flat();
+  // Readings before waking, or the day after the waking day, never count.
+  const noise = nights.flatMap(n => [{ kind: 'hr', t: n.end - 60, value: 200 }, { kind: 'hr', t: (d => (d.setHours(24, 1, 0, 0), d.getTime() / 1000))(new Date(n.end * 1000)), value: 200 }]);
+  const rows = [...noise, ...nights.flatMap(n => morning(n, n.asleep > 7 * H ? 60 : 70, n.asleep > 7 * H ? 50 : 40))];
+  const ready = nextDayPairing(nights, rows, now);
+  assert.equal(ready.state, 'ready');
+  assert.equal(ready.paired, 6);
+  assert.deepEqual(ready.hr, { longer: 60, shorter: 70 });
+  assert.deepEqual(ready.hrv, { longer: 50, shorter: 40 });
+  // Too few readings in a morning is not a morning; too few mornings is still learning.
+  const sparse = [...noise, ...nights.slice(0, 4).flatMap(n => morning(n, 65, 45)), ...morning(nights[4], 65, 45, 2)];
+  assert.deepEqual(nextDayPairing(nights, sparse, now), { state: 'learning', paired: 4, needed: 6 });
+  assert.equal(nextDayPairing([], rows, now).state, 'learning');
+});
+
+test('the history endpoint keeps a well formed sleep stretch and drops a malformed one', () => {
+  const t = Date.now() / 1000 - 8 * H;
+  assert.deepEqual(cleanRingReadings([
+    { kind: 'sleep', t, value: t + H, dia: 1 }, { kind: 'sleep', t, value: t - 1, dia: 1 },
+    { kind: 'sleep', t, value: t + H, dia: 7 }, { kind: 'sleep', t, value: t + 13 * H, dia: 2 },
+    { kind: 'sleep', t, value: t + H, dia: 4, extra: 'x' }
+  ]), [{ kind: 'sleep', t, value: t + H, dia: 1 }, { kind: 'sleep', t, value: t + H, dia: 4 }]);
 });
