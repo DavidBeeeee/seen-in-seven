@@ -821,7 +821,35 @@ function start() {
     drawLog();
   }
 
-  // One tile per stat: its latest reading, and the switch that shows it below.
+  // One stat over the chosen range: the average for its square, the lows and
+  // highs for its lane. The ring panel has the latest reading.
+  const SPAN = { 1: 'day', 7: 'week', 30: 'month', 90: '3 months' };
+  function summary(of, now) {
+    const sleeping = of === 'sleep';
+    const rows = sleeping ? sleepRows(sleepWindow(nights, days, now)) : rowsFor(of, days, now);
+    if (!rows.length) return { rows, value: '–', unit: '', note: 'No readings', range: '–', about: `Nothing in the past ${SPAN[days]}` };
+    const stats = measureStats(rows), lows = measureStats(rows, 'dia');
+    const show = v => (sleeping ? duration(v * 3600) : fmt(v, of));
+    const out = { rows, stats, lows, value: show(stats.avg) + (lows ? '/' + fmt(lows.avg, of) : ''), unit: sleeping ? '' : shortUnit(of) };
+    if (of === 'steps' && days === 1) {
+      // Steps count up through the day, so within one day only the count itself means anything.
+      const last = rows.at(-1);
+      const by = 'by ' + clock.format(new Date(last.t * 1000));
+      return { ...out, value: fmt(last.value, of), note: by, range: fmt(last.value, of), about: 'Counted ' + by };
+    }
+    const trend = sleeping ? sleepTrend(nights, days, now) : windowTrend(all, of, days, now);
+    out.note = 'average';
+    if (trend && trend.change !== null) {
+      const by = show(Math.abs(trend.change));
+      out.note = by === '0' || by === '0m' ? 'no change' : (trend.change > 0 ? 'up ' : 'down ') + by;
+    }
+    const one = rows.length === 1;
+    out.range = one ? withUnit(stats.min, of) : sleeping ? `${show(stats.min)} to ${show(stats.max)}` : `${fmt(stats.min, of)} to ${withUnit(stats.max, of)}`;
+    out.about = one ? (sleeping ? 'One night' : 'One reading') : of === 'bp' ? 'Top number, low to high' : of === 'steps' ? 'Lowest to best day' : sleeping ? 'Shortest to longest' : 'Low to high';
+    return out;
+  }
+
+  // One square per stat: its average over the chosen range, and the switch that shows it below.
   function drawPicks(now) {
     const holder = $('picks');
     if (!holder.children.length) {
@@ -839,33 +867,15 @@ function start() {
       const on = of === 'all' ? !picked.length : picked.includes(of);
       tile.setAttribute('aria-pressed', String(on));
       if (of !== 'all') tile.style.setProperty('--c', tone(of).join(' '));
-      let value = '–', unit = '', when = 'No readings';
-      if (of === 'all') { value = String(PICKS.length); unit = 'stats'; when = 'Compare all'; }
-      else if (of === 'sleep') {
-        const night = nights.at(-1);
-        if (night) { value = duration(night.asleep); when = nightName(night); }
-      } else if (of === 'steps') {
-        const walked = stepsToday();
-        when = 'None yet today';
-        if (walked) {
-          value = fmt(walked.steps, of);
-          when = 'Today' + (Number.isFinite(walked.distance) ? ', ' + number.format(walked.distance / 1609.34) + ' mi' : '');
-        }
-      } else {
-        const last = latest(of);
-        if (last) { value = reading(last, of); unit = shortUnit(of); when = ago(last.t).replace(/^(Yesterday|Today), /, (_, day) => (day === 'Today' ? '' : 'Yest. ')); }
-      }
+      const { value, unit, note } = of === 'all' ? { value: String(PICKS.length), unit: 'stats', note: 'Compare all' } : summary(of, now);
       const strong = tile.querySelector('strong');
       strong.replaceChildren(value);
       if (unit) strong.append(Object.assign(document.createElement('small'), { textContent: unit }));
-      setText(tile.querySelector('em'), when);
+      setText(tile.querySelector('em'), note);
     }
+    const compared = [...holder.querySelectorAll('em')].some(em => /^(up|down|no change)/.test(em.textContent));
+    setText($('trend-note'), `Averages for the past ${SPAN[days]}` + (compared ? `, and the change from the ${SPAN[days]} before` : ''));
   }
-  function nightName(night) {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    return night.end >= today.getTime() / 1000 ? 'Last night' : shortDay.format(new Date(night.night * 1000));
-  }
-
   // Every chosen stat gets its own lane and its own scale, and all lanes share
   // one time axis, so the same moment lines up straight down the page.
   let lanes = [];
@@ -884,7 +894,7 @@ function start() {
     const since = now - days * DAY;
     const x = t => scale + ((t - since) / (days * DAY)) * plotW;
     frame = { left: side + scale, plotW, since, now, x };
-    const span = { 1: 'day', 7: 'week', 30: 'month', 90: '3 months' }[days];
+    const span = SPAN[days];
 
     lanes = show.map(of => {
       const node = document.createElement('div');
@@ -898,26 +908,11 @@ function start() {
       const chart = svg('svg', { role: 'img', width: width - side, height: H, viewBox: `0 0 ${width - side} ${H}` });
       node.append(words, chart);
 
-      const sleeping = of === 'sleep';
-      const rows = sleeping ? sleepRows(sleepWindow(nights, days, now)) : rowsFor(of, days, now);
-      const lane = { of, big, small, points: [], bars: sleeping || (of === 'steps' && days > 1), rest: ['–', `Nothing in the past ${span}`] };
-      if (rows.length) {
-        const stats = measureStats(rows), lows = measureStats(rows, 'dia');
-        const trend = sleeping ? sleepTrend(nights, days, now) : windowTrend(all, of, days, now);
-        const range = sleeping ? `${duration(stats.min * 3600)} to ${duration(stats.max * 3600)}` : `${fmt(stats.min, of)} to ${fmt(stats.max, of)}`;
-        let shift = '';
-        if (trend && trend.change !== null) {
-          const by = sleeping ? duration(Math.abs(trend.change) * 3600) : fmt(Math.abs(trend.change), of);
-          shift = by === '0' || by === '0m' ? `, same as ${span} before` : `, ${trend.change > 0 ? 'up' : 'down'} ${by}`;
-        }
-        const mean = lows ? `${fmt(stats.avg, of)}/${fmt(lows.avg, of)} ${shortUnit(of)}` : withUnit(stats.avg, of);
-        // Steps count up through the day, so within one day only the count itself means anything.
-        if (of === 'steps' && days === 1) lane.rest = [fmt(rows.at(-1).value, of), 'Counted by ' + clock.format(new Date(rows.at(-1).t * 1000))];
-        else if (rows.length === 1) lane.rest = [mean.trim(), sleeping ? 'One night' + shift : 'One reading' + shift];
-        else lane.rest = ['Avg ' + mean.trim(), range + shift];
-        drawLane(chart, lane, rows, stats, lows, { H, plotW, scale, since, now, x });
-        chart.setAttribute('aria-label', `${sleeping ? 'Sleep' : MEASURES[of][0]} over the past ${span}: ${lane.rest[0]}, ${lane.rest[1]}`);
-      } else chart.setAttribute('aria-label', `${lookOf(of).short}: nothing in the past ${span}`);
+      const sum = summary(of, now);
+      const lane = { of, big, small, points: [], bars: of === 'sleep' || (of === 'steps' && days > 1), rest: [sum.range, sum.about] };
+      if (sum.rows.length) drawLane(chart, lane, sum.rows, sum.stats, sum.lows, { H, plotW, scale, since, now, x });
+      chart.setAttribute('aria-label', sum.rows.length ? `${of === 'sleep' ? 'Sleep' : MEASURES[of][0]} over the past ${span}: average ${sum.value} ${sum.unit}, ${sum.range}`
+        : `${lookOf(of).short}: nothing in the past ${span}`);
       return { ...lane, node };
     });
     $('lane-list').replaceChildren(...lanes.map(lane => lane.node));
@@ -934,7 +929,6 @@ function start() {
     }
     setText($('legend'), [
       picked.length ? 'Tap more stats to compare them. Tap one again to take it off.' : 'Tap a stat to see it on its own, then tap more to compare.',
-      days > 1 ? `Up and down are against the ${span} before.` : '',
       show.includes('bp') ? 'Pressure: solid is the top number, dashed the bottom.' : '',
       lanes.some(lane => lane.banded) ? 'Shaded band: your own usual over the past 30 days.' : ''
     ].filter(Boolean).join(' '));

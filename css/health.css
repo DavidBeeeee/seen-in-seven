@@ -175,6 +175,7 @@ h1 { font-size: 19px; font-weight: 600; letter-spacing: -.015em; }
    stat below them shares one set of dates. */
 .trend { margin-top: 10px; }
 .trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.trend-note { color: var(--soft); font-size: 12px; }
 .range { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--faint); }
 .range button { min-height: 28px; white-space: nowrap; padding: 3px 12px; border-radius: 99px; color: var(--soft); font-size: 13px; transition: background .25s, color .25s; }
 .range button:hover { color: var(--ink); }
@@ -235,6 +236,9 @@ footer { color: var(--soft); font-size: 12px; margin-top: 14px; }
   .range button { flex: 1; min-height: 40px; padding-inline: 4px; }
   .tabs button, .go, .ghost, .ghost.small, .link, .pill { min-height: 40px; }
   .log-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  .picks strong { font-size: 13px; }
 }
 /* The same width at which js/health-history.js moves the words above each lane */
 @media (max-width: 700px) {
