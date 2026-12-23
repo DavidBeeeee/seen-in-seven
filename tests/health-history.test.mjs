@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS, PICKS, togglePick, nearestPoint, sleepRows, sleepTrend } from '../js/health-history.js';
+import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS, PICKS, togglePick, nearestPoint, sleepRows, sleepTrend, usualRange } from '../js/health-history.js';
 import { cleanRingReadings } from '../api/workerbee.js';
 import workerbee from '../api/workerbee.js';
 
@@ -229,4 +229,17 @@ test('sleep joins the shared dates on the day he woke, and claims a change only 
   assert.equal(sleepTrend([...thinBefore, ...recent], 7, now).change, null);
   const trend = sleepTrend([...thinBefore, nightOf(10, 6), ...recent], 7, now);
   assert.deepEqual([trend.avg, trend.min, trend.max, trend.change], [8, 7, 9, 2]);
+});
+
+test('the usual band comes from his earlier days only, and waits for enough of them', () => {
+  const ten = [50, 51, 52, 53, 54, 55, 56, 57, 58, 90];
+  const two = [...day(1, ten), ...day(2, ten)];
+  assert.equal(usualRange(two, 'hr', NOW), null);
+  const three = [...two, ...day(3, ten)];
+  assert.deepEqual(usualRange(three, 'hr', NOW), { low: 51, high: 58 });          // one spike a day stays outside
+  assert.deepEqual(usualRange([...three, ...day(0, [200, 200, 200])], 'hr', NOW), { low: 51, high: 58 });  // today never moves it
+  assert.deepEqual(usualRange([...three, ...day(40, [200, 200])], 'hr', NOW), { low: 51, high: 58 });      // nor does last season
+  assert.equal(usualRange(three, 'bp', NOW, 'dia'), null);
+  const steps = [[1, 4000], [2, 6000], [3, 8000], [4, 5000], [5, 7000]].flatMap(([d, n]) => day(d, [100, n], 'steps'));
+  assert.deepEqual(usualRange(steps, 'steps', NOW), { low: 5000, high: 7000 });
 });

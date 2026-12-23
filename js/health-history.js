@@ -153,6 +153,20 @@ export function nearestPoint(points, t, reach) {
   for (const point of points) if (!best || Math.abs(point.t - t) < Math.abs(best.t - t)) best = point;
   return best && Math.abs(best.t - t) <= reach ? best : null;
 }
+// Where most of his own readings fell over the past 30 days, not counting today:
+// the middle 80% of single readings, or the middle half of whole days of steps
+// (the same rule as sleep). Null until there are enough earlier days.
+export function usualRange(rows, kind, now, key = 'value') {
+  const start = new Date(now * 1000);
+  start.setHours(0, 0, 0, 0);
+  const before = rangeRows(rows, 30, now).filter(row => row.kind === kind && row.t < start.getTime() / 1000);
+  if (dailyStats(before, kind).length < ENOUGH_DAYS) return null;
+  const values = (kind === 'steps' ? dailySteps(before) : before).map(row => row[key]).filter(Number.isFinite).sort((a, b) => a - b);
+  if (values.length < ENOUGH_DAYS) return null;
+  const edge = kind === 'steps' ? 0.25 : 0.1;
+  const at = q => values[Math.round(q * (values.length - 1))];
+  return { low: at(edge), high: at(1 - edge) };
+}
 // Nights as bars: the value is hours asleep, placed on the day he woke up.
 export function sleepRows(nights) {
   return nights.filter(n => n.asleep > 0).map(n => {
@@ -922,7 +936,7 @@ function start() {
       picked.length ? 'Tap more stats to compare them. Tap one again to take it off.' : 'Tap a stat to see it on its own, then tap more to compare.',
       days > 1 ? `Up and down are against the ${span} before.` : '',
       show.includes('bp') ? 'Pressure: solid is the top number, dashed the bottom.' : '',
-      show.includes('sleep') && usualSleep(nights, now).state === 'ready' ? 'The band behind sleep is your usual.' : ''
+      lanes.some(lane => lane.banded) ? 'Shaded band: your own usual over the past 30 days.' : ''
     ].filter(Boolean).join(' '));
     if (guideAt === null) hideGuide(); else showGuide(guideAt);
   }
@@ -932,8 +946,16 @@ function start() {
     const top = 7, bottom = H - 5;
     const colour = rgb(of);
     let lo = Math.min(stats.min, lows?.min ?? Infinity), hi = stats.max;
-    const usual = of === 'sleep' ? usualSleep(nights, now) : null;
-    if (usual?.state === 'ready') hi = Math.max(hi, usual.high / 3600);
+    // His usual, drawn behind the readings. Steps within one day are still counting up, so they get none.
+    const bands = [];
+    if (of === 'sleep') {
+      const usual = usualSleep(nights, now);
+      if (usual.state === 'ready') bands.push({ low: usual.low / 3600, high: usual.high / 3600 });
+    } else if (of !== 'steps' || days > 1) {
+      bands.push(...[usualRange(all, of, now), lows && usualRange(all, of, now, 'dia')].filter(Boolean));
+    }
+    lane.banded = bands.length > 0;
+    for (const band of bands) { lo = Math.min(lo, band.low); hi = Math.max(hi, band.high); }
     const room = Math.max((hi - lo) * 0.12, lookOf(of).span / 2);
     lo = bars ? 0 : Math.max(0, lo - room);
     hi = bars ? hi * 1.06 || 1 : hi + room;
@@ -949,9 +971,8 @@ function start() {
       text.textContent = of === 'sleep' ? number.format(v) + 'h' : of === 'steps' && v >= 1000 ? number.format(v / 1000) + 'k' : fmt(v, of);
       chart.append(text);
     }
-    if (usual?.state === 'ready') {
-      const high = y(usual.high / 3600);
-      chart.append(svg('rect', { x: scale, width: plotW, y: high, height: Math.max(2, y(usual.low / 3600) - high), fill: rgb(of, .16) }));
+    for (const band of bands) {
+      chart.append(svg('rect', { x: scale, width: plotW, y: y(band.high), height: Math.max(2, y(band.low) - y(band.high)), rx: 2, fill: rgb(of, .15), class: 'usual' }));
     }
     if (bars) {
       const slot = plotW / days;
