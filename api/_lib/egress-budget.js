@@ -91,8 +91,22 @@ export async function recordServiceBytes({ fetchFn = fetch, supabaseUrl, service
   }
 }
 
+// WBR-444, 2026-12-23: Supabase's free-plan quota resets on the 27th (David:
+// "It resets Dec 27th"), not on the 1st. A calendar-month meter starts a fresh,
+// near-empty count on the 1st while the real quota is still filling, which is
+// how December's real usage ran past 100% looking like a new month.
+export const EGRESS_CYCLE_START_DAY = 27;
+
+function cycleStart(date) {
+  const y = date.getUTCFullYear();
+  const m = date.getUTCMonth();
+  const start = date.getUTCDate() >= EGRESS_CYCLE_START_DAY ? new Date(Date.UTC(y, m, EGRESS_CYCLE_START_DAY)) : new Date(Date.UTC(y, m - 1, EGRESS_CYCLE_START_DAY));
+  return start;
+}
+
+// The period label is the month the billing cycle started in.
 function monthKey(date) {
-  return date.toISOString().slice(0, 7);
+  return cycleStart(date).toISOString().slice(0, 7);
 }
 
 function dayKey(date) {
@@ -203,7 +217,7 @@ export async function checkAndWarnEgress({
   now = new Date()
 }) {
   if (!serviceKey) return { ok: false, error: 'service-key-not-configured' };
-  const monthStart = monthKey(now) + '-01T00:00:00.000Z';
+  const monthStart = cycleStart(now).toISOString();
   const query = new URLSearchParams({
     select: 'event_type,detail,created_at',
     'created_at': 'gte.' + monthStart,

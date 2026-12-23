@@ -46,7 +46,7 @@ async function warningFixture(threshold) {
   }, ...[60, 80, 95].filter(value => value < threshold).map(value => ({
     event_type: EGRESS_WARNING_EVENT,
     created_at: NOW.toISOString(),
-    detail: { period: '2026-11', threshold: value }
+    detail: { period: '2026-10', threshold: value }
   }))];
   const sent = [];
   const receipts = [];
@@ -74,12 +74,27 @@ async function warningFixture(threshold) {
   assert.deepEqual(second.sent, []);
   assert.equal(sent.length, 1);
   assert.equal(receipts.length, 1);
-  assert.equal(sent[0].idempotencyKey, `studio-egress-2026-11-${threshold}`);
+  // Nov 1 sits in the cycle that began Oct 27 (WBR-444 billing-cycle period).
+  assert.equal(sent[0].idempotencyKey, `studio-egress-2026-10-${threshold}`);
   assert.match(sent[0].text, /5 GiB monthly budget/);
   pass(`${threshold}% warning`, 'one Resend send and one log receipt; repeat sends zero');
 }
 
 for (const threshold of [60, 80, 95]) await warningFixture(threshold);
+
+// WBR-444: the quota resets on the 27th. Late-November and December bytes are
+// one period; the 27th starts a fresh one.
+{
+  const row = (iso, bytes) => ({ event_type: EGRESS_RESPONSE_EVENT, created_at: iso, detail: { route: 'workerbee-api', bytes } });
+  const rows = [row('2026-11-28T12:00:00Z', 100), row('2026-12-01T12:00:00Z', 10), row('2026-12-26T23:59:00Z', 1), row('2026-12-27T00:00:00Z', 1000)];
+  const dec23 = summarizeEgress(rows, new Date('2026-12-23T23:00:00Z'));
+  assert.equal(dec23.monthlyBytes, 111, 'Nov 28 to Dec 26 counts as one cycle across the calendar month');
+  assert.equal(dec23.period, '2026-11');
+  const dec27 = summarizeEgress(rows, new Date('2026-12-27T06:00:00Z'));
+  assert.equal(dec27.monthlyBytes, 1000, 'the 27th starts a fresh cycle');
+  assert.equal(dec27.period, '2026-12');
+  pass('billing-cycle period', 'Nov 28 + Dec 1 + Dec 26 one cycle; Dec 27 new cycle');
+}
 
 // WBR-444, 2026-12-23: the live quota ran out with zero warnings because
 // PostgREST returns at most 1,000 rows however large `limit` is. A server that
@@ -178,7 +193,7 @@ assert.equal(meter.flush(), null, 'a second flush does not count the same bytes 
 // The bytes the browser really reported are what move the month total.
 const reportedRow = { event_type: EGRESS_RESPONSE_EVENT, created_at: NOW.toISOString(), detail: reported.p_detail };
 const justUnder80 = { event_type: EGRESS_RESPONSE_EVENT, created_at: NOW.toISOString(), detail: { route: 'certainty', bytes: Math.ceil(countedFor(80)) - 15000 + 1 } };
-const earlierWarning = { event_type: EGRESS_WARNING_EVENT, created_at: NOW.toISOString(), detail: { period: '2026-11', threshold: 60 } };
+const earlierWarning = { event_type: EGRESS_WARNING_EVENT, created_at: NOW.toISOString(), detail: { period: '2026-10', threshold: 60 } };
 const beforeReport = summarizeEgress([justUnder80, earlierWarning], NOW);
 assert.deepEqual(warningsDue(beforeReport), [], 'just under 80 percent nothing is due');
 const clientRows = [justUnder80, earlierWarning, reportedRow];
