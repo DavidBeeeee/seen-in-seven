@@ -194,7 +194,7 @@ h1 { font-size: 19px; font-weight: 600; letter-spacing: -.015em; }
 .lane-when { height: 18px; color: var(--soft); font-size: 12px; text-align: right; }
 .lane { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--faint); }
 .lane-words { min-width: 0; padding-right: 8px; }
-.lane-words b { display: block; font-size: 15px; font-weight: 500; line-height: 1.2; }
+.lane-words b { display: block; white-space: nowrap; font-size: 15px; font-weight: 500; line-height: 1.2; }
 .lane-words small { display: block; overflow: hidden; color: var(--soft); font-size: 11px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .lanes svg { display: block; overflow: visible; }
 .lanes svg text { fill: var(--soft); font-size: 11px; }

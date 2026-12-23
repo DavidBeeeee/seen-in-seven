@@ -845,7 +845,7 @@ function start() {
     }
     const one = rows.length === 1;
     out.range = one ? withUnit(stats.min, of) : sleeping ? `${show(stats.min)} to ${show(stats.max)}` : `${fmt(stats.min, of)} to ${withUnit(stats.max, of)}`;
-    out.about = one ? (sleeping ? 'One night' : 'One reading') : of === 'bp' ? 'Top number, low to high' : of === 'steps' ? 'Lowest to best day' : sleeping ? 'Shortest to longest' : 'Low to high';
+    out.about = one ? (sleeping ? 'One night' : 'One reading') : of === 'bp' ? 'Top number' : of === 'steps' ? 'Lowest to best day' : sleeping ? 'Shortest to longest' : 'Low to high';
     return out;
   }
 
