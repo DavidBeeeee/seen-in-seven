@@ -280,9 +280,15 @@ export function cleanRingVitals(input) {
 export function cleanRingReadings(input) {
   const now = Date.now() / 1000;
   return (Array.isArray(input) ? input : []).slice(0, 500).flatMap(row => {
-    const ok = row && (RING_KINDS.includes(row.kind) || row.kind === 'steps')
+    const ok = row && (RING_KINDS.includes(row.kind) || row.kind === 'steps' || row.kind === 'sleep')
       && Number.isFinite(row.value) && Number.isFinite(row.t) && row.t > 1577836800 && row.t < now + 86400;
     if (!ok) return [];
+    // WBR-555. A sleep stretch: t is its start, value its end, dia the ring's stage code.
+    if (row.kind === 'sleep') {
+      const span = row.value - row.t;
+      return [1, 2, 3, 4].includes(row.dia) && span > 0 && span <= 43200
+        ? [{ kind: 'sleep', t: row.t, value: row.value, dia: row.dia }] : [];
+    }
     return [{ kind: row.kind, t: row.t, value: row.value, ...(Number.isFinite(row.dia) ? { dia: row.dia } : {}) }];
   });
 }

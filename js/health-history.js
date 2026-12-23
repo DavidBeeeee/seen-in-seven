@@ -135,6 +135,112 @@ export function windowTrend(rows, kind, days, now) {
   return { ...stats, dia: lows ? lows.avg : null, days: current.days, change: prior ? stats.avg - prior.avg : null };
 }
 
+/* ---- Sleep (WBR-555) ----
+   The ring stores sleep as stretches of one stage each. The Mac sends them in
+   the same history as everything else: kind 'sleep', t = start, value = end,
+   dia = the ring's own stage code. */
+
+export const SLEEP_STAGES = { 1: 'deep', 2: 'light', 3: 'awake', 4: 'rem' };
+export const SLEEP_GAP = 3 * 3600;   // apart by more than this is a different sleep
+const LONGEST_STRETCH = 12 * 3600;
+export const ENOUGH_NIGHTS = 3;
+export const ENOUGH_PAIRS = 3;        // nights on each side before comparing mornings
+
+export function sleepStretches(input) {
+  const unique = new Map();
+  for (const row of Array.isArray(input) ? input : []) {
+    if (!row || row.kind !== 'sleep' || !Number.isFinite(row.t) || !Number.isFinite(row.value)) continue;
+    const stage = SLEEP_STAGES[row.dia];
+    const span = row.value - row.t;
+    if (!stage || !(span > 0) || span > LONGEST_STRETCH) continue;
+    unique.set(Math.round(row.t), { start: row.t, end: row.value, stage });
+  }
+  return [...unique.values()].sort((a, b) => a.start - b.start);
+}
+
+// The evening a sleep belongs to: anything from noon to noon is one night.
+function nightOf(t) {
+  const date = new Date((t - 12 * 3600) * 1000);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime() / 1000;
+}
+
+// Stretches close together are one sleep, across midnight; a night is every
+// sleep that began between one noon and the next.
+export function sleepNights(stretches) {
+  const nights = new Map();
+  let session = null;
+  for (const stretch of stretches) {
+    if (session && stretch.start - session.end <= SLEEP_GAP) {
+      session.parts.push(stretch);
+      session.end = Math.max(session.end, stretch.end);
+      continue;
+    }
+    session = { start: stretch.start, end: stretch.end, parts: [stretch] };
+    const key = nightOf(stretch.start);
+    if (!nights.has(key)) nights.set(key, []);
+    nights.get(key).push(session);
+  }
+  return [...nights].sort((a, b) => a[0] - b[0]).map(([night, sessions]) => {
+    const stages = { deep: 0, light: 0, rem: 0, awake: 0 };
+    const parts = sessions.flatMap(s => s.parts);
+    for (const part of parts) stages[part.stage] += part.end - part.start;
+    const asleep = stages.deep + stages.light + stages.rem;
+    return {
+      night, start: sessions[0].start, end: Math.max(...sessions.map(s => s.end)),
+      asleep, stages, restorative: asleep ? (stages.deep + stages.rem) / asleep : null, parts
+    };
+  });
+}
+
+export function sleepWindow(nights, days, now) {
+  return nights.filter(n => n.end > now - days * DAY && n.end <= now + 3600);
+}
+
+// His usual: the middle half of his own nights over the past 30 days,
+// not counting the latest one. Nothing until there are enough nights.
+export function usualSleep(nights, now) {
+  const before = sleepWindow(nights, 30, now).slice(0, -1).map(n => n.asleep).sort((a, b) => a - b);
+  if (before.length < ENOUGH_NIGHTS) return { state: 'learning', nights: before.length, low: null, high: null };
+  const at = q => before[Math.min(before.length - 1, Math.max(0, Math.round(q * (before.length - 1))))];
+  return { state: 'ready', nights: before.length, low: at(0.25), high: at(0.75) };
+}
+
+// The day after each night: his own heart rate and HRV from waking until that
+// day ends. Longer and shorter nights are split at his own middle night, and
+// nothing is compared until each side has enough mornings with readings.
+export function nextDayPairing(nights, rows, now) {
+  const mornings = [];
+  for (const night of sleepWindow(nights, 90, now)) {
+    const midnight = new Date(night.end * 1000);
+    midnight.setHours(24, 0, 0, 0);
+    const until = Math.min(midnight.getTime() / 1000, now);
+    const day = rows.filter(r => r.t >= night.end && r.t < until);
+    const avg = kind => {
+      const list = day.filter(r => r.kind === kind);
+      return list.length >= ENOUGH_READINGS ? measureStats(list).avg : null;
+    };
+    const hr = avg('hr'), hrv = avg('hrv');
+    if (hr !== null || hrv !== null) mornings.push({ night: night.night, asleep: night.asleep, hr, hrv });
+  }
+  const needed = ENOUGH_PAIRS * 2;
+  if (mornings.length < needed) return { state: 'learning', paired: mornings.length, needed };
+  const sorted = [...mornings].sort((a, b) => a.asleep - b.asleep);
+  const half = Math.floor(sorted.length / 2);
+  const shorter = sorted.slice(0, half), longer = sorted.slice(sorted.length - half);
+  const side = (list, kind) => {
+    const values = list.map(m => m[kind]).filter(v => v !== null);
+    return values.length >= ENOUGH_PAIRS ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  };
+  const out = { state: 'ready', paired: mornings.length, needed, split: sorted[half].asleep };
+  for (const kind of ['hr', 'hrv']) {
+    const a = side(longer, kind), b = side(shorter, kind);
+    out[kind] = a === null || b === null ? null : { longer: a, shorter: b };
+  }
+  if (!out.hr && !out.hrv) out.state = 'learning';
+  return out;
+}
+
 export async function fetchHistory(token, signal, fetcher = fetch) {
   if (!token) throw Object.assign(new Error('Sign in first.'), { status: 401 });
   const [history, snapshot] = await Promise.all([
@@ -144,6 +250,7 @@ export async function fetchHistory(token, signal, fetcher = fetch) {
   if (!Array.isArray(history?.readings)) throw new Error('Ring history did not return a reading list.');
   return {
     rows: historyRows(history.readings), latest: snapshotRows(snapshot),
+    sleep: sleepNights(sleepStretches(history.readings)),
     limited: history.readings.length >= HISTORY_LIMIT, snapshot: snapshot || null
   };
 }
@@ -165,6 +272,12 @@ const shortDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'nume
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
 
+export function duration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '–';
+  const minutes = Math.round(seconds / 60);
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+}
 function fmt(value, kind) {
   if (!Number.isFinite(value)) return '–';
   return kind === 'steps' || kind === 'bp' || Math.abs(value) >= 100 ? whole.format(value) : number.format(value);
@@ -216,6 +329,8 @@ function start() {
   let kind = 'hr';
   let days = 7;
   let shown = 0;
+  let nights = [];          // sleep, grouped by night (WBR-555)
+  let sleepDays = 7;
 
   // The live connection to the ring app on this Mac
   let socket = null;
@@ -262,6 +377,7 @@ function start() {
       const data = await fetchHistory(token, current.signal);
       if (current.signal.aborted) return;
       base = data.rows;
+      nights = data.sleep || [];
       limited = data.limited;
       saved = data.snapshot?.vitals ? data.snapshot : saved;
       polled = true;
@@ -272,6 +388,7 @@ function start() {
       $('app').hidden = false;
       shown = 0;
       render(true);
+      renderSleep();
       if (!wanted && consent()) wanted = true;
       connect();
       schedulePoll();
@@ -431,6 +548,119 @@ function start() {
   /* -- Drawing -- */
 
   const charts = { dirty: true, sig: '' };
+
+  /* -- Sleep (WBR-555) -- */
+
+  const STAGE_ORDER = ['awake', 'rem', 'light', 'deep'];
+  const STAGE_NAME = { deep: 'Deep', light: 'Light', rem: 'REM', awake: 'Awake' };
+  function renderSleep() {
+    const section = $('sleep');
+    if (!section) return;
+    const now = Date.now() / 1000;
+    const latest = nights.at(-1) || null;
+    if (!latest) {
+      section.dataset.empty = '';
+      setText($('sleep-title'), 'No sleep saved yet');
+      setText($('sleep-line'), 'Wear the ring to bed and sync it in the morning. Your nights will show here.');
+      setText($('sleep-usual'), '');
+      setText($('sleep-pair'), '');
+      return;
+    }
+    delete section.dataset.empty;
+    const end = new Date(latest.end * 1000);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    setText($('sleep-title'), end >= today ? 'Last night' : 'Night of ' + dayName.format(new Date(latest.night * 1000)));
+    const line = $('sleep-line');
+    line.replaceChildren();
+    const total = document.createElement('b');
+    total.textContent = duration(latest.asleep);
+    const share = latest.restorative === null ? '' : `, ${Math.round(latest.restorative * 100)}% of it deep or REM`;
+    line.append(total, ` asleep${share}.`);
+
+    // The night as it happened, one row per stage.
+    const hyp = $('hypno');
+    hyp.replaceChildren();
+    const span = Math.max(1, latest.end - latest.start);
+    for (const part of latest.parts) {
+      const row = STAGE_ORDER.indexOf(part.stage);
+      const rect = svg('rect', {
+        x: ((part.start - latest.start) / span) * 600, y: 6 + row * 21, height: 18,
+        width: Math.max(1.5, ((part.end - part.start) / span) * 600), rx: 3
+      });
+      rect.style.fill = `rgb(var(--${part.stage}))`;
+      hyp.append(rect);
+    }
+    hyp.setAttribute('aria-label', `Sleep stages from ${clock.format(new Date(latest.start * 1000))} to ${clock.format(end)}`);
+    const times = $('hypno-times');
+    times.replaceChildren(...[latest.start, latest.end].map(t => {
+      const node = document.createElement('span'); node.textContent = clock.format(new Date(t * 1000)); return node;
+    }));
+
+    $('stages').replaceChildren(...['deep', 'light', 'rem', 'awake'].map(stage => {
+      const item = document.createElement('li');
+      item.style.setProperty('--c', `var(--${stage})`);
+      const name = document.createElement('span'); name.textContent = STAGE_NAME[stage];
+      const value = document.createElement('b'); value.textContent = duration(latest.stages[stage]);
+      item.append(name, value);
+      if (stage !== 'awake' && latest.asleep) {
+        const part = document.createElement('small');
+        part.textContent = Math.round((latest.stages[stage] / latest.asleep) * 100) + '% of sleep';
+        item.append(part);
+      }
+      return item;
+    }));
+
+    // Each night in the range, with his usual band behind it.
+    const usual = usualSleep(nights, now);
+    const shownNights = sleepWindow(nights, sleepDays, now);
+    const chart = $('nights');
+    chart.replaceChildren();
+    const top = Math.max(9 * 3600, ...shownNights.map(n => n.asleep), usual.high || 0) * 1.08;
+    const y = v => 132 - (v / top) * 124;
+    if (usual.state === 'ready') {
+      const band = svg('rect', { x: 0, width: 600, y: y(usual.high), height: Math.max(2, y(usual.low) - y(usual.high)) });
+      band.style.fill = 'rgb(var(--s) / .14)';
+      chart.append(band);
+    }
+    const slot = 600 / sleepDays;
+    for (const night of shownNights) {
+      const x = ((night.end - (now - sleepDays * DAY)) / (sleepDays * DAY)) * 600 - slot / 2;
+      const bar = svg('rect', { x: Math.max(0, x + slot * 0.15), width: Math.max(2, slot * 0.7), y: y(night.asleep), height: 132 - y(night.asleep), rx: Math.min(4, slot * 0.2) });
+      bar.style.fill = night === latest ? 'rgb(var(--s))' : 'rgb(var(--s) / .55)';
+      const title = svg('title');
+      title.textContent = `${dayName.format(new Date(night.night * 1000))}: ${duration(night.asleep)} asleep`;
+      bar.append(title);
+      chart.append(bar);
+    }
+    const avg = shownNights.length ? shownNights.reduce((a, n) => a + n.asleep, 0) / shownNights.length : null;
+    chart.setAttribute('aria-label', avg === null ? 'No nights in this range'
+      : `${shownNights.length} nights, averaging ${duration(avg)} asleep`);
+    setText($('nights-title'), avg === null ? 'No nights in this range'
+      : `${shownNights.length} ${shownNights.length === 1 ? 'night' : 'nights'}, averaging ${duration(avg)}`);
+    setText($('sleep-usual'), usual.state === 'ready'
+      ? `Your usual over the past 30 days is ${duration(usual.low)} to ${duration(usual.high)} (the shaded band), from ${usual.nights} of your own nights.`
+      : `Still learning your usual: ${usual.nights} of ${ENOUGH_NIGHTS} earlier nights saved so far.`);
+
+    // What the day after tends to look like, from his own readings only.
+    const pair = nextDayPairing(nights, all, now);
+    let words;
+    if (pair.state !== 'ready') {
+      words = `Waiting for more mornings: ${pair.paired} of ${pair.needed} nights so far have enough heart readings the next day to compare.`;
+    } else {
+      const bits = [];
+      if (pair.hr) bits.push(`daytime heart rate averaged ${Math.round(pair.hr.longer)} bpm after your longer nights and ${Math.round(pair.hr.shorter)} after shorter ones`);
+      if (pair.hrv) bits.push(`HRV averaged ${Math.round(pair.hrv.longer)} ms against ${Math.round(pair.hrv.shorter)} ms`);
+      words = `Across ${pair.paired} nights, split at ${duration(pair.split)}: ${bits.join('; ')}. A pattern in your own readings, not a cause.`;
+    }
+    setText($('sleep-pair'), words);
+  }
+  $('sleep-range')?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-days]');
+    if (!button) return;
+    sleepDays = Number(button.dataset.days);
+    for (const b of $('sleep-range').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button));
+    renderSleep();
+  });
 
   function render(dataChanged = false) {
     if (!loaded) return;

@@ -1,5 +1,5 @@
 import { readRingHistory, readRingVitals } from '/js/workerbee.js';
-import { compareToday, historyRows, rangeRows, thin, windowTrend } from '/js/health-history.js';
+import { compareToday, duration, historyRows, rangeRows, sleepNights, sleepStretches, thin, windowTrend } from '/js/health-history.js';
 
 /* David's ring vitals, under WorkerBee's own.
 
@@ -38,6 +38,7 @@ let mayLaunch = false;    // a click on Connect is waiting to see if the ring ap
 let starting = 0;         // until when a launched ring app gets time to come up
 let polled = false;       // so has the saved record
 let month = [];           // the past 30 days of saved readings, oldest first
+let lastNight = null;     // the latest night of sleep in that month (WBR-555)
 let monthAt = 0;          // when they were last read
 let monthSig = '';
 const MONTH_FRESH = 900;  // seconds before looking again is worth the read
@@ -132,7 +133,10 @@ async function readMonth(now = false) {
   if (now) monthAt = 0; // off screen, a refresh still counts the next time the panel is seen
   if (!onScreen || document.hidden || at - monthAt < MONTH_FRESH) return;
   monthAt = at;
-  try { month = historyRows(await readRingHistory() || month); } catch (_) { monthAt = 0; /* keep what we have */ }
+  try {
+    const raw = await readRingHistory();
+    if (raw) { month = historyRows(raw); lastNight = sleepNights(sleepStretches(raw)).at(-1) || null; }
+  } catch (_) { monthAt = 0; /* keep what we have */ }
   drawMonth();
 }
 
@@ -156,6 +160,7 @@ function drawMonth() {
     }
     spark(button.querySelector('svg'), rangeRows(month, 7, now).filter(row => row.kind === key), KINDS[key].rgb);
   });
+  drawSleep(now);
   const rest = compareToday(month, 'hr', 'min', now);
   const summary = $('ring-summary');
   summary.hidden = rest.value === null;
@@ -163,6 +168,24 @@ function drawMonth() {
     const usual = { usual: ', in your usual range', above: ', higher than usual', below: ', lower than usual' }[rest.state] || '';
     setText(summary, `Lowest heart rate so far today: ${short(rest.value)} bpm${usual}${rest.low === null ? '' : ` (${rest.low === rest.high ? '' : short(rest.low) + ' to '}${short(rest.high)})`}.`);
   }
+}
+
+// One line for the latest night, under the heart rate line.
+function drawSleep(now) {
+  const summary = $('ring-summary');
+  if (!summary) return;
+  let line = $('ring-sleep');
+  if (!line) {
+    line = document.createElement('p');
+    line.id = 'ring-sleep';
+    line.className = 'ring-summary';
+    summary.after(line);
+  }
+  const fresh = lastNight && now - lastNight.end < 36 * 3600;
+  line.hidden = !fresh;
+  if (!fresh) return;
+  const share = lastNight.restorative === null ? '' : `, ${Math.round(lastNight.restorative * 100)}% deep or REM`;
+  setText(line, `Last night: ${duration(lastNight.asleep)} asleep${share}.`);
 }
 
 // One line for the week, stretched from the first saved reading to the last.

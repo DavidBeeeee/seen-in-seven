@@ -85,6 +85,29 @@
       <p class="legend">The shaded band is your own range over the past 30 days. This is not a medical score.</p>
     </section>
 
+    <section class="panel sleep" id="sleep" aria-labelledby="sleep-title">
+      <div class="trend-head">
+        <div>
+          <p class="eyebrow">Sleep</p>
+          <h2 id="sleep-title">Last night</h2>
+        </div>
+        <div class="range" id="sleep-range" role="group" aria-label="Sleep range">
+          <button type="button" data-days="7" aria-pressed="true">Week</button>
+          <button type="button" data-days="30" aria-pressed="false">Month</button>
+          <button type="button" data-days="90" aria-pressed="false">3 months</button>
+        </div>
+      </div>
+      <p class="sleep-line num" id="sleep-line"></p>
+      <svg class="hypno" id="hypno" role="img" viewBox="0 0 600 96" preserveAspectRatio="none"></svg>
+      <p class="hypno-times num" id="hypno-times"></p>
+      <ul class="stages num" id="stages" aria-label="Time in each stage"></ul>
+      <h3 class="sleep-sub" id="nights-title">Each night</h3>
+      <svg class="nights" id="nights" role="img" viewBox="0 0 600 140" preserveAspectRatio="none"></svg>
+      <p class="legend" id="sleep-usual"></p>
+      <p class="legend" id="sleep-pair"></p>
+      <p class="fine sleep-fine">Sleep stages are the ring's own estimate. For curiosity, not a diagnosis.</p>
+    </section>
+
     <section class="trend" aria-labelledby="trend-title">
       <div class="trend-head">
         <div>
