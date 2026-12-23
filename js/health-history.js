@@ -30,7 +30,9 @@ const LOOK = {
   steps: { short: 'Steps', rgb: [240, 214, 120], day: [128, 96, 8], span: 1000, verb: 'steps' }
 };
 const KINDS = Object.keys(MEASURES);
-const MEASURABLE = ['hr', 'spo2', 'hrv', 'stress', 'bp'];
+const SLEEP_LOOK = { short: 'Sleep', rgb: [132, 150, 255], day: [52, 70, 196], span: 2, verb: 'sleep' };
+const lookOf = of => (of === 'sleep' ? SLEEP_LOOK : LOOK[of]);
+export const PICKS = [...KINDS, 'sleep'];   // everything Over time can show
 
 /* ---- Data shaping (tested in tests/health-history.test.mjs) ---- */
 
@@ -133,6 +135,42 @@ export function windowTrend(rows, kind, days, now) {
   const lows = measureStats(current.list, 'dia');
   const prior = before.days >= ENOUGH_DAYS ? measureStats(before.list) : null;
   return { ...stats, dia: lows ? lows.avg : null, days: current.days, change: prior ? stats.avg - prior.avg : null };
+}
+
+/* ---- Over time: several stats on the same dates ---- */
+
+// Nothing picked means every stat. The first tap shows one stat alone, further
+// taps add or remove, and removing the last one brings every stat back.
+export function togglePick(picked, of) {
+  if (of === 'all' || !PICKS.includes(of)) return [];
+  const next = picked.includes(of) ? picked.filter(k => k !== of) : [...picked, of];
+  return next.length === PICKS.length ? [] : PICKS.filter(k => next.includes(k));
+}
+// The point closest to a moment, or null when nothing was read near it, so a
+// gap in one stat is never filled with a reading from another time.
+export function nearestPoint(points, t, reach) {
+  let best = null;
+  for (const point of points) if (!best || Math.abs(point.t - t) < Math.abs(best.t - t)) best = point;
+  return best && Math.abs(best.t - t) <= reach ? best : null;
+}
+// Nights as bars: the value is hours asleep, placed on the day he woke up.
+export function sleepRows(nights) {
+  return nights.filter(n => n.asleep > 0).map(n => {
+    const day = new Date(n.end * 1000);
+    day.setHours(12, 0, 0, 0);
+    return { kind: 'sleep', t: day.getTime() / 1000, value: n.asleep / 3600, start: n.start, end: n.end };
+  });
+}
+// Average sleep in a window and its change from the window before, by the same
+// rule as every other stat: no change is claimed without enough earlier nights.
+export function sleepTrend(nights, days, now) {
+  const asleep = list => measureStats(sleepRows(list));
+  const current = asleep(sleepWindow(nights, days, now));
+  if (!current) return null;
+  const from = now - days * DAY;
+  const before = nights.filter(n => n.asleep > 0 && n.end > from - days * DAY && n.end <= from);
+  const prior = before.length >= ENOUGH_NIGHTS ? asleep(before) : null;
+  return { ...current, change: prior ? current.avg - prior.avg : null };
 }
 
 /* ---- Sleep (WBR-555) ----
@@ -308,7 +346,7 @@ const svg = (tag, attrs = {}) => {
   return node;
 };
 const daylight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : { matches: false };
-const tone = kind => (daylight.matches ? LOOK[kind].day : LOOK[kind].rgb);
+const tone = kind => (daylight.matches ? lookOf(kind).day : lookOf(kind).rgb);
 const rgb = (kind, alpha = 1) => `rgb(${tone(kind).join(' ')} / ${alpha})`;
 
 /* ---- The page ---- */
@@ -326,11 +364,11 @@ function start() {
   let saved = null;         // the Mac's last snapshot: { vitals, updated_at }
   let polled = false;
   let loaded = false;
-  let kind = 'hr';
+  let kind = 'hr';          // what the ring panel and the reading list show
   let days = 7;
+  let picked = [];          // what Over time shows; empty means every stat
   let shown = 0;
   let nights = [];          // sleep, grouped by night (WBR-555)
-  let sleepDays = 7;
 
   // The live connection to the ring app on this Mac
   let socket = null;
@@ -353,6 +391,13 @@ function start() {
     } catch { /* private mode: ask again next time */ }
     return Boolean(on);
   };
+  const VIEW = 'workerbee_health_view';
+  try {
+    const view = JSON.parse(localStorage.getItem(VIEW)) || {};
+    if ([1, 7, 30, 90].includes(view.days)) days = view.days;
+    if (Array.isArray(view.picked)) picked = PICKS.filter(k => view.picked.includes(k));
+  } catch { /* start with every stat over a week */ }
+  const keepView = () => { try { localStorage.setItem(VIEW, JSON.stringify({ days, picked })); } catch { /* private mode */ } };
   const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
   /* -- Sign-in and saved history -- */
@@ -610,35 +655,9 @@ function start() {
       return item;
     }));
 
-    // Each night in the range, with his usual band behind it.
     const usual = usualSleep(nights, now);
-    const shownNights = sleepWindow(nights, sleepDays, now);
-    const chart = $('nights');
-    chart.replaceChildren();
-    const top = Math.max(9 * 3600, ...shownNights.map(n => n.asleep), usual.high || 0) * 1.08;
-    const y = v => 132 - (v / top) * 124;
-    if (usual.state === 'ready') {
-      const band = svg('rect', { x: 0, width: 600, y: y(usual.high), height: Math.max(2, y(usual.low) - y(usual.high)) });
-      band.style.fill = 'rgb(var(--s) / .14)';
-      chart.append(band);
-    }
-    const slot = 600 / sleepDays;
-    for (const night of shownNights) {
-      const x = ((night.end - (now - sleepDays * DAY)) / (sleepDays * DAY)) * 600 - slot / 2;
-      const bar = svg('rect', { x: Math.max(0, x + slot * 0.15), width: Math.max(2, slot * 0.7), y: y(night.asleep), height: 132 - y(night.asleep), rx: Math.min(4, slot * 0.2) });
-      bar.style.fill = night === latest ? 'rgb(var(--s))' : 'rgb(var(--s) / .55)';
-      const title = svg('title');
-      title.textContent = `${dayName.format(new Date(night.night * 1000))}: ${duration(night.asleep)} asleep`;
-      bar.append(title);
-      chart.append(bar);
-    }
-    const avg = shownNights.length ? shownNights.reduce((a, n) => a + n.asleep, 0) / shownNights.length : null;
-    chart.setAttribute('aria-label', avg === null ? 'No nights in this range'
-      : `${shownNights.length} nights, averaging ${duration(avg)} asleep`);
-    setText($('nights-title'), avg === null ? 'No nights in this range'
-      : `${shownNights.length} ${shownNights.length === 1 ? 'night' : 'nights'}, averaging ${duration(avg)}`);
     setText($('sleep-usual'), usual.state === 'ready'
-      ? `Your usual over the past 30 days is ${duration(usual.low)} to ${duration(usual.high)} (the shaded band), from ${usual.nights} of your own nights.`
+      ? `Your usual over the past 30 days is ${duration(usual.low)} to ${duration(usual.high)}, from ${usual.nights} of your own nights.`
       : `Still learning your usual: ${usual.nights} of ${ENOUGH_NIGHTS} earlier nights saved so far.`);
 
     // What the day after tends to look like, from his own readings only.
@@ -654,14 +673,6 @@ function start() {
     }
     setText($('sleep-pair'), words);
   }
-  $('sleep-range')?.addEventListener('click', event => {
-    const button = event.target.closest('button[data-days]');
-    if (!button) return;
-    sleepDays = Number(button.dataset.days);
-    for (const b of $('sleep-range').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button));
-    renderSleep();
-  });
-
   function render(dataChanged = false) {
     if (!loaded) return;
     if (dataChanged) charts.dirty = true;
@@ -670,7 +681,7 @@ function start() {
     if (busy && r.measure.started !== lastMeasure) {
       // Follow a measurement wherever it was started.
       lastMeasure = r.measure.started;
-      choose(r.measure.kind, false);
+      choose(r.measure.kind);
     }
     const live = Boolean(local && local.phase === 'connected');
     document.body.dataset.kind = kind;
@@ -711,7 +722,7 @@ function start() {
     $('reconnect').hidden = !local || !['connecting', 'searching'].includes(local.phase)
       || !(local.since && Date.now() / 1000 - local.since > 15);
 
-    for (const button of document.querySelectorAll('#tabs button')) button.setAttribute('aria-pressed', String(button.dataset.k === kind));
+    for (const button of document.querySelectorAll('.tabs button')) button.setAttribute('aria-pressed', String(button.dataset.k === kind));
 
     // The ring
     const m = busy && r.measure.kind === kind ? r.measure : null;
@@ -771,12 +782,11 @@ function start() {
     wake();
   }
 
-  function choose(next, scroll) {
+  function choose(next) {
     if (!Object.hasOwn(MEASURES, next) || next === kind) return;
     kind = next;
     shown = 0;
     charts.dirty = true;
-    if (scroll) $('plot').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   }
 
   function rowsFor(of, span, now) {
@@ -785,168 +795,199 @@ function start() {
   }
 
   function drawCharts() {
-    const width = $('plot').clientWidth;
-    const sig = [kind, days, width, all.length, all.length && all[all.length - 1].t, Math.floor(Date.now() / 60000)].join('|');
+    const width = $('lanes').clientWidth;
+    const sig = [kind, days, picked, width, all.length, all.length && all[all.length - 1].t, nights.length, Math.floor(Date.now() / 60000)].join('|');
     if (!charts.dirty && sig === charts.sig) return;
     charts.dirty = false;
     charts.sig = sig;
     const now = Date.now() / 1000;
-    drawTrend(now, width);
-    drawAverages(now);
-    drawCards(now);
+    drawPicks(now);
+    drawLanes(now, width);
     drawCompare(now);
     drawLog();
   }
 
-  function drawTrend(now, width) {
-    const label = MEASURES[kind][0];
-    setText($('trend-title'), label);
-    for (const button of document.querySelectorAll('#range button')) button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days));
-    const bars = kind === 'steps' && days > 1;
-    const rows = rowsFor(kind, days, now);
-    const stats = measureStats(rows), lows = measureStats(rows, 'dia');
-    const span = { 1: 'past day', 7: 'past week', 30: 'past month', 90: 'past 3 months' }[days];
-
-    const dl = $('stats');
-    dl.replaceChildren();
-    const unit = shortUnit(kind);
-    const tiles = stats ? [
-      [bars ? 'Daily average' : 'Average', fmt(stats.avg, kind) + (lows ? '/' + fmt(lows.avg, kind) : ''), unit],
-      [bars ? 'Lowest day' : 'Low', fmt(stats.min, kind) + (lows ? '/' + fmt(lows.min, kind) : ''), unit],
-      [bars ? 'Best day' : 'High', fmt(stats.max, kind) + (lows ? '/' + fmt(lows.max, kind) : ''), unit],
-      [bars ? 'Days' : 'Readings', whole.format(rows.length), '']
-    ] : [];
-    for (const [title, value, small] of tiles) {
-      const tile = document.createElement('div');
-      const dd = document.createElement('dd');
-      dd.append(value);
-      if (small) dd.append(Object.assign(document.createElement('small'), { textContent: small }));
-      tile.append(Object.assign(document.createElement('dt'), { textContent: title }), dd);
-      dl.append(tile);
+  // One tile per stat: its latest reading, and the switch that shows it below.
+  function drawPicks(now) {
+    const holder = $('picks');
+    if (!holder.children.length) {
+      for (const of of ['all', ...PICKS]) {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.dataset.k = of;
+        tile.append(...['span', 'strong', 'em'].map(tag => document.createElement(tag)));
+        tile.querySelector('span').textContent = of === 'all' ? 'All' : lookOf(of).short;
+        holder.append(tile);
+      }
     }
-
-    const chart = $('chart');
-    const H = width < 560 ? 200 : 260;
-    chart.setAttribute('viewBox', `0 0 ${width} ${H}`);
-    chart.setAttribute('height', H);
-    chart.replaceChildren();
-    $('tip').hidden = true;
-    const empty = $('plot-empty');
-    empty.hidden = rows.length > 0;
-    if (!rows.length) {
-      empty.textContent = 'No ' + LOOK[kind].verb + ' readings in the ' + span + '.';
-      setText($('legend'), '');
-      chart.setAttribute('aria-label', empty.textContent);
-      plotPoints = [];
-      return;
+    for (const tile of holder.children) {
+      const of = tile.dataset.k;
+      const on = of === 'all' ? !picked.length : picked.includes(of);
+      tile.setAttribute('aria-pressed', String(on));
+      if (of !== 'all') tile.style.setProperty('--c', tone(of).join(' '));
+      let value = '–', unit = '', when = 'No readings';
+      if (of === 'all') { value = String(PICKS.length); unit = 'stats'; when = 'Compare all'; }
+      else if (of === 'sleep') {
+        const night = nights.at(-1);
+        if (night) { value = duration(night.asleep); when = nightName(night); }
+      } else if (of === 'steps') {
+        const walked = stepsToday();
+        when = 'None yet today';
+        if (walked) {
+          value = fmt(walked.steps, of);
+          when = 'Today' + (Number.isFinite(walked.distance) ? ', ' + number.format(walked.distance / 1609.34) + ' mi' : '');
+        }
+      } else {
+        const last = latest(of);
+        if (last) { value = reading(last, of); unit = shortUnit(of); when = ago(last.t).replace(/^(Yesterday|Today), /, (_, day) => (day === 'Today' ? '' : 'Yest. ')); }
+      }
+      const strong = tile.querySelector('strong');
+      strong.replaceChildren(value);
+      if (unit) strong.append(Object.assign(document.createElement('small'), { textContent: unit }));
+      setText(tile.querySelector('em'), when);
     }
+  }
+  function nightName(night) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return night.end >= today.getTime() / 1000 ? 'Last night' : shortDay.format(new Date(night.night * 1000));
+  }
 
-    const left = 44, right = 14, top = 16, bottom = 28;
-    const plotW = Math.max(10, width - left - right), plotH = H - top - bottom;
+  // Every chosen stat gets its own lane and its own scale, and all lanes share
+  // one time axis, so the same moment lines up straight down the page.
+  let lanes = [];
+  let frame = null;
+  let guideAt = null;
+  const withUnit = (value, of) => (of === 'sleep' ? duration(value * 3600)
+    : fmt(value, of) + (shortUnit(of) === '%' ? '%' : shortUnit(of) ? ' ' + shortUnit(of) : ''));
+  function drawLanes(now, width) {
+    for (const button of $('range').children) button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days));
+    const show = picked.length ? picked : PICKS;
+    const narrow = matchMedia('(max-width: 700px)').matches; // the same width as css/health.css
+    const side = narrow ? 0 : 172;      // the words sit beside each lane, or above it on a phone
+    const scale = 40, right = 8;
+    const H = show.length === 1 ? (narrow ? 170 : 230) : show.length === 2 ? 120 : show.length <= 4 ? 84 : narrow ? 48 : 54;
+    const plotW = Math.max(10, width - side - scale - right);
     const since = now - days * DAY;
-    const x = t => left + ((t - since) / (days * DAY)) * plotW;
-    let lo = Math.min(stats.min, lows?.min ?? Infinity), hi = Math.max(stats.max, lows?.max ?? -Infinity);
-    if (bars) lo = 0;
-    const room = Math.max((hi - lo) * 0.15, LOOK[kind].span / 2);
-    lo = bars ? 0 : Math.max(0, lo - room); hi = hi + room;
-    if (kind === 'spo2') hi = Math.min(hi, 101);
-    const y = v => top + (1 - (v - lo) / (hi - lo)) * plotH;
-    const colour = rgb(kind);
+    const x = t => scale + ((t - since) / (days * DAY)) * plotW;
+    frame = { left: side + scale, plotW, since, now, x };
+    const span = { 1: 'day', 7: 'week', 30: 'month', 90: '3 months' }[days];
 
-    const defs = svg('defs');
-    const fill = svg('linearGradient', { id: 'trend-fill', x1: 0, y1: 0, x2: 0, y2: 1 });
-    fill.append(svg('stop', { offset: 0, 'stop-color': colour, 'stop-opacity': '.32' }), svg('stop', { offset: 1, 'stop-color': colour, 'stop-opacity': '0' }));
-    defs.append(fill);
-    chart.append(defs);
+    lanes = show.map(of => {
+      const node = document.createElement('div');
+      node.className = 'lane';
+      node.style.setProperty('--c', tone(of).join(' '));
+      const words = document.createElement('div');
+      words.className = 'lane-words';
+      const [name, big, small] = ['span', 'b', 'small'].map(tag => document.createElement(tag));
+      name.textContent = lookOf(of).short;
+      words.append(name, big, small);
+      const chart = svg('svg', { role: 'img', width: width - side, height: H, viewBox: `0 0 ${width - side} ${H}` });
+      node.append(words, chart);
 
-    // Grid and labels
-    for (const v of ticks(lo, hi)) {
-      chart.append(svg('line', { x1: left, x2: left + plotW, y1: y(v), y2: y(v), class: 'grid' }));
-      const text = svg('text', { x: left - 10, y: y(v) + 4, 'text-anchor': 'end' });
-      text.textContent = fmt(v, kind);
-      chart.append(text);
-    }
+      const sleeping = of === 'sleep';
+      const rows = sleeping ? sleepRows(sleepWindow(nights, days, now)) : rowsFor(of, days, now);
+      const lane = { of, big, small, points: [], bars: sleeping || (of === 'steps' && days > 1), rest: ['–', `Nothing in the past ${span}`] };
+      if (rows.length) {
+        const stats = measureStats(rows), lows = measureStats(rows, 'dia');
+        const trend = sleeping ? sleepTrend(nights, days, now) : windowTrend(all, of, days, now);
+        const range = sleeping ? `${duration(stats.min * 3600)} to ${duration(stats.max * 3600)}` : `${fmt(stats.min, of)} to ${fmt(stats.max, of)}`;
+        let shift = '';
+        if (trend && trend.change !== null) {
+          const by = sleeping ? duration(Math.abs(trend.change) * 3600) : fmt(Math.abs(trend.change), of);
+          shift = by === '0' || by === '0m' ? `, same as ${span} before` : `, ${trend.change > 0 ? 'up' : 'down'} ${by}`;
+        }
+        const mean = lows ? `${fmt(stats.avg, of)}/${fmt(lows.avg, of)} ${shortUnit(of)}` : withUnit(stats.avg, of);
+        // Steps count up through the day, so within one day only the count itself means anything.
+        if (of === 'steps' && days === 1) lane.rest = [fmt(rows.at(-1).value, of), 'Counted by ' + clock.format(new Date(rows.at(-1).t * 1000))];
+        else if (rows.length === 1) lane.rest = [mean.trim(), sleeping ? 'One night' + shift : 'One reading' + shift];
+        else lane.rest = ['Avg ' + mean.trim(), range + shift];
+        drawLane(chart, lane, rows, stats, lows, { H, plotW, scale, since, now, x });
+        chart.setAttribute('aria-label', `${sleeping ? 'Sleep' : MEASURES[of][0]} over the past ${span}: ${lane.rest[0]}, ${lane.rest[1]}`);
+      } else chart.setAttribute('aria-label', `${lookOf(of).short}: nothing in the past ${span}`);
+      return { ...lane, node };
+    });
+    $('lane-list').replaceChildren(...lanes.map(lane => lane.node));
+
+    const axis = $('axis');
+    axis.replaceChildren();
+    axis.setAttribute('width', width); axis.setAttribute('height', 20);
     const labels = xLabels(since, now, days);
-    const step = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(plotW / 64))));
-    for (const [t, anchor] of labels.filter((_, i) => (labels.length - 1 - i) % step === 0)) {
-      const text = svg('text', { x: x(t), y: H - 6, 'text-anchor': anchor });
+    const step = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(plotW / 58))));
+    for (const [t] of labels.filter((_, i) => (labels.length - 1 - i) % step === 0)) {
+      const text = svg('text', { x: side + x(t), y: 14, 'text-anchor': side + x(t) > width - 24 ? 'end' : 'middle' });
       text.textContent = days === 1 ? hour.format(new Date(t * 1000)) : shortDay.format(new Date(t * 1000));
+      axis.append(text);
+    }
+    setText($('legend'), [
+      picked.length ? 'Tap more stats to compare them. Tap one again to take it off.' : 'Tap a stat to see it on its own, then tap more to compare.',
+      days > 1 ? `Up and down are against the ${span} before.` : '',
+      show.includes('bp') ? 'Pressure: solid is the top number, dashed the bottom.' : '',
+      show.includes('sleep') && usualSleep(nights, now).state === 'ready' ? 'The band behind sleep is your usual.' : ''
+    ].filter(Boolean).join(' '));
+    if (guideAt === null) hideGuide(); else showGuide(guideAt);
+  }
+
+  function drawLane(chart, lane, rows, stats, lows, { H, plotW, scale, since, now, x }) {
+    const { of, bars } = lane;
+    const top = 7, bottom = H - 5;
+    const colour = rgb(of);
+    let lo = Math.min(stats.min, lows?.min ?? Infinity), hi = stats.max;
+    const usual = of === 'sleep' ? usualSleep(nights, now) : null;
+    if (usual?.state === 'ready') hi = Math.max(hi, usual.high / 3600);
+    const room = Math.max((hi - lo) * 0.12, lookOf(of).span / 2);
+    lo = bars ? 0 : Math.max(0, lo - room);
+    hi = bars ? hi * 1.06 || 1 : hi + room;
+    if (of === 'spo2') hi = Math.min(hi, 100.5);
+    const y = v => top + (1 - (v - lo) / (hi - lo)) * (bottom - top);
+
+    // A short lane keeps only its outer gridlines so the numbers never collide.
+    let marks = ticks(lo, hi);
+    if (H < 100 && marks.length > 2) marks = [marks[0], marks.at(-1)];
+    for (const v of marks) {
+      chart.append(svg('line', { x1: scale, x2: scale + plotW, y1: y(v), y2: y(v), class: 'grid' }));
+      const text = svg('text', { x: scale - 7, y: Math.min(H - 2, y(v) + 4), 'text-anchor': 'end' });
+      text.textContent = of === 'sleep' ? number.format(v) + 'h' : of === 'steps' && v >= 1000 ? number.format(v / 1000) + 'k' : fmt(v, of);
       chart.append(text);
     }
-
-    plotPoints = [];
+    if (usual?.state === 'ready') {
+      const high = y(usual.high / 3600);
+      chart.append(svg('rect', { x: scale, width: plotW, y: high, height: Math.max(2, y(usual.low / 3600) - high), fill: rgb(of, .16) }));
+    }
     if (bars) {
       const slot = plotW / days;
-      const barW = Math.max(3, Math.min(34, slot * 0.62));
+      const w = Math.max(2, Math.min(34, slot * 0.6));
       for (const row of rows) {
-        const cx = Math.min(left + plotW - barW / 2, Math.max(left + barW / 2, x(row.t)));
-        const h = Math.max(2, y(lo) - y(row.value));
-        chart.append(svg('rect', { x: cx - barW / 2, y: y(row.value), width: barW, height: h, rx: Math.min(6, barW / 2), fill: colour, opacity: '.85' }));
-        plotPoints.push({ x: cx, y: y(row.value), row });
+        // Over one day a night is drawn as long as it lasted.
+        const from = days === 1 ? Math.max(scale, x(row.start)) : 0;
+        const wide = days === 1 ? Math.max(2, x(Math.min(row.end, now)) - from) : w;
+        const cx = days === 1 ? from + wide / 2 : Math.min(scale + plotW - w / 2, Math.max(scale + w / 2, x(row.t)));
+        chart.append(svg('rect', { x: cx - wide / 2, y: y(row.value), width: wide, height: Math.max(1, bottom - y(row.value)), rx: Math.min(3, wide / 3), fill: colour, opacity: '.85' }));
+        lane.points.push({ t: since + ((cx - scale) / plotW) * days * DAY, y: y(row.value), row });
       }
     } else {
-      const points = thin(rows, since, days * DAY, Math.floor(plotW / 4));
+      const columns = Math.max(1, Math.floor(plotW / 4));
+      const points = thin(rows, since, days * DAY, columns);
       const gap = Math.max(3 * 3600, (days * DAY) / 24);
       const runs = [];
       for (const row of points) {
         const run = runs[runs.length - 1];
         if (!run || row.t - run[run.length - 1].t > gap) runs.push([row]); else run.push(row);
       }
-      // Average, faint and dashed behind everything
-      const avgY = y(stats.avg);
-      chart.append(svg('line', { x1: left, x2: left + plotW, y1: avgY, y2: avgY, stroke: rgb(kind, .45), 'stroke-dasharray': '3 5' }));
+      const path = (run, key) => run.filter(row => Number.isFinite(row[key])).map(row => x(row.t).toFixed(1) + ',' + y(row[key]).toFixed(1)).join(' ');
       for (const run of runs) {
-        const line = run.map(row => x(row.t).toFixed(1) + ',' + y(row.value).toFixed(1)).join(' ');
-        if (run.length > 1) {
-          chart.append(svg('polygon', { points: `${x(run[0].t).toFixed(1)},${top + plotH} ${line} ${x(run[run.length - 1].t).toFixed(1)},${top + plotH}`, fill: 'url(#trend-fill)' }));
-          chart.append(svg('polyline', { points: line, fill: 'none', stroke: colour, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+        if (run.length < 2) {
+          chart.append(svg('circle', { cx: x(run[0].t), cy: y(run[0].value), r: 2.4, fill: colour }));
+          if (Number.isFinite(run[0].dia)) chart.append(svg('circle', { cx: x(run[0].t), cy: y(run[0].dia), r: 2, fill: rgb(of, .6) }));
+          continue;
         }
-        if (lows && run.length > 1) {
-          const under = run.filter(row => Number.isFinite(row.dia)).map(row => x(row.t).toFixed(1) + ',' + y(row.dia).toFixed(1)).join(' ');
-          chart.append(svg('polyline', { points: under, fill: 'none', stroke: rgb(kind, .6), 'stroke-width': 2, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' }));
-        }
+        chart.append(svg('polyline', { points: path(run, 'value'), fill: 'none', stroke: colour, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+        if (lows) chart.append(svg('polyline', { points: path(run, 'dia'), fill: 'none', stroke: rgb(of, .6), 'stroke-width': 1.6, 'stroke-dasharray': '4 3', 'stroke-linejoin': 'round' }));
       }
-      const dots = points.length <= 60;
-      for (const row of points) {
-        const px = x(row.t), py = y(row.value);
-        if (dots || runs.some(run => run.length === 1 && run[0] === row)) chart.append(svg('circle', { cx: px, cy: py, r: 2.6, fill: colour }));
-        if (lows && Number.isFinite(row.dia) && dots) chart.append(svg('circle', { cx: px, cy: y(row.dia), r: 2.2, fill: rgb(kind, .6) }));
-        plotPoints.push({ x: px, y: py, row });
-      }
-      const end = points[points.length - 1];
-      chart.append(svg('circle', { cx: x(end.t), cy: y(end.value), r: 9, fill: rgb(kind, .18) }));
-      chart.append(svg('circle', { cx: x(end.t), cy: y(end.value), r: 4.5, fill: colour, class: 'halo', 'stroke-width': 2 }));
+      for (const row of points) lane.points.push({ t: row.t, y: y(row.value), row });
+      lane.averaged = rows.length > columns;
     }
-    chart.append(guide.line, guide.dot);
-    guide.line.setAttribute('y1', top); guide.line.setAttribute('y2', top + plotH);
-    hideGuide();
-    chart.setAttribute('aria-label', `${label} over the ${span}: ${rows.length} ${bars ? 'days' : 'readings'}, from ${fmt(stats.min, kind)} to ${fmt(stats.max, kind)}. Every reading is listed below.`);
-
-    const thinned = !bars && rows.length > Math.floor(plotW / 4);
-    setText($('legend'), (kind === 'bp' ? 'Solid line: top number. Dashed: bottom number. ' : bars ? "Each bar is that day's total. " : 'Dashed line: your average. ')
-      + (thinned ? 'Close readings are averaged together to fit. ' : '') + 'Times are local.');
-  }
-
-  // The week and the month, whatever range the chart is showing.
-  function drawAverages(now) {
-    const holder = $('averages');
-    holder.replaceChildren();
-    const unit = shortUnit(kind);
-    for (const [span, title, before] of [[7, '7-day average', 'the 7 days before'], [30, '30-day average', 'the 30 days before']]) {
-      const trend = windowTrend(all, kind, span, now);
-      const box = document.createElement('div');
-      const dd = document.createElement('dd');
-      dd.append(trend ? fmt(trend.avg, kind) + (trend.dia ? '/' + fmt(trend.dia, kind) : '') : '–');
-      if (unit && trend) dd.append(Object.assign(document.createElement('small'), { textContent: unit }));
-      let line = 'No readings yet';
-      if (trend && trend.change === null) line = `From ${trend.days} ${trend.days === 1 ? 'day' : 'days'} so far`;
-      else if (trend) {
-        const shift = fmt(Math.abs(trend.change), kind);
-        line = shift === '0' ? 'Same as ' + before : (trend.change > 0 ? 'Up ' : 'Down ') + shift + ' from ' + before;
-      }
-      box.append(Object.assign(document.createElement('dt'), { textContent: title }), dd, Object.assign(document.createElement('dd'), { className: 'shift', textContent: line }));
-      holder.append(box);
-    }
+    lane.dot = svg('circle', { class: 'halo', r: 4.5, 'stroke-width': 2, fill: colour, visibility: 'hidden' });
+    chart.append(lane.dot);
   }
 
   // Today against his own recent days. Built only from saved readings.
@@ -1006,104 +1047,42 @@ function start() {
       : 'A few more days of readings and this page can show what is usual for you.'));
   }
 
-  // Hover or touch the chart to read any point.
-  let plotPoints = [];
-  const guide = {
-    line: svg('line', { class: 'guide', 'stroke-width': 1 }),
-    dot: svg('circle', { class: 'halo', r: 5.5, 'stroke-width': 2 })
-  };
+  // Point at any moment to read every lane at that same moment.
   function hideGuide() {
-    guide.line.setAttribute('visibility', 'hidden');
-    guide.dot.setAttribute('visibility', 'hidden');
-    $('tip').hidden = true;
-  }
-  function showGuide(event) {
-    if (!plotPoints.length) return;
-    const box = $('chart').getBoundingClientRect();
-    const px = event.clientX - box.left;
-    let best = plotPoints[0];
-    for (const point of plotPoints) if (Math.abs(point.x - px) < Math.abs(best.x - px)) best = point;
-    guide.line.setAttribute('x1', best.x); guide.line.setAttribute('x2', best.x);
-    guide.dot.setAttribute('cx', best.x); guide.dot.setAttribute('cy', best.y);
-    guide.dot.setAttribute('fill', rgb(kind));
-    guide.line.removeAttribute('visibility');
-    guide.dot.removeAttribute('visibility');
-    const tip = $('tip');
-    const bars = kind === 'steps' && days > 1;
-    const unit = shortUnit(kind);
-    tip.replaceChildren(
-      Object.assign(document.createElement('b'), { textContent: reading(best.row, kind) + (unit ? ' ' + unit : bars ? ' steps' : '') }),
-      Object.assign(document.createElement('span'), { textContent: bars ? dayName.format(new Date(best.row.t * 1000)) : stamp.format(new Date(best.row.t * 1000)) })
-    );
-    tip.hidden = false;
-    const half = tip.offsetWidth / 2;
-    tip.style.left = Math.min(box.width - half, Math.max(half, best.x)) + 'px';
-    tip.style.top = best.y + 'px';
-  }
-
-  function drawCards(now) {
-    const holder = $('cards');
-    if (!holder.children.length) {
-      for (const of of KINDS) {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'card';
-        card.dataset.k = of;
-
-        card.innerHTML = '<span></span><strong></strong><em></em><svg preserveAspectRatio="none" aria-hidden="true"></svg><small class="week"></small>';
-        card.querySelector('span').textContent = LOOK[of].short;
-        card.addEventListener('click', () => { choose(of, true); render(); });
-        holder.append(card);
-      }
-    }
-    for (const card of holder.children) {
-      const of = card.dataset.k;
-      card.style.setProperty('--c', tone(of).join(' '));
-      card.setAttribute('aria-pressed', String(of === kind));
-      const last = latest(of);
-      const walked = of === 'steps' ? stepsToday() : null;
-      const strong = card.querySelector('strong');
-      const today = of === 'steps' ? walked && { value: walked.steps, t: now } : last;
-      strong.replaceChildren(reading(today, of));
-      const unit = shortUnit(of);
-      if (unit && today) strong.append(Object.assign(document.createElement('small'), { textContent: unit }));
-      card.querySelector('em').textContent = of === 'steps' ? !walked ? 'None saved yet today' : 'Today' + (Number.isFinite(walked.distance) ? ', ' + number.format(walked.distance / 1609.34) + ' miles' : '') + (Number.isFinite(local?.calories) ? ', ' + whole.format(local.calories) + ' calories' : '') : last ? ago(last.t) : 'No readings yet';
-      const week = windowTrend(all, of, 7, now);
-      const range = !week ? 'Nothing in the past 7 days'
-        : of === 'steps' ? `7 days: ${fmt(week.avg, of)} a day, best ${fmt(week.max, of)}`
-        : `7 days: ${fmt(week.min, of)} to ${fmt(week.max, of)}, average ${fmt(week.avg, of)}`;
-      card.querySelector('.week').textContent = range;
-      card.setAttribute('aria-label', `${MEASURES[of][0]}: ${reading(today, of)} ${unit}. ${range}. Show it over time.`);
-      spark(card.querySelector('svg'), of, rowsFor(of, 7, now), now, 7);
+    guideAt = null;
+    $('cross').hidden = true;
+    setText($('lane-when'), '');
+    for (const lane of lanes) {
+      lane.dot?.setAttribute('visibility', 'hidden');
+      setText(lane.big, lane.rest[0]);
+      setText(lane.small, lane.rest[1]);
     }
   }
-
-  function spark(graphic, of, rows, now, days) {
-    graphic.replaceChildren();
-    const W = 200, H = 40;
-    graphic.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    if (!rows.length) return;
-    const s = measureStats(rows);
-    const lo = of === 'steps' && days > 1 ? 0 : s.min - Math.max((s.max - s.min) * 0.15, LOOK[of].span / 4);
-    const hi = s.max + Math.max((s.max - s.min) * 0.15, LOOK[of].span / 4);
-    // Fill the card from the first reading to the last, so a few days of data in a long range still reads.
-    const bars = of === 'steps' && days > 1;
-    const first = rows[0].t, last = rows[rows.length - 1].t;
-    const pad = bars ? DAY / 2 : 0;
-    const since = first - pad, width = Math.max(last - first + pad * 2, bars ? DAY : 3600);
-    const x = t => ((t - since) / width) * W;
-    const y = v => 2 + (1 - (v - lo) / (hi - lo)) * (H - 4);
-    if (of === 'steps' && days > 1) {
-      const w = Math.min(26, Math.max(2, (W * DAY / width) * 0.55));
-      for (const row of rows) graphic.append(svg('rect', { x: x(row.t) - w / 2, y: y(row.value), width: w, height: H - y(row.value), rx: 1.5, fill: rgb(of, .8) }));
-      return;
+  function showGuide(t) {
+    if (!frame) return;
+    guideAt = Math.min(frame.now, Math.max(frame.since, t));
+    const cross = $('cross');
+    cross.hidden = false;
+    cross.style.left = frame.left - 40 + frame.x(guideAt) + 'px';
+    const at = new Date(guideAt * 1000);
+    setText($('lane-when'), days <= 7 ? stamp.format(at) : dayName.format(at));
+    for (const lane of lanes) {
+      const reach = lane.bars ? (days === 1 ? DAY / 4 : DAY * 0.6) : Math.max(2 * 3600, (days * DAY) / 40);
+      const point = nearestPoint(lane.points, guideAt, reach);
+      lane.dot?.setAttribute('visibility', point ? 'visible' : 'hidden');
+      if (!point) { setText(lane.big, '–'); setText(lane.small, 'Nothing near this time'); continue; }
+      lane.dot.setAttribute('cx', frame.x(point.t));
+      lane.dot.setAttribute('cy', point.y);
+      setText(lane.big, lane.of === 'bp' ? reading(point.row, 'bp') + ' mmHg' : withUnit(point.row.value, lane.of));
+      const when = new Date(point.row.t * 1000);
+      setText(lane.small, lane.bars ? dayName.format(when) : (lane.averaged ? 'Around ' : '') + (days === 1 ? clock.format(when) : stamp.format(when)));
     }
-    const points = thin(rows, since, width, 60);
-    if (points.length === 1) { graphic.append(svg('circle', { cx: x(points[0].t), cy: y(points[0].value), r: 2.5, fill: rgb(of) })); return; }
-    graphic.append(svg('polyline', {
-      points: points.map(row => x(row.t).toFixed(1) + ',' + y(row.value).toFixed(1)).join(' '),
-      fill: 'none', stroke: rgb(of), 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke'
-    }));
+  }
+  function pointGuide(event) {
+    if (!frame) return;
+    const px = event.clientX - $('lanes').getBoundingClientRect().left - frame.left;
+    if (px < -12 || px > frame.plotW + 12) { hideGuide(); return; }
+    showGuide(frame.since + (px / frame.plotW) * days * DAY);
   }
 
   function drawLog() {
@@ -1216,14 +1195,23 @@ function start() {
 
   /* -- Wiring -- */
 
-  $('tabs').addEventListener('click', event => {
+  for (const id of ['tabs', 'log-tabs']) $(id).addEventListener('click', event => {
     const button = event.target.closest('button[data-k]');
-    if (button) { choose(button.dataset.k, false); render(); }
+    if (button) { choose(button.dataset.k); render(); }
+  });
+  $('picks').addEventListener('click', event => {
+    const button = event.target.closest('button[data-k]');
+    if (!button) return;
+    picked = togglePick(picked, button.dataset.k);
+    if (picked.length === 1 && !measuring()) choose(picked[0]);
+    keepView();
+    render(true);
   });
   $('range').addEventListener('click', event => {
     const button = event.target.closest('button[data-days]');
     if (!button) return;
     days = Number(button.dataset.days);
+    keepView();
     charts.dirty = true;
     render();
   });
@@ -1244,11 +1232,19 @@ function start() {
   $('refresh').addEventListener('click', refresh);
   $('gate-retry').addEventListener('click', () => void load(token));
   $('log-more').addEventListener('click', more);
-  const plot = $('chart');
-  plot.addEventListener('pointermove', showGuide);
-  plot.addEventListener('pointerdown', showGuide);
-  plot.addEventListener('pointerleave', hideGuide);
-  new ResizeObserver(() => render()).observe($('plot'));
+  const area = $('lanes');
+  area.addEventListener('pointermove', pointGuide);
+  area.addEventListener('pointerdown', pointGuide);
+  area.addEventListener('pointerleave', hideGuide);
+  area.addEventListener('blur', hideGuide);
+  area.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { hideGuide(); return; }
+    const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!way || !frame) return;
+    event.preventDefault();
+    showGuide((guideAt ?? frame.now) + way * (days === 1 ? 1800 : days === 7 ? 3 * 3600 : DAY));
+  });
+  new ResizeObserver(() => render()).observe(area);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     connect();
@@ -1292,7 +1288,10 @@ function xLabels(since, now, days) {
   const every = days <= 7 ? 1 : days <= 30 ? 7 : 21;
   const out = [];
   const day = new Date(now * 1000); day.setHours(0, 0, 0, 0);
-  for (let t = day.getTime() / 1000; t > since + DAY * 0.3; t -= every * DAY) out.unshift([t, 'middle']);
+  // Each date sits under the middle of its own day, where that day's bar is.
+  for (let t = day.getTime() / 1000 + DAY / 2; t > since; t -= every * DAY) {
+    if (t <= now || now - t > -DAY / 4) out.unshift([Math.min(t, now), 'middle']);
+  }
   return out;
 }
 

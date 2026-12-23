@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS } from '../js/health-history.js';
+import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS, PICKS, togglePick, nearestPoint, sleepRows, sleepTrend } from '../js/health-history.js';
 import { cleanRingReadings } from '../api/workerbee.js';
 import workerbee from '../api/workerbee.js';
 
@@ -199,4 +199,34 @@ test('the history endpoint keeps a well formed sleep stretch and drops a malform
     { kind: 'sleep', t, value: t + H, dia: 7 }, { kind: 'sleep', t, value: t + 13 * H, dia: 2 },
     { kind: 'sleep', t, value: t + H, dia: 4, extra: 'x' }
   ]), [{ kind: 'sleep', t, value: t + H, dia: 1 }, { kind: 'sleep', t, value: t + H, dia: 4 }]);
+});
+
+/* ---- Over time: several stats on the same dates ---- */
+test('tapping stats shows one, compares more, and never leaves the chart empty', () => {
+  assert.deepEqual(togglePick([], 'hrv'), ['hrv']);
+  assert.deepEqual(togglePick(['hrv'], 'hr'), ['hr', 'hrv']);     // always in the page's order
+  assert.deepEqual(togglePick(['hr', 'hrv'], 'hr'), ['hrv']);
+  assert.deepEqual(togglePick(['hrv'], 'hrv'), []);               // the last one off means every stat
+  assert.deepEqual(togglePick(['hrv', 'sleep'], 'all'), []);
+  assert.deepEqual(togglePick(PICKS.slice(1), 'hr'), []);         // every stat picked is the same as all
+  assert.deepEqual(togglePick(['hr'], 'nonsense'), []);
+});
+
+test('reading across stats never borrows a value from too far away', () => {
+  const points = [{ t: 100 }, { t: 200 }, { t: 900 }];
+  assert.equal(nearestPoint(points, 160, 50).t, 200);
+  assert.equal(nearestPoint(points, 500, 50), null);
+  assert.equal(nearestPoint([], 500, 50), null);
+});
+
+test('sleep joins the shared dates on the day he woke, and claims a change only with enough earlier nights', () => {
+  const now = local(20, 12);
+  const recent = [nightOf(17, 7), nightOf(18, 8), nightOf(19, 9)];
+  assert.deepEqual(sleepRows([recent[0]]).map(r => [r.kind, r.t, r.value]), [['sleep', local(18, 12), 7]]);
+  assert.deepEqual(sleepRows([{ ...recent[0], asleep: 0 }]), []);
+  assert.equal(sleepTrend([], 7, now), null);
+  const thinBefore = [nightOf(8, 6), nightOf(9, 6)];
+  assert.equal(sleepTrend([...thinBefore, ...recent], 7, now).change, null);
+  const trend = sleepTrend([...thinBefore, nightOf(10, 6), ...recent], 7, now);
+  assert.deepEqual([trend.avg, trend.min, trend.max, trend.change], [8, 7, 9, 2]);
 });
