@@ -68,6 +68,10 @@
       "destination": "/api/systeme-webhook?channel=gift-delivery"
     },
     {
+      "source": "/api/comm-signup",
+      "destination": "/api/systeme-webhook?channel=comm-signup"
+    },
+    {
       "source": "/studio",
       "destination": "/index.html"
     },

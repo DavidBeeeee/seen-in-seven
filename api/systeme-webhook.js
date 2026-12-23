@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import giftDeliveryHandler from './_lib/gift-delivery.js';
+import commSignupHandler from './_lib/comm-signup.js';
 
 export const config = {
   api: { bodyParser: false }
@@ -80,6 +81,9 @@ async function callSupabaseRpc(name, args, env) {
 export default async function handler(req, res) {
   if ((req.query && req.query.channel === 'gift-delivery') || (req.url && req.url.startsWith('/api/gift-delivery'))) {
     return giftDeliveryHandler(req, res);
+  }
+  if ((req.query && req.query.channel === 'comm-signup') || (req.url && req.url.startsWith('/api/comm-signup'))) {
+    return commSignupHandler(req, res);
   }
 
   if (req.method !== 'POST') {

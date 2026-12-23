@@ -188,13 +188,19 @@ const TYPO_FIXES = [
 for (const bad of ['into into', '`been through', 'telepromptor', 'vcation', 'whats happening']) {
   assert.ok(!tools.includes(bad), `tools.html still has "${bad}"`);
 }
-let undone = tools;
+// 2026-12-23: the card pictures moved from the old Carrd site into
+// assets/tools, since that site is losing the domain. Only their address may differ.
+const asCarrd = tools.replace(/\/assets\/tools\/([^"]+)/g, (_, file) => {
+  assert.ok(fs.existsSync(new URL('../assets/tools/' + file, import.meta.url)), `tools picture exists: ${file}`);
+  return 'https://coloradomastermind.com/assets/images/' + file + '?v=09c90c5e';
+});
+let undone = asCarrd;
 for (const [fixed, original] of TYPO_FIXES) {
   assert.equal(undone.split(fixed).length - 1, 1, `fix present once: ${fixed}`);
   undone = undone.replace(fixed, original);
 }
 assert.equal(sha(undone), 'f15e1ebdcc818d32abf29284facb7ba59c8fe3866310468dbc6d1a8a63061860', 'tools.html differs from the original beyond the five typo fixes');
-const links = [...tools.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+const links = [...asCarrd.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(links.length, 98, 'every tools link and image is still there');
 assert.equal(sha(links.join('\n')), 'e02d1abfefd58e5caaaa4a9591dcb352427d112c57f13b7e76b5de7eef42f07a', 'tools links unchanged');
 assert.equal((tools.match(/\$[0-9][0-9,]*/g) || []).join(' '), '$597 $97 $800 $497 $20 $15 $15 $4', 'tools prices unchanged');
