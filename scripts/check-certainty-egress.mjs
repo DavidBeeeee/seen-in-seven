@@ -81,6 +81,41 @@ async function warningFixture(threshold) {
 
 for (const threshold of [60, 80, 95]) await warningFixture(threshold);
 
+// WBR-444, 2026-12-23: the live quota ran out with zero warnings because
+// PostgREST returns at most 1,000 rows however large `limit` is. A server that
+// enforces that cap must still produce the 95% warning from 3,500 small rows.
+{
+  const ledger = Array.from({ length: 3500 }, () => ({
+    event_type: EGRESS_RESPONSE_EVENT,
+    created_at: NOW.toISOString(),
+    detail: { route: 'workerbee-api', bytes: countedFor(96) / 3500 }
+  }));
+  const receipts = [];
+  const sent = [];
+  let pages = 0;
+  const capped = async (url, init = {}) => {
+    if (init.method === 'POST') { receipts.push(String(url)); return response('', 201); }
+    pages += 1;
+    const range = String((init.headers || {}).Range || '0-999').split('-').map(Number);
+    const end = Math.min(range[1], range[0] + 999);
+    return response(ledger.slice(range[0], end + 1));
+  };
+  const result = await checkAndWarnEgress({
+    fetchFn: capped, supabaseUrl: 'https://fixture.supabase.co', serviceKey: 'fixture', to: 'ops@example.test',
+    now: NOW, send: async (message) => { sent.push(message); return 'resend-capped'; }
+  });
+  assert.equal(pages, 4, 'reads every 1,000-row page and stops on the short one');
+  assert.ok(result.status.percent > 95, 'counts all 3,500 rows, not the first 1,000');
+  assert.deepEqual(result.sent, [60, 80, 95]);
+  const failing = await checkAndWarnEgress({
+    fetchFn: async (url, init = {}) => init.method === 'POST' ? response('', 201) : response({ message: 'restricted' }, 402),
+    supabaseUrl: 'https://fixture.supabase.co', serviceKey: 'fixture', to: 'ops@example.test', now: NOW, send: async () => 'x'
+  });
+  assert.equal(failing.ok, false);
+  assert.equal(failing.error, 'ledger-read-failed');
+  pass('row-capped ledger', 'four pages read under a 1,000-row cap; 60/80/95 all fire; a refused read reports failure');
+}
+
 const at80 = summarizeEgress([{
   event_type: EGRESS_RESPONSE_EVENT,
   created_at: NOW.toISOString(),

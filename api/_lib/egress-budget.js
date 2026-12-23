@@ -12,6 +12,9 @@ export const EGRESS_WARNING_EVENT = 'studio_egress_warning';
 // each warning fires early rather than late. docs/certainty-readiness.md has the
 // counted percent where each one fires.
 export const EGRESS_UNMETERED_MARGIN = 0.25;
+// PostgREST max-rows on this project; a page shorter than this is the last.
+export const EGRESS_LEDGER_PAGE_ROWS = 1000;
+export const EGRESS_LEDGER_MAX_PAGES = 50;
 // One reported event can only move the month so far. A browser or a script can
 // report anything, so a bad number cannot trip every warning by itself.
 export const REPORTED_EVENT_MAX_BYTES = 64 * 1024 * 1024;
@@ -206,16 +209,40 @@ export async function checkAndWarnEgress({
     'created_at': 'gte.' + monthStart,
     // Only the StorySculpt events that carry a measurement. This read is itself egress.
     or: `(event_type.eq.${EGRESS_RESPONSE_EVENT},event_type.eq.${EGRESS_WARNING_EVENT},and(event_type.like.storysculpt_*,detail->egress.not.is.null))`,
-    limit: '50000'
+    order: 'created_at.asc'
   });
-  const response = await fetchFn(String(supabaseUrl).replace(/\/$/, '') + '/rest/v1/logs?' + query, {
-    headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey }
-  });
-  if (!response.ok) return { ok: false, error: 'ledger-read-failed', status: response.status };
-  const measured = await readJsonWithBytes(response);
-  const rows = Array.isArray(measured.data) ? measured.data : [];
+  // WBR-444, 2026-12-23: PostgREST caps every response at its max-rows (1,000 on
+  // this project) whatever `limit` says, so a single read silently counted only
+  // the first page of a 5,000-row month and no warning ever fired before the
+  // quota ran out. Read every page, and treat an incomplete read as a failure.
+  const rows = [];
+  let ledgerBytes = 0;
+  for (let page = 0; page < EGRESS_LEDGER_MAX_PAGES; page += 1) {
+    const from = page * EGRESS_LEDGER_PAGE_ROWS;
+    const response = await fetchFn(String(supabaseUrl).replace(/\/$/, '') + '/rest/v1/logs?' + query, {
+      headers: {
+        apikey: serviceKey,
+        Authorization: 'Bearer ' + serviceKey,
+        'Range-Unit': 'items',
+        Range: `${from}-${from + EGRESS_LEDGER_PAGE_ROWS - 1}`
+      }
+    });
+    if (!response.ok) {
+      await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: ledgerBytes });
+      return { ok: false, error: 'ledger-read-failed', status: response.status, rowsRead: rows.length };
+    }
+    const measured = await readJsonWithBytes(response);
+    ledgerBytes += measured.bytes;
+    const batch = Array.isArray(measured.data) ? measured.data : [];
+    rows.push(...batch);
+    if (batch.length < EGRESS_LEDGER_PAGE_ROWS) break;
+    if (page === EGRESS_LEDGER_MAX_PAGES - 1) {
+      await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: ledgerBytes });
+      return { ok: false, error: 'ledger-too-large', rowsRead: rows.length };
+    }
+  }
   // This read is itself egress, and it grows with the month.
-  await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: measured.bytes });
+  await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: ledgerBytes });
   const status = summarizeEgress(rows, now);
   const due = warningsDue(status);
   const sent = [];
