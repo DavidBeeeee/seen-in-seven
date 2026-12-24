@@ -17,6 +17,7 @@
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script>try{if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'}catch(e){}</script>
+<link rel="stylesheet" href="/css/site-links.css?v=1">
 </head>
 <body>
   <main class="eee-gate" id="eee-access-gate"><section class="eee-gate-box"><span class="studio-mark">SV</span><h1 id="eee-gate-title">Checking your library access.</h1><p id="eee-gate-copy">Your Studio access will be ready in a moment.</p><a class="primary-button" id="eee-gate-button" href="/"><span>Return to Studio</span><i data-lucide="arrow-right"></i></a></section></main>
@@ -25,7 +26,6 @@
     <header class="studio-header eee-header">
       <a class="studio-brand" href="/"><span class="studio-mark">SV</span><span><strong>Solution Vault</strong><small>Your Digital Library of Expert Answers</small></span></a>
       <div class="header-actions">
-        <a class="secondary-button" href="/"><i data-lucide="layout-grid"></i><span>My Studio</span></a>
         <button class="icon-button" data-eee-theme type="button" title="Change color theme" aria-label="Change color theme"><i data-lucide="sun" class="theme-sun-icon"></i><i data-lucide="moon" class="theme-moon-icon"></i></button>
         <button class="account-button" id="eee-account-button" type="button" aria-expanded="false" aria-haspopup="menu">
           <span class="account-avatar" id="eee-account-avatar">V</span>
@@ -33,7 +33,8 @@
           <i data-lucide="chevron-down"></i>
         </button>
       </div>
-    </header>
+      <nav class="site-links" aria-label="Site"><a href="https://www.coloradomastermind.com">Home</a><a href="/">Studio</a></nav>
+  </header>
 
     <div class="account-menu" id="eee-account-menu" hidden>
       <div class="account-menu-email" id="eee-menu-email"></div>

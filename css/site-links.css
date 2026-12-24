@@ -1,0 +1,25 @@
+/* Small "Home / Studio" links at the bottom right of the Studio bar.
+   David, 2026-12-24: quiet underlined links, matching the Colorado Mastermind
+   homepage and its congratulations page. Home is that homepage. */
+.site-links { display: flex; align-self: flex-end; flex: none; margin: 0 -7px 3px 0; }
+.site-links a {
+  padding: 4px 7px;
+  color: var(--studio-muted, var(--muted, inherit));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.site-links a:hover { color: var(--studio-text, var(--text, inherit)); }
+.studio-header .header-actions:has(+ .site-links) { margin-left: auto; }
+@media (max-width: 780px) {
+  /* Buttons on top, links under them, in a slightly taller bar. */
+  :root:has(.site-links) { --header-height: 82px; }
+  .studio-header:has(.site-links) { position: fixed; gap: 10px; }
+  .studio-header:has(.site-links) .header-actions { align-self: flex-start; margin-top: 8px; }
+  .site-links { position: absolute; right: 16px; bottom: 0; }
+}
+/* The Studio link replaces the network page's My Studio button. */
+.studio-header:has(.site-links) #network-studio-link { display: none; }
