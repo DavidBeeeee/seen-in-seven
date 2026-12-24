@@ -106,6 +106,7 @@
     "check:duet-dashboard-card": "node scripts/check-duet-dashboard-card.mjs",
     "check:todo-mockup-review": "node --test tests/todo-mockup-review.test.mjs",
     "check:cover-mockups": "node --test tests/cover-mockups.test.mjs",
-    "check:comm-signup": "node --test tests/comm-signup.test.mjs"
+    "check:comm-signup": "node --test tests/comm-signup.test.mjs",
+    "check:tag-gifts": "node --test tests/tag-gifts.test.mjs"
   }
 }
