@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#111716">
   <title>Employee Dashboard</title>
   <link rel="icon" href="/assets/workerbee-mark.svg">
-  <link rel="stylesheet" href="/css/workerbee.css?v=cmo-desk-edit-v1">
+  <link rel="stylesheet" href="/css/workerbee.css?v=desk-extras-1">
   <style>
     /* WBR-553. Three header buttons: keep them at the right edge and let the name wrap on phones. */
     body[data-workerbee-surface="cmo"] .wb-header { grid-template-columns: minmax(0, 1fr) auto; }
@@ -80,6 +80,11 @@
         <div class="cmo-roster" id="cmo-roster" role="tablist" aria-label="AI employee roster"></div>
         <div class="cmo-employee-meta" id="cmo-employee-meta"></div>
 
+        <div class="cmo-desk-extras" id="cmo-accountability" aria-live="polite"></div>
+        <div class="done-filters cmo-desk-search">
+          <input id="cmo-desk-search" type="search" autocomplete="off" placeholder="Search desk cards" aria-label="Search desk cards">
+        </div>
+
         <div class="cmo-desk-columns" id="cmo-desk-columns">
           <section class="cmo-desk-column" id="cmo-col-supervisor" aria-labelledby="cmo-col-supervisor-title">
             <header class="cmo-col-head">
@@ -110,6 +115,8 @@
           <summary id="cmo-desk-done-summary">Completed items</summary>
           <div class="cmo-desk-list" id="cmo-desk-done-list"></div>
         </details>
+
+        <div class="cmo-desk-extras" id="cmo-handoff-feed"></div>
       </section>
 
       <section class="cmo-m300-section" id="cmo-m300" aria-labelledby="cmo-m300-heading">
@@ -138,6 +145,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/cmo.js?v=employee-dashboard-1"></script>
+  <script type="module" src="/js/cmo.js?v=employee-dashboard-desk-extras-1"></script>
 </body>
 </html>

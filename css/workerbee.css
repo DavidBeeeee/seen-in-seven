@@ -457,6 +457,9 @@ h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; }
 .desk-handoff-feed li + li { margin-top: 16px; }
 .desk-speaker { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-weight: 600; }
 .desk-date { font-size: .85em; }
+.cmo-desk-extras:not(:empty) { margin: 16px 0; }
+.cmo-desk-search { margin: 12px 0; }
+.cmo-desk-search input { width: 100%; max-width: 420px; }
 @media (max-width: 420px) { .desk-accountability, .desk-handoff-feed { padding: 12px; } }
 .period-tabs::-webkit-scrollbar { display: none; }
 .period-tab { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
