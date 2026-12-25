@@ -4,7 +4,7 @@
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.workerbee_publication_read(p_profile text, p_server_secret text DEFAULT NULL::text)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' SET work_mem TO '16MB' AS $$
 DECLARE sources text[];
 BEGIN
   IF NOT public.workerbee_authorized(p_server_secret) THEN
@@ -48,25 +48,61 @@ GRANT EXECUTE ON FUNCTION public.workerbee_publication_read(text,text) TO anon,a
 
 -- Internal only: page readers select updates directly, never build full bootstrap.
 CREATE OR REPLACE FUNCTION public.workerbee_page_updates(p_page text)
-RETURNS json LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+RETURNS json LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' SET work_mem TO '16MB' AS $$
+  WITH update_notes AS (
+    SELECT n.update_id,json_agg(n ORDER BY n.created_at) AS notes
+    FROM public.workerbee_task_notes n WHERE n.update_id IS NOT NULL GROUP BY n.update_id
+  ), shown AS MATERIALIZED (
+    SELECT coalesce(min(r.metadata->>'report_date'),'') AS oldest_report
+    FROM public.workerbee_updates r
+    WHERE r.status='active' AND r.kind='summary' AND r.metadata->>'source'='daily-report'
+  ), visible AS MATERIALIZED (
+    SELECT u.* FROM public.workerbee_updates u
+    WHERE u.status='active' OR (u.status<>'active'
+      AND (u.status<>'deferred' OR u.updated_at>=now()-interval '14 days')
+      AND coalesce(nullif(u.metadata->>'completed_at','')::timestamptz,u.updated_at)>=now()-interval '90 days')
+  ), latest_metrics AS (
+    -- Same snapshot-date ordering as metricSnapshots() in js/workerbee.js.
+    SELECT id FROM visible WHERE kind='diagnostic' AND metadata->>'source'='metrics'
+      AND metadata->'snapshot' IS NOT NULL AND metadata->'snapshot'<>'null'::jsonb
+    ORDER BY metadata->'snapshot'->>'date' DESC,created_at DESC,id DESC LIMIT 1
+  )
   SELECT coalesce(json_agg(json_build_object(
     'id',u.id,'kind',u.kind,'title',u.title,
-    'body',CASE WHEN u.status='deferred' AND u.kind='summary' AND u.metadata->>'source'='daily-report' THEN '' ELSE u.body END,
+    'body',CASE
+      WHEN u.status='deferred' AND u.kind='summary' AND u.metadata->>'source'='daily-report' THEN ''
+      WHEN p_page='dashboard' AND u.metadata->>'source'='work-order-history'
+        AND u.metadata->>'date'<shown.oldest_report THEN ''
+      ELSE u.body END,
     'status',u.status,'action_id',u.action_id,'due_at',u.due_at,
     'metadata',CASE
       WHEN u.status='deferred' AND u.kind='summary' AND u.metadata->>'source'='daily-report'
         THEN jsonb_build_object('source',u.metadata->'source','report_date',u.metadata->'report_date')
       WHEN p_page='momentum300' THEN u.metadata
-      ELSE u.metadata - 'momentum_hub_artifact' END,
+      ELSE (CASE
+        WHEN u.status<>'active' AND u.kind='outcome' AND u.metadata->>'source'='morning-work-order'
+          AND u.metadata->>'date'<shown.oldest_report
+          THEN u.metadata - ARRAY['walkthrough','delivery','build_contract','done_when']
+        ELSE u.metadata END) - 'momentum_hub_artifact' END,
     'created_at',u.created_at,'updated_at',u.updated_at,
-    'notes',coalesce((SELECT json_agg(to_json(n) ORDER BY n.created_at)
-      FROM public.workerbee_task_notes n WHERE n.update_id=u.id),'[]'::json)
+    'notes',coalesce(n.notes,'[]'::json)
   ) ORDER BY u.created_at DESC),'[]'::json)
-  FROM public.workerbee_updates u
-  WHERE (p_page<>'momentum300' OR u.metadata ? 'momentum_hub_artifact')
-    AND (u.status='active' OR (u.status<>'active'
-      AND (u.status<>'deferred' OR u.updated_at>=now()-interval '14 days')
-      AND coalesce(nullif(u.metadata->>'completed_at','')::timestamptz,u.updated_at)>=now()-interval '90 days'));
+  FROM visible u CROSS JOIN shown LEFT JOIN update_notes n ON n.update_id=u.id
+  WHERE CASE p_page
+    WHEN 'momentum300' THEN u.metadata ? 'momentum_hub_artifact'
+    WHEN 'dashboard' THEN (
+      u.metadata->>'source'=ANY(ARRAY['this-week','runtime-health-gate','evolution-grade','daily-report',
+        'metrics','roadmap','execution-queue','commitment','morning-work-order','work-order-history'])
+      OR u.kind='needs_david')
+      AND (u.metadata->>'source' IS DISTINCT FROM 'metrics' OR u.id IN (SELECT id FROM latest_metrics))
+    WHEN 'todo' THEN (u.metadata->>'source'=ANY(ARRAY['commitment','operations-catalog','lane-boundaries'])
+      OR u.kind IN ('commitment','needs_david','blocker')
+      OR (u.status='active' AND u.kind IN ('outcome','proposal')))
+      AND u.metadata->>'source' IS DISTINCT FROM 'metrics'
+      AND u.metadata->>'source' IS DISTINCT FROM 'work-order-history'
+    WHEN 'analytics' THEN u.metadata->>'source'=ANY(ARRAY['metrics','operations-catalog','roadmap','execution-queue','commitment'])
+      OR u.kind='needs_david'
+    ELSE false END;
 $$;
 REVOKE ALL ON FUNCTION public.workerbee_page_updates(text) FROM public,anon,authenticated,service_role;
 
@@ -100,15 +136,25 @@ BEGIN
     IF p_profile IN ('dashboard','todo','analytics','momentum300') THEN
       result := result || jsonb_build_object('updates',public.workerbee_page_updates(p_profile));
     END IF;
-    IF p_profile IN ('todo','clients') THEN
+    IF p_profile IN ('dashboard','todo','clients') THEN
       -- Existing task producer is already scoped; it does not build bootstrap.
       result := result || public.workerbee_read('tasks',p_server_secret);
     END IF;
-    IF p_profile='todo' THEN
-      result := result || jsonb_build_object('clients',coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'id',c.id,'name',c.name,'stable_key',c.stable_key,'archived_at',c.archived_at)
-        ORDER BY c.display_order NULLS LAST,c.name) FROM public.workerbee_clients c),'[]'::jsonb));
+    IF p_profile IN ('dashboard','todo') THEN
+      result := result || jsonb_build_object('clients',coalesce((SELECT jsonb_agg(to_jsonb(c) || jsonb_build_object(
+        'notes',coalesce((SELECT jsonb_agg(to_jsonb(n) ORDER BY n.created_at)
+          FROM public.workerbee_client_notes n WHERE n.client_id=c.id),'[]'::jsonb),
+        'changes',coalesce((SELECT jsonb_agg(to_jsonb(ch) ORDER BY ch.created_at DESC)
+          FROM public.workerbee_client_changes ch WHERE ch.client_id=c.id),'[]'::jsonb))
+        ORDER BY c.archived_at IS NOT NULL,c.display_order NULLS LAST,c.name) FROM public.workerbee_clients c),'[]'::jsonb));
     ELSIF p_profile='clients' THEN result := result || public.workerbee_read('operations',p_server_secret);
+    END IF;
+    IF p_profile='dashboard' THEN
+      result := result || jsonb_build_object(
+        'events',coalesce((SELECT jsonb_agg(to_jsonb(e) ORDER BY e.starts_at NULLS LAST,e.title)
+          FROM public.workerbee_events e WHERE e.archived_at IS NULL),'[]'::jsonb),
+        'products',coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY CASE p.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,p.name)
+          FROM public.workerbee_products p WHERE p.archived_at IS NULL),'[]'::jsonb));
     END IF;
     IF p_profile IN ('dashboard','journal') THEN
       result := result || jsonb_build_object('journal',coalesce((SELECT jsonb_agg(to_jsonb(j) ORDER BY j.entry_date DESC,j.created_at DESC)
@@ -131,6 +177,7 @@ DECLARE
   at_utc timestamp := timezone('UTC',now());
   cycle_start timestamptz; cycle_end timestamptz;
   measured numeric; used numeric; quota constant bigint := 5368709120;
+  first_trip timestamptz; first_bytes numeric; first_percent numeric;
 BEGIN
   IF NOT public.workerbee_authorized(p_server_secret) THEN
     RAISE EXCEPTION 'WorkerBee access denied' USING errcode = '42501';
@@ -147,11 +194,28 @@ BEGIN
     FROM public.logs l WHERE l.created_at>=cycle_start AND l.created_at<cycle_end AND l.created_at<=now()
       AND (l.event_type='studio_egress_response' OR l.event_type LIKE 'storysculpt_%')) ledger;
   used := ceil(measured*1.25);
+  -- Historical first trip, not today's corrected total. This is read-only;
+  -- the API writes the once-per-cycle receipt in its separately reviewed lane.
+  -- Canonical receipt fields are bytesUsed and percentUsed; old short names
+  -- remain readable. Missing or invalid figures stay null, never borrowed.
+  SELECT l.created_at,
+    CASE WHEN jsonb_typeof(coalesce(l.detail->'bytesUsed',l.detail->'bytes'))='number' THEN
+      CASE WHEN coalesce(l.detail->>'bytesUsed',l.detail->>'bytes')::numeric>=0
+        THEN coalesce(l.detail->>'bytesUsed',l.detail->>'bytes')::numeric END END,
+    CASE WHEN jsonb_typeof(coalesce(l.detail->'percentUsed',l.detail->'percent'))='number' THEN
+      CASE WHEN coalesce(l.detail->>'percentUsed',l.detail->>'percent')::numeric>=0
+        THEN coalesce(l.detail->>'percentUsed',l.detail->>'percent')::numeric END END
+    INTO first_trip,first_bytes,first_percent
+  FROM public.logs l WHERE l.event_type='studio_egress_brake_tripped'
+    AND l.created_at>=cycle_start AND l.created_at<cycle_end AND l.created_at<=now()
+  ORDER BY l.created_at,l.detail::text LIMIT 1;
   RETURN jsonb_build_object(
     'cycleStart',to_char(cycle_start AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'cycleEnd',to_char(cycle_end AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'bytesUsed',used,'measuredBytes',measured,'limitBytes',quota,
-    'percentUsed',used/quota*100,'brakeActive',used>=quota*0.60);
+    'percentUsed',used/quota*100,'brakeActive',used>=quota*0.60,
+    'firstTrippedAt',CASE WHEN first_trip IS NOT NULL THEN to_char(first_trip AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
+    'firstTrippedBytes',first_bytes,'firstTrippedPercent',first_percent);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.workerbee_egress_cycle_summary(text) FROM public;
