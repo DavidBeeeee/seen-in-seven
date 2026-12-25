@@ -317,3 +317,71 @@ export function createReadCache({ ttlMs = 30000, maxEntries = 200 } = {}) {
     get size() { return entries.size; }
   };
 }
+
+// WBR-444, 2026-12-24: the 60% hard brake. The warnings above only email; this
+// one refuses. At 60% of the cycle, automated WorkerBee tooling (the server
+// secret) stops its heavy reads and publishes until the cycle resets on the
+// 27th, so a looping run cannot spend the quota members depend on. Members,
+// David's signed-in pages, sign-in and the egress-status read stay open.
+export const EGRESS_HARD_BRAKE_PERCENT = 60;
+export const EGRESS_HARD_BRAKE_CODE = 'egress_hard_brake';
+
+// The cycle summary comes from workerbee_egress_cycle_summary, which sums the
+// ledger in SQL so this read is a few hundred bytes. A missing function, a
+// refused read or a malformed answer is "unknown", and unknown never brakes:
+// the brake protects members from tooling, it must not become a new outage.
+export function evaluateHardBrake(summary, percent = EGRESS_HARD_BRAKE_PERCENT) {
+  const raw = summary && summary.percentUsed;
+  const used = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
+  if (!summary || !Number.isFinite(used) || used < 0) {
+    return { known: false, brake: false, percentUsed: null, thresholdPercent: percent, cycleEnd: null };
+  }
+  return {
+    known: true,
+    brake: used >= percent,
+    percentUsed: used,
+    thresholdPercent: percent,
+    cycleStart: summary.cycleStart || null,
+    cycleEnd: summary.cycleEnd || null
+  };
+}
+
+// One summary read per minute per warm function, however many requests ask.
+// A failed read is cached briefly too, so a 402 storm does not multiply itself.
+export function createCycleEvaluator({ read, ttlMs = 60000, failureTtlMs = 15000, now = () => Date.now() } = {}) {
+  let cached = null;
+  let pending = null;
+  return {
+    async evaluate() {
+      const at = now();
+      if (cached && cached.expiresAt > at) return cached.value;
+      if (pending) return pending;
+      pending = (async () => {
+        let value;
+        let ttl = ttlMs;
+        try {
+          value = evaluateHardBrake(await read());
+          if (!value.known) ttl = failureTtlMs;
+        } catch {
+          value = evaluateHardBrake(null);
+          ttl = failureTtlMs;
+        }
+        cached = { value, expiresAt: now() + ttl };
+        return value;
+      })();
+      try { return await pending; } finally { pending = null; }
+    },
+    clear() { cached = null; pending = null; }
+  };
+}
+
+export function hardBrakeBody(state) {
+  const until = state && state.cycleEnd ? ` until the cycle resets at ${state.cycleEnd}` : '';
+  return {
+    error: `Automated WorkerBee reads and publishes are paused at ${EGRESS_HARD_BRAKE_PERCENT}% of this cycle's database bandwidth${until}. Member apps are not affected.`,
+    code: EGRESS_HARD_BRAKE_CODE,
+    percentUsed: state ? state.percentUsed : null,
+    thresholdPercent: EGRESS_HARD_BRAKE_PERCENT,
+    cycleEnd: state ? state.cycleEnd || null : null
+  };
+}

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { authenticatedAdmin, json } from './_lib/security.js';
 import { mailchimpRequest } from './_lib/workerbee-mailchimp.js';
-import { readJsonWithBytes, recordResponseBytes } from './_lib/egress-budget.js';
+import { readJsonWithBytes, recordResponseBytes, createCycleEvaluator, hardBrakeBody } from './_lib/egress-budget.js';
 import cmoQuestionsHandler from './_lib/cmo-questions.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
@@ -55,6 +55,33 @@ async function rpc(name, body, token) {
     await recordResponseBytes({ supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, userToken: token, route: 'workerbee-api', reader: name, bytes });
   }
   return data;
+}
+
+// WBR-444, 2026-12-24. Page-scoped reads: each Studio page asks for only the
+// rows it renders. They need the 2026-12-24 egress-shrink migration; until it
+// is applied the database answers "unknown profile" (22023) or "no function"
+// (404), and the page gets the full read exactly as before.
+export const PAGE_VIEWS = new Set(['dashboard', 'todo', 'analytics', 'momentum300', 'clients', 'journal']);
+
+function missingReader(error) {
+  const message = String(error && error.message || error);
+  return message.includes('"code":"22023"') || message.includes('PGRST202') || message.includes('failed (404)');
+}
+
+// The brake reads one small SQL aggregate, cached per warm function.
+export const cycleEvaluator = createCycleEvaluator({
+  read: () => rpc('workerbee_egress_cycle_summary', { p_server_secret: process.env.WORKERBEE_STUDIO_SECRET || null }, SUPABASE_ANON_KEY)
+});
+
+// Only automated tooling holding the server secret is ever braked, and only on
+// its heavy reads and its publishes. David's signed-in pages carry his own
+// token and serverSecret null, so they never reach the brake.
+const PUBLISH_ACTIONS = new Set(['create_update', 'update_update', 'create_journal', 'update_journal']);
+
+async function brakeRefusal(res, auth) {
+  if (!auth.serverSecret) return null;
+  const state = await cycleEvaluator.evaluate();
+  return state.brake ? json(res, 429, hardBrakeBody(state)) : null;
 }
 
 const TASK_TITLE_MAX = 8000;
@@ -329,7 +356,24 @@ export default async function handler(req, res) {
         const days = Number.parseInt(req.query.days, 10) || 30;
         return json(res, 200, await rpc('workerbee_ring_history', { p_rows: null, p_days: days, p_server_secret: auth.serverSecret }, auth.token));
       }
+      // Never braked: this is how a run learns the brake is on.
+      if (req.query?.view === 'egress-status') {
+        if (auth.compact) return json(res, 403, { error: 'Egress status is only for WorkerBee and the Dashboard.' });
+        return json(res, 200, await cycleEvaluator.evaluate());
+      }
+      const pageView = PAGE_VIEWS.has(req.query?.view) ? req.query.view : null;
+      const refused = await brakeRefusal(res, auth);
+      if (refused) return refused;
+      if (pageView) {
+        try {
+          const page = await rpc('workerbee_read_json', { p_profile: pageView, p_server_secret: auth.serverSecret }, auth.token);
+          return json(res, 200, { ...page, _view: pageView });
+        } catch (error) {
+          if (!missingReader(error)) throw error;
+        }
+      }
       const result = await rpc('workerbee_bootstrap_json', { p_server_secret: auth.serverSecret }, auth.token);
+      if (pageView && !auth.compact) return json(res, 200, { ...result, _view: 'full' });
       return json(res, 200, auth.compact ? compactChatGPTState(result) : result);
     }
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -345,6 +389,10 @@ export default async function handler(req, res) {
       return json(res, 200, { result: await rpc('workerbee_ring_history', { p_rows: rows, p_server_secret: auth.serverSecret }, auth.token) });
     }
     if (!ACTIONS.has(action)) return json(res, 400, { error: 'Unknown WorkerBee action.' });
+    if (PUBLISH_ACTIONS.has(action)) {
+      const refused = await brakeRefusal(res, auth);
+      if (refused) return refused;
+    }
     // WBR-336. `mark_viewed` records that David has seen the board, and the
     // Dashboard's "new since your last visit" marker is computed from it. A
     // caller holding the server secret is a run, not David, so letting it

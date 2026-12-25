@@ -57,6 +57,38 @@ function showOnly(name) {
   if (el('sign-out')) el('sign-out').hidden = !session;
 }
 
+// WBR-444, 2026-12-24. A page asks only for what it renders. A surface is
+// listed here only when its scoped profile carries every state key that page
+// reads; the Dashboard (clients, events, products, tasks) and the Todo client
+// workspace (full client records) are not covered yet, so they keep the full
+// read. Any scoped answer missing a key falls back to the full read once.
+export const SCOPED_SURFACES = { analytics: ['updates'], momentum300: ['updates'] };
+const STATE_KEYS = ['sections', 'tasks', 'updates', 'journal', 'clients', 'events', 'products', 'changes'];
+
+export function scopedStateUsable(surfaceName, result) {
+  const required = SCOPED_SURFACES[surfaceName];
+  return Boolean(required && result && typeof result === 'object' && required.every(key => Array.isArray(result[key])));
+}
+
+// Unscoped keys become empty lists, so shared helpers never meet undefined.
+export function fillState(result) {
+  const filled = { ...result };
+  for (const key of STATE_KEYS) if (!Array.isArray(filled[key])) filled[key] = [];
+  return filled;
+}
+
+async function readState(readOptions = {}) {
+  if (SCOPED_SURFACES[surface]) {
+    try {
+      const scoped = await api(undefined, undefined, { ...readOptions, view: surface });
+      if (scopedStateUsable(surface, scoped)) return fillState(scoped);
+    } catch (error) {
+      if (readOptions.signal?.aborted) throw error;
+    }
+  }
+  return api(undefined, undefined, readOptions);
+}
+
 async function api(action, payload, readOptions = {}) {
   if (!session) throw new Error('Please sign in again.');
   const options = { headers: { Authorization: `Bearer ${session.access_token}` } };
@@ -68,7 +100,8 @@ async function api(action, payload, readOptions = {}) {
     if (readOptions.fresh) options.cache = 'no-store';
     if (readOptions.signal) options.signal = readOptions.signal;
   }
-  const response = await fetch('/api/workerbee', options);
+  const path = !action && readOptions.view ? `/api/workerbee?view=${encodeURIComponent(readOptions.view)}` : '/api/workerbee';
+  const response = await fetch(path, options);
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'WorkerBee could not save that change.');
   return action ? result.result : result;
@@ -102,7 +135,7 @@ async function activate(nextSession) {
   }
   showOnly('loading');
   try {
-    state = await api();
+    state = await readState();
     if (surface === 'analytics') renderAnalytics();
     else if (surface === 'todo') renderTodo();
     else if (surface === 'momentum300') renderMomentum300();
@@ -1204,7 +1237,7 @@ function sortByOrder(items) {
 
 async function replaceFromServer(readOptions) {
   const activeUser = session?.user?.id;
-  const next = await api(undefined, undefined, readOptions);
+  const next = await readState(readOptions);
   if (!session || activeUser !== session.user?.id) throw new Error('The signed-in account changed. Please try again.');
   state = next;
   if (surface === 'analytics') renderAnalytics();

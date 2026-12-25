@@ -11,7 +11,12 @@ import {
   checkAndWarnEgress,
   createReadCache,
   summarizeEgress,
-  warningsDue
+  warningsDue,
+  EGRESS_HARD_BRAKE_PERCENT,
+  EGRESS_HARD_BRAKE_CODE,
+  evaluateHardBrake,
+  createCycleEvaluator,
+  hardBrakeBody
 } from '../api/_lib/egress-budget.js';
 
 const browserContext = { module: { exports: {} } };
@@ -324,6 +329,40 @@ try {
   pass('402 paused screen', 'real handler returns SESSIONS_PAUSED; cached booked session and recovery time stay visible');
 } finally {
   globalThis.fetch = priorFetch;
+}
+
+// WBR-444, 2026-12-24: the 60% hard brake. Discriminating: 59.99 stays open,
+// 60 brakes, and every unknown shape (402, missing function, garbage) is open.
+{
+  assert.equal(EGRESS_HARD_BRAKE_PERCENT, 60);
+  assert.equal(evaluateHardBrake({ percentUsed: 59.99 }).brake, false);
+  assert.equal(evaluateHardBrake({ percentUsed: 60 }).brake, true);
+  assert.equal(evaluateHardBrake({ percentUsed: 117.4, cycleEnd: '2026-12-27T00:00:00.000Z' }).cycleEnd, '2026-12-27T00:00:00.000Z');
+  for (const unknown of [null, {}, { percentUsed: 'lots' }, { percentUsed: -1 }, { percentUsed: null }]) {
+    const state = evaluateHardBrake(unknown);
+    assert.equal(state.known, false);
+    assert.equal(state.brake, false, 'an unknown cycle must never brake');
+  }
+  let clock = 1000;
+  let reads = 0;
+  let answer = { percentUsed: 61 };
+  const evaluator = createCycleEvaluator({ read: async () => { reads += 1; return answer; }, ttlMs: 60000, failureTtlMs: 15000, now: () => clock });
+  const [a, b] = await Promise.all([evaluator.evaluate(), evaluator.evaluate()]);
+  assert.equal(reads, 1, 'concurrent requests share one summary read');
+  assert.equal(a.brake && b.brake, true);
+  clock += 59000; await evaluator.evaluate(); assert.equal(reads, 1, 'cached inside the minute');
+  clock += 2000; answer = { percentUsed: 12 }; assert.equal((await evaluator.evaluate()).brake, false); assert.equal(reads, 2);
+  const failing = createCycleEvaluator({ read: async () => { reads += 1; throw new Error('WorkerBee database request failed (402)'); }, failureTtlMs: 15000, now: () => clock });
+  const before = reads;
+  assert.equal((await failing.evaluate()).brake, false, 'a 402 on the summary leaves tooling open, not stuck');
+  await failing.evaluate(); assert.equal(reads, before + 1, 'a failed read is cached so a 402 storm does not multiply');
+  clock += 16000; await failing.evaluate(); assert.equal(reads, before + 2);
+  const body = hardBrakeBody(evaluateHardBrake({ percentUsed: 64.2, cycleEnd: '2026-12-27T00:00:00.000Z' }));
+  assert.equal(body.code, EGRESS_HARD_BRAKE_CODE);
+  assert.equal(body.code, 'egress_hard_brake');
+  assert.match(body.error, /Member apps are not affected/);
+  assert.equal(body.cycleEnd, '2026-12-27T00:00:00.000Z');
+  pass('60% hard brake', '59.99 open, 60 brakes, unknown never brakes, one cached summary read per minute');
 }
 
 console.log(`\n${results.length}/${results.length} Certainty egress checks passed.`);

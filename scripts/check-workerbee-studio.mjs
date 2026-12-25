@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import workerbeeHandler, { hubScoreSummary, cleanRingVitals, cleanRingReadings } from '../api/workerbee.js';
+import workerbeeHandler, { hubScoreSummary, cleanRingVitals, cleanRingReadings, cycleEvaluator, PAGE_VIEWS } from '../api/workerbee.js';
 import vm from 'node:vm';
 
 const scoreProjection = hubScoreSummary({ journal: [{ body: 'private' }], clients: [{ name: 'private' }], updates: [{ metadata: { momentum_hub_artifact: { apps: [
@@ -205,6 +205,134 @@ assert.match(client, /function metricSnapshots/, 'Analytics must read the publis
 for (const image of momentumHubImages) {
   const bytes = fs.readFileSync(new URL(`../assets/eee/${image}`, import.meta.url));
   assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${image} must remain a valid JPEG asset.`);
+}
+
+// WBR-444, 2026-12-24: page views and the 60% hard brake, executed through the
+// real handler. The brake must refuse only automated server-secret heavy reads
+// and publishes; David's own token, small views and egress-status stay open.
+{
+  const priorFetch2 = globalThis.fetch;
+  const priorSecret2 = process.env.WORKERBEE_STUDIO_SECRET;
+  const secret = 'test-only-secret-not-a-real-credential-1234';
+  process.env.WORKERBEE_STUDIO_SECRET = secret;
+  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) });
+  let summary = reply(200, { percentUsed: 70, cycleEnd: '2026-12-27T00:00:00.000Z' });
+  let pageAnswer = profile => reply(200, { updates: [{ id: 'u1' }], generatedAt: 'now', profile });
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const name = String(url).split('/').pop();
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ name, body });
+    if (String(url).includes('/auth/v1/user')) return reply(200, { id: 'david-fixture', email: 'admin@example.invalid' });
+    if (name === 'is_admin') return reply(200, true);
+    if (name === 'workerbee_egress_cycle_summary') return summary;
+    if (name === 'workerbee_read_json') return body.p_profile === 'hub-scores' ? reply(200, { updates: [] }) : pageAnswer(body.p_profile);
+    if (name === 'workerbee_bootstrap_json') return reply(200, { sections: [], tasks: [], updates: [], journal: [], clients: [], events: [], products: [], generatedAt: 'now' });
+    if (name.startsWith('workerbee_') && name.endsWith('mutate')) return reply(200, { ok: true });
+    if (name === 'record_log_event') return reply(200, null);
+    throw new Error('unexpected fetch ' + url);
+  };
+  const call = async ({ method = 'GET', query = {}, body, david = false }) => {
+    calls.length = 0;
+    let status = 0;
+    const res = { setHeader() {}, status(code) { status = code; return this; }, json(payload) { return payload; } };
+    const headers = david ? { authorization: 'Bearer david-session-fixture' } : { 'x-workerbee-secret': secret };
+    const payload = await workerbeeHandler({ method, query, body, headers }, res);
+    return { status, payload, names: calls.map(c => c.name), calls: [...calls] };
+  };
+  try {
+    assert.deepEqual([...PAGE_VIEWS].sort(), ['analytics', 'clients', 'dashboard', 'journal', 'momentum300', 'todo']);
+    // Brake on (70%).
+    cycleEvaluator.clear();
+    let r = await call({});
+    assert.equal(r.status, 429);
+    assert.equal(r.payload.code, 'egress_hard_brake');
+    assert(!r.names.includes('workerbee_bootstrap_json'), 'a braked read must not download the bootstrap');
+    r = await call({ query: { view: 'analytics' } });
+    assert.equal(r.status, 429);
+    assert(!r.names.includes('workerbee_read_json'));
+    r = await call({ method: 'POST', body: { action: 'create_update', payload: { kind: 'summary', title: 'x' } } });
+    assert.equal(r.status, 429, 'a braked publish is refused');
+    assert(!r.names.some(n => n.endsWith('mutate')), 'and never reaches the database');
+    r = await call({ method: 'POST', body: { action: 'create_task_note', payload: { task_id: 't1', body: 'note' } } });
+    assert.equal(r.status, 200, 'small task writes are not publishes and stay open');
+    r = await call({ query: { view: 'egress-status' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.payload.brake, true);
+    assert.equal(r.payload.percentUsed, 70);
+    r = await call({ query: { view: 'hub-scores' } });
+    assert.equal(r.status, 200, 'the small hub-scores view is not braked');
+    r = await call({ david: true });
+    assert.equal(r.status, 200, "David's signed-in Dashboard is never braked");
+    assert(r.names.includes('workerbee_bootstrap_json'));
+    assert(!r.names.includes('workerbee_egress_cycle_summary'), 'his read does not even consult the brake');
+    r = await call({ david: true, method: 'POST', body: { action: 'create_update', payload: { kind: 'summary', title: 'x' } } });
+    assert.equal(r.status, 200, "David's own publish is never braked");
+
+    // Brake off (12%): a page view reads only its profile.
+    summary = reply(200, { percentUsed: 12 });
+    cycleEvaluator.clear();
+    r = await call({ query: { view: 'analytics' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.payload._view, 'analytics');
+    const read = r.calls.find(c => c.name === 'workerbee_read_json');
+    assert.equal(read.body.p_profile, 'analytics');
+    assert.equal(read.body.p_server_secret, secret);
+    assert(!r.names.includes('workerbee_bootstrap_json'), 'a scoped page must skip the full bootstrap');
+    r = await call({ query: { view: 'not-a-page' } });
+    assert.equal(r.status, 200);
+    assert(r.names.includes('workerbee_bootstrap_json') && !r.names.includes('workerbee_read_json'), 'an unknown view is the old full read');
+
+    // Migration not applied yet: 22023 or a missing function falls back to the full read.
+    for (const missing of [reply(400, { code: '22023', message: 'Unknown WorkerBee profile' }), reply(404, { code: 'PGRST202', message: 'no function' })]) {
+      pageAnswer = () => missing;
+      r = await call({ query: { view: 'todo' } });
+      assert.equal(r.status, 200);
+      assert.equal(r.payload._view, 'full');
+      assert(r.names.indexOf('workerbee_read_json') < r.names.indexOf('workerbee_bootstrap_json'));
+    }
+    // Any other failure is still an error, never a silent full download.
+    pageAnswer = () => reply(500, { message: 'boom' });
+    r = await call({ query: { view: 'todo' } });
+    assert.equal(r.status, 500);
+    assert(!r.names.includes('workerbee_bootstrap_json'));
+
+    // Summary unreachable (the 402 outage): unknown never brakes.
+    summary = reply(402, { message: 'exceed_egress_quota' });
+    cycleEvaluator.clear();
+    r = await call({});
+    assert.equal(r.status, 200);
+    r = await call({ query: { view: 'egress-status' } });
+    assert.equal(r.payload.known, false);
+    assert.equal(r.payload.brake, false);
+  } finally {
+    cycleEvaluator.clear();
+    globalThis.fetch = priorFetch2;
+    if (priorSecret2 === undefined) delete process.env.WORKERBEE_STUDIO_SECRET;
+    else process.env.WORKERBEE_STUDIO_SECRET = priorSecret2;
+  }
+
+  // The page loader: only surfaces whose scoped profile covers every key they
+  // render are scoped, and a short answer falls back to the full read.
+  const loader = fs.readFileSync(new URL('../js/workerbee.js', import.meta.url), 'utf8');
+  const start = loader.indexOf('export const SCOPED_SURFACES');
+  const end = loader.indexOf('async function readState');
+  assert(start > 0 && end > start);
+  const sandbox = {};
+  vm.runInNewContext(loader.slice(start, end).replace(/export /g, '') + '\nthis.SCOPED_SURFACES = SCOPED_SURFACES; this.scopedStateUsable = scopedStateUsable; this.fillState = fillState;', sandbox);
+  assert.deepEqual(Object.keys(sandbox.SCOPED_SURFACES).sort(), ['analytics', 'momentum300']);
+  assert.equal(sandbox.SCOPED_SURFACES.dashboard, undefined, 'the dashboard renders clients, events and products the slim profile lacks');
+  assert.equal(sandbox.SCOPED_SURFACES.todo, undefined, 'the Todo client workspace needs full client records');
+  assert.equal(sandbox.scopedStateUsable('analytics', { updates: [] }), true);
+  assert.equal(sandbox.scopedStateUsable('analytics', { generatedAt: 'x' }), false);
+  assert.equal(sandbox.scopedStateUsable('dashboard', { updates: [] }), false);
+  assert.equal(sandbox.scopedStateUsable('momentum300', null), false);
+  const filled = sandbox.fillState({ updates: [{ id: 1 }], _view: 'analytics' });
+  for (const key of ['sections', 'tasks', 'journal', 'clients', 'events', 'products', 'changes']) assert.deepEqual(Array.from(filled[key]), []);
+  assert.equal(filled.updates.length, 1);
+  assert.match(loader, /state = await readState\(\);/);
+  assert.match(loader, /const next = await readState\(readOptions\);/);
+  assert.match(loader, /\/api\/workerbee\?view=\$\{encodeURIComponent\(readOptions\.view\)\}/);
 }
 
 console.log('WorkerBee Studio boundaries, routes, private data rules, and focused Todo contract passed.');
