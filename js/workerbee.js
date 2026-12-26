@@ -58,16 +58,35 @@ function showOnly(name) {
 }
 
 // WBR-444, 2026-12-24. A page asks only for what it renders. A surface is
-// listed here only when its scoped profile carries every state key that page
-// reads; the Dashboard (clients, events, products, tasks) and the Todo client
-// workspace (full client records) are not covered yet, so they keep the full
-// read. Any scoped answer missing a key falls back to the full read once.
-export const SCOPED_SURFACES = { analytics: ['updates'], momentum300: ['updates'] };
+// listed here with every state key that page reads. 2026-12-25: the v2 SQL
+// profiles carry the Dashboard's clients, events, products, tasks and journal,
+// and the Todo page's full client records (Living Plan, its version, notes and
+// changes), so both are scoped now. Any scoped answer missing a key, or a Todo
+// client that is not a full record, falls back to the full read once; before
+// the v2 SQL is applied the server itself answers with the full read.
+export const SCOPED_SURFACES = {
+  analytics: ['updates'],
+  momentum300: ['updates'],
+  dashboard: ['updates', 'sections', 'tasks', 'clients', 'events', 'products', 'journal'],
+  todo: ['updates', 'sections', 'tasks', 'clients']
+};
 const STATE_KEYS = ['sections', 'tasks', 'updates', 'journal', 'clients', 'events', 'products', 'changes'];
+const FULL_CLIENT_SURFACES = new Set(['todo']);
+
+// The Todo client workspace edits the Living Plan against its version and
+// shows every note and change, so a trimmed client record is not enough.
+export function fullClientRecord(client) {
+  return Boolean(client && typeof client === 'object'
+    && typeof client.stable_key === 'string' && client.stable_key
+    && 'plan_version' in client && 'living_plan' in client
+    && Array.isArray(client.notes) && Array.isArray(client.changes));
+}
 
 export function scopedStateUsable(surfaceName, result) {
   const required = SCOPED_SURFACES[surfaceName];
-  return Boolean(required && result && typeof result === 'object' && required.every(key => Array.isArray(result[key])));
+  if (!(required && result && typeof result === 'object' && required.every(key => Array.isArray(result[key])))) return false;
+  if (FULL_CLIENT_SURFACES.has(surfaceName) && !result.clients.every(fullClientRecord)) return false;
+  return true;
 }
 
 // Unscoped keys become empty lists, so shared helpers never meet undefined.

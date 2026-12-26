@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import workerbeeHandler, { hubScoreSummary, cleanRingVitals, cleanRingReadings, cycleEvaluator, PAGE_VIEWS } from '../api/workerbee.js';
+import workerbeeHandler, { hubScoreSummary, cleanRingVitals, cleanRingReadings, cycleEvaluator, PAGE_VIEWS, brakeTripsRecorded, EGRESS_BRAKE_TRIPPED_EVENT } from '../api/workerbee.js';
 import vm from 'node:vm';
 
 const scoreProjection = hubScoreSummary({ journal: [{ body: 'private' }], clients: [{ name: 'private' }], updates: [{ metadata: { momentum_hub_artifact: { apps: [
@@ -101,7 +101,22 @@ assert.match(api, /workerbee_bootstrap/, 'Reads must use the narrow WorkerBee da
 assert.match(api, /workerbee_mutate/, 'Writes must use the narrow WorkerBee database function.');
 assert.match(api, /workerbee_note_mutate/, 'Notes on either ToDo item type must use the narrow note function.');
 assert.match(api, /workerbee_client_mutate/, 'Private client workspace writes must use their narrow mutation function.');
-assert.doesNotMatch(api, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY/, 'The WorkerBee API must not require a database master key.');
+// WBR-444, 2026-12-25: the one exception is the optional brake-trip receipt,
+// which writes a single logs row the same way the egress warning receipt does.
+// Nothing requires the key: without it no receipt is written and every read,
+// write and the brake itself behave exactly as before. No read or mutation and
+// no authorization path may ever see it.
+{
+  const masterKey = /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY/g;
+  const uses = [...api.matchAll(masterKey)].map(m => m.index);
+  const receipt = api.indexOf('onEvaluated: state => recordBrakeTripOnce({');
+  const receiptEnd = api.indexOf('})', receipt);
+  assert(receipt > 0 && receiptEnd > receipt, 'the brake-trip receipt is wired in one place');
+  assert(uses.length === 2 && uses.every(at => at > receipt && at < receiptEnd), 'The WorkerBee API must not require a database master key; only the optional brake-trip receipt may read it.');
+  const authorizeFn = api.slice(api.indexOf('async function authorize('), api.indexOf('async function rpc('));
+  const rpcFn = api.slice(api.indexOf('async function rpc('), api.indexOf('// WBR-444, 2026-12-24. Page-scoped reads'));
+  assert.doesNotMatch(authorizeFn + rpcFn, masterKey, 'authorization and every database read or mutation stay on the member or anon key.');
+}
 assert.doesNotMatch(client, /SERVICE_ROLE|SUPABASE_SECRET|WORKERBEE_STUDIO_SECRET/, 'No server credential may enter browser code.');
 assert.match(client, /onAuthStateChange[\s\S]*setTimeout\(\(\) => (activate|handleSession)\(/, 'Auth hydration must leave the Supabase callback before database work.');
 // WBR-444: a token refresh or tab focus must not reload the ~4 MB state.
@@ -218,6 +233,7 @@ for (const image of momentumHubImages) {
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) });
   let summary = reply(200, { percentUsed: 70, cycleEnd: '2026-12-27T00:00:00.000Z' });
   let pageAnswer = profile => reply(200, { updates: [{ id: 'u1' }], generatedAt: 'now', profile });
+  let logsAnswer = reply(201, null);
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
     const name = String(url).split('/').pop();
@@ -230,6 +246,7 @@ for (const image of momentumHubImages) {
     if (name === 'workerbee_bootstrap_json') return reply(200, { sections: [], tasks: [], updates: [], journal: [], clients: [], events: [], products: [], generatedAt: 'now' });
     if (name.startsWith('workerbee_') && name.endsWith('mutate')) return reply(200, { ok: true });
     if (name === 'record_log_event') return reply(200, null);
+    if (name === 'logs') return logsAnswer;
     throw new Error('unexpected fetch ' + url);
   };
   const call = async ({ method = 'GET', query = {}, body, david = false }) => {
@@ -305,6 +322,74 @@ for (const image of momentumHubImages) {
     r = await call({ query: { view: 'egress-status' } });
     assert.equal(r.payload.known, false);
     assert.equal(r.payload.brake, false);
+
+    // WBR-444, 2026-12-25: the first fresh evaluation that finds the brake on
+    // with no first trip this cycle writes exactly one receipt, by service key.
+    const priorService = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const priorSecretKey = process.env.SUPABASE_SECRET_KEY;
+    delete process.env.SUPABASE_SECRET_KEY;
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-fixture-not-a-real-key';
+    try {
+      assert.equal(EGRESS_BRAKE_TRIPPED_EVENT, 'studio_egress_brake_tripped');
+      brakeTripsRecorded.clear();
+      summary = reply(200, { percentUsed: 61.5, bytesUsed: 3300000000, cycleStart: '2026-11-27T00:00:00.000Z', cycleEnd: '2026-12-27T00:00:00.000Z', firstTrippedAt: null });
+      cycleEvaluator.clear();
+      r = await call({ query: { view: 'egress-status' } });
+      const writes = r.calls.filter(c => c.name === 'logs');
+      assert.equal(writes.length, 1, 'one brake-trip receipt on the first trip');
+      assert.equal(writes[0].body.event_type, 'studio_egress_brake_tripped');
+      assert.equal(writes[0].body.user_id, null);
+      assert.deepEqual(writes[0].body.detail, { schema: 1, cycleStart: '2026-11-27T00:00:00.000Z', bytesUsed: 3300000000, percentUsed: 61.5, thresholdPercent: 60 });
+      assert.equal(r.payload.brake, true);
+      assert.match(r.payload.firstTrippedAt, /^\d{4}-\d\d-\d\dT/, 'egress-status surfaces the trip at once');
+      assert.equal(r.payload.firstTrippedPercent, 61.5);
+      assert.equal(r.payload.firstTrippedBytes, 3300000000);
+      // The cached answer never re-fires it.
+      r = await call({ query: { view: 'egress-status' } });
+      assert.equal(r.calls.filter(c => c.name === 'logs').length, 0);
+      // A fresh read before the summary sees the receipt: same cycle, no second write.
+      cycleEvaluator.clear();
+      r = await call({});
+      assert.equal(r.status, 429);
+      assert.equal(r.calls.filter(c => c.name === 'logs').length, 0, 'once per cycle per warm function');
+      assert.equal(r.payload.firstTrippedAt, null, 'the 429 body reports the summary as read, never an invented time');
+      // The summary already has a first trip: nothing written, and the body carries it.
+      brakeTripsRecorded.clear();
+      summary = reply(200, { percentUsed: 75, cycleStart: '2026-11-27T00:00:00.000Z', cycleEnd: '2026-12-27T00:00:00.000Z', firstTrippedAt: '2026-12-20T14:03:11.000Z', firstTrippedBytes: 3221225472, firstTrippedPercent: 60.02 });
+      cycleEvaluator.clear();
+      r = await call({});
+      assert.equal(r.status, 429);
+      assert.equal(r.calls.filter(c => c.name === 'logs').length, 0);
+      assert.equal(r.payload.firstTrippedAt, '2026-12-20T14:03:11.000Z');
+      assert.equal(r.payload.firstTrippedPercent, 60.02);
+      // Below the brake: nothing written.
+      summary = reply(200, { percentUsed: 12, cycleStart: '2026-12-27T00:00:00.000Z', firstTrippedAt: null });
+      cycleEvaluator.clear();
+      r = await call({ query: { view: 'egress-status' } });
+      assert.equal(r.calls.filter(c => c.name === 'logs').length, 0);
+      // A refused write (the 402 outage) forgets the cycle so a later read retries once.
+      logsAnswer = reply(402, { message: 'exceed_egress_quota' });
+      summary = reply(200, { percentUsed: 66, cycleStart: '2026-12-27T00:00:00.000Z', firstTrippedAt: null });
+      cycleEvaluator.clear();
+      r = await call({ query: { view: 'egress-status' } });
+      assert.equal(r.status, 200, 'a failed receipt never blocks the status read');
+      assert.equal(r.payload.firstTrippedAt, null);
+      assert.equal(brakeTripsRecorded.has('2026-12-27T00:00:00.000Z'), false);
+      logsAnswer = reply(201, null);
+      cycleEvaluator.clear();
+      r = await call({ query: { view: 'egress-status' } });
+      assert.equal(r.calls.filter(c => c.name === 'logs').length, 1);
+      // No service key: no write is attempted at all.
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      brakeTripsRecorded.clear();
+      cycleEvaluator.clear();
+      r = await call({ query: { view: 'egress-status' } });
+      assert.equal(r.calls.filter(c => c.name === 'logs').length, 0);
+    } finally {
+      brakeTripsRecorded.clear();
+      if (priorService === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = priorService;
+      if (priorSecretKey !== undefined) process.env.SUPABASE_SECRET_KEY = priorSecretKey;
+    }
   } finally {
     cycleEvaluator.clear();
     globalThis.fetch = priorFetch2;
@@ -319,14 +404,28 @@ for (const image of momentumHubImages) {
   const end = loader.indexOf('async function readState');
   assert(start > 0 && end > start);
   const sandbox = {};
-  vm.runInNewContext(loader.slice(start, end).replace(/export /g, '') + '\nthis.SCOPED_SURFACES = SCOPED_SURFACES; this.scopedStateUsable = scopedStateUsable; this.fillState = fillState;', sandbox);
-  assert.deepEqual(Object.keys(sandbox.SCOPED_SURFACES).sort(), ['analytics', 'momentum300']);
-  assert.equal(sandbox.SCOPED_SURFACES.dashboard, undefined, 'the dashboard renders clients, events and products the slim profile lacks');
-  assert.equal(sandbox.SCOPED_SURFACES.todo, undefined, 'the Todo client workspace needs full client records');
+  vm.runInNewContext(loader.slice(start, end).replace(/export /g, '') + '\nthis.SCOPED_SURFACES = SCOPED_SURFACES; this.scopedStateUsable = scopedStateUsable; this.fillState = fillState; this.fullClientRecord = fullClientRecord;', sandbox);
+  assert.deepEqual(Object.keys(sandbox.SCOPED_SURFACES).sort(), ['analytics', 'dashboard', 'momentum300', 'todo']);
+  assert.deepEqual(Array.from(sandbox.SCOPED_SURFACES.dashboard).sort(), ['clients', 'events', 'journal', 'products', 'sections', 'tasks', 'updates']);
+  assert.deepEqual(Array.from(sandbox.SCOPED_SURFACES.todo).sort(), ['clients', 'sections', 'tasks', 'updates']);
   assert.equal(sandbox.scopedStateUsable('analytics', { updates: [] }), true);
   assert.equal(sandbox.scopedStateUsable('analytics', { generatedAt: 'x' }), false);
-  assert.equal(sandbox.scopedStateUsable('dashboard', { updates: [] }), false);
+  assert.equal(sandbox.scopedStateUsable('dashboard', { updates: [] }), false, 'a slim answer without clients, events or products falls back');
   assert.equal(sandbox.scopedStateUsable('momentum300', null), false);
+  const dash = { updates: [], sections: [], tasks: [], clients: [{ stable_key: 'c1', name: 'C' }], events: [], products: [], journal: [] };
+  assert.equal(sandbox.scopedStateUsable('dashboard', dash), true, 'the Dashboard needs only its keys, not full client records');
+  assert.equal(sandbox.scopedStateUsable('dashboard', { ...dash, journal: undefined }), false);
+  const fullClient = { stable_key: 'c1', name: 'C', plan_version: 3, living_plan: {}, notes: [], changes: [] };
+  const todo = { updates: [], sections: [], tasks: [], clients: [fullClient] };
+  assert.equal(sandbox.scopedStateUsable('todo', todo), true);
+  assert.equal(sandbox.scopedStateUsable('todo', { ...todo, clients: [] }), true, 'no clients is still a complete answer');
+  for (const missing of ['plan_version', 'living_plan', 'notes', 'changes', 'stable_key']) {
+    const { [missing]: _drop, ...trimmed } = fullClient;
+    assert.equal(sandbox.scopedStateUsable('todo', { ...todo, clients: [fullClient, trimmed] }), false, `a Todo client without ${missing} falls back to the full read`);
+  }
+  assert.equal(sandbox.scopedStateUsable('todo', { ...todo, clients: [{ ...fullClient, notes: 'x' }] }), false);
+  assert.equal(sandbox.scopedStateUsable('todo', { ...todo, tasks: undefined }), false);
+  assert.equal(sandbox.fullClientRecord(null), false);
   const filled = sandbox.fillState({ updates: [{ id: 1 }], _view: 'analytics' });
   for (const key of ['sections', 'tasks', 'journal', 'clients', 'events', 'products', 'changes']) assert.deepEqual(Array.from(filled[key]), []);
   assert.equal(filled.updates.length, 1);

@@ -334,21 +334,88 @@ export function evaluateHardBrake(summary, percent = EGRESS_HARD_BRAKE_PERCENT) 
   const raw = summary && summary.percentUsed;
   const used = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
   if (!summary || !Number.isFinite(used) || used < 0) {
-    return { known: false, brake: false, percentUsed: null, thresholdPercent: percent, cycleEnd: null };
+    return { known: false, brake: false, percentUsed: null, thresholdPercent: percent, cycleEnd: null, ...firstTrip(null) };
   }
   return {
     known: true,
     brake: used >= percent,
     percentUsed: used,
+    bytesUsed: nonNegative(summary.bytesUsed),
     thresholdPercent: percent,
     cycleStart: summary.cycleStart || null,
-    cycleEnd: summary.cycleEnd || null
+    cycleEnd: summary.cycleEnd || null,
+    ...firstTrip(summary)
   };
+}
+
+function nonNegative(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+// WBR-444, 2026-12-25. The cycle summary (2026-12-24 v2 SQL) reports the
+// earliest studio_egress_brake_tripped receipt of the cycle. Absent or bad
+// fields are null, never invented.
+function firstTrip(summary) {
+  const at = summary && typeof summary.firstTrippedAt === 'string' && !Number.isNaN(Date.parse(summary.firstTrippedAt))
+    ? summary.firstTrippedAt : null;
+  return {
+    firstTrippedAt: at,
+    firstTrippedBytes: at ? nonNegative(summary.firstTrippedBytes) : null,
+    firstTrippedPercent: at ? nonNegative(summary.firstTrippedPercent) : null
+  };
+}
+
+export const EGRESS_BRAKE_TRIPPED_EVENT = 'studio_egress_brake_tripped';
+
+// Writes the one receipt that says when the brake first tripped this cycle.
+// Idempotent: nothing is written when the summary already has a first trip for
+// this cycle, or when this warm function already wrote one for this cycleStart.
+// A failed write forgets the cycle so a later evaluation can try again; the
+// evaluator's one-minute cache bounds that to one attempt a minute.
+export async function recordBrakeTripOnce({ fetchFn = fetch, supabaseUrl, serviceKey, state, recorded, now = () => new Date() }) {
+  if (!serviceKey || !state || !state.known || !state.brake || state.firstTrippedAt) return false;
+  const key = state.cycleStart || 'cycle-unknown';
+  if (recorded && recorded.has(key)) return false;
+  if (recorded) recorded.add(key);
+  try {
+    const response = await fetchFn(String(supabaseUrl).replace(/\/$/, '') + '/rest/v1/logs', {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: 'Bearer ' + serviceKey,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({
+        user_id: null,
+        event_type: EGRESS_BRAKE_TRIPPED_EVENT,
+        detail: {
+          schema: 1,
+          cycleStart: state.cycleStart || null,
+          bytesUsed: state.bytesUsed ?? null,
+          percentUsed: state.percentUsed,
+          thresholdPercent: state.thresholdPercent
+        }
+      })
+    });
+    if (!response.ok) throw new Error('brake trip receipt failed (' + response.status + ')');
+    // The receipt's own created_at is the truth the summary will read next;
+    // until then this state carries the moment it was written.
+    state.firstTrippedAt = now().toISOString();
+    state.firstTrippedBytes = state.bytesUsed ?? null;
+    state.firstTrippedPercent = state.percentUsed;
+    return true;
+  } catch {
+    if (recorded) recorded.delete(key);
+    return false;
+  }
 }
 
 // One summary read per minute per warm function, however many requests ask.
 // A failed read is cached briefly too, so a 402 storm does not multiply itself.
-export function createCycleEvaluator({ read, ttlMs = 60000, failureTtlMs = 15000, now = () => Date.now() } = {}) {
+export function createCycleEvaluator({ read, onEvaluated = null, ttlMs = 60000, failureTtlMs = 15000, now = () => Date.now() } = {}) {
   let cached = null;
   let pending = null;
   return {
@@ -362,6 +429,8 @@ export function createCycleEvaluator({ read, ttlMs = 60000, failureTtlMs = 15000
         try {
           value = evaluateHardBrake(await read());
           if (!value.known) ttl = failureTtlMs;
+          // A fresh evaluation only; the cache never re-fires it.
+          if (onEvaluated) { try { await onEvaluated(value); } catch { /* never blocks the read */ } }
         } catch {
           value = evaluateHardBrake(null);
           ttl = failureTtlMs;
@@ -382,6 +451,9 @@ export function hardBrakeBody(state) {
     code: EGRESS_HARD_BRAKE_CODE,
     percentUsed: state ? state.percentUsed : null,
     thresholdPercent: EGRESS_HARD_BRAKE_PERCENT,
-    cycleEnd: state ? state.cycleEnd || null : null
+    cycleEnd: state ? state.cycleEnd || null : null,
+    firstTrippedAt: state ? state.firstTrippedAt || null : null,
+    firstTrippedBytes: state ? state.firstTrippedBytes ?? null : null,
+    firstTrippedPercent: state ? state.firstTrippedPercent ?? null : null
   };
 }

@@ -1,7 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import { authenticatedAdmin, json } from './_lib/security.js';
 import { mailchimpRequest } from './_lib/workerbee-mailchimp.js';
-import { readJsonWithBytes, recordResponseBytes, createCycleEvaluator, hardBrakeBody } from './_lib/egress-budget.js';
+import { readJsonWithBytes, recordResponseBytes, createCycleEvaluator, hardBrakeBody, recordBrakeTripOnce, EGRESS_BRAKE_TRIPPED_EVENT } from './_lib/egress-budget.js';
+
+export { EGRESS_BRAKE_TRIPPED_EVENT };
 import cmoQuestionsHandler from './_lib/cmo-questions.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
@@ -68,9 +70,18 @@ function missingReader(error) {
   return message.includes('"code":"22023"') || message.includes('PGRST202') || message.includes('failed (404)');
 }
 
-// The brake reads one small SQL aggregate, cached per warm function.
+// The brake reads one small SQL aggregate, cached per warm function. The first
+// time a fresh read finds the brake on with no first trip yet this cycle, it
+// writes one studio_egress_brake_tripped receipt with the service key (WBR-444).
+export const brakeTripsRecorded = new Set();
 export const cycleEvaluator = createCycleEvaluator({
-  read: () => rpc('workerbee_egress_cycle_summary', { p_server_secret: process.env.WORKERBEE_STUDIO_SECRET || null }, SUPABASE_ANON_KEY)
+  read: () => rpc('workerbee_egress_cycle_summary', { p_server_secret: process.env.WORKERBEE_STUDIO_SECRET || null }, SUPABASE_ANON_KEY),
+  onEvaluated: state => recordBrakeTripOnce({
+    supabaseUrl: SUPABASE_URL,
+    serviceKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    state,
+    recorded: brakeTripsRecorded
+  })
 });
 
 // Only automated tooling holding the server secret is ever braked, and only on

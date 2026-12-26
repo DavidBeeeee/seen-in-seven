@@ -16,7 +16,9 @@ import {
   EGRESS_HARD_BRAKE_CODE,
   evaluateHardBrake,
   createCycleEvaluator,
-  hardBrakeBody
+  hardBrakeBody,
+  recordBrakeTripOnce,
+  EGRESS_BRAKE_TRIPPED_EVENT
 } from '../api/_lib/egress-budget.js';
 
 const browserContext = { module: { exports: {} } };
@@ -363,6 +365,68 @@ try {
   assert.match(body.error, /Member apps are not affected/);
   assert.equal(body.cycleEnd, '2026-12-27T00:00:00.000Z');
   pass('60% hard brake', '59.99 open, 60 brakes, unknown never brakes, one cached summary read per minute');
+}
+
+// WBR-444, 2026-12-25: the brake records the first time it trips each cycle,
+// once, and the summary's first trip is surfaced without inventing one.
+{
+  assert.equal(EGRESS_BRAKE_TRIPPED_EVENT, 'studio_egress_brake_tripped');
+  const tripped = evaluateHardBrake({ percentUsed: 62, bytesUsed: 3328599654, cycleStart: '2026-11-27T00:00:00.000Z', firstTrippedAt: '2026-12-20T14:03:11.000Z', firstTrippedBytes: 3221225472, firstTrippedPercent: 60.01 });
+  assert.equal(tripped.firstTrippedAt, '2026-12-20T14:03:11.000Z');
+  assert.equal(tripped.firstTrippedBytes, 3221225472);
+  assert.equal(tripped.firstTrippedPercent, 60.01);
+  assert.equal(tripped.bytesUsed, 3328599654);
+  for (const bad of [{}, { firstTrippedAt: null }, { firstTrippedAt: 'not a date', firstTrippedBytes: 5 }, { firstTrippedAt: 7 }]) {
+    const state = evaluateHardBrake({ percentUsed: 70, ...bad });
+    assert.equal(state.firstTrippedAt, null);
+    assert.equal(state.firstTrippedBytes, null, 'no figures without a real first trip');
+    assert.equal(state.firstTrippedPercent, null);
+  }
+  assert.equal(evaluateHardBrake({ percentUsed: 70, firstTrippedAt: '2026-12-20T00:00:00Z', firstTrippedBytes: -4, firstTrippedPercent: 'x' }).firstTrippedBytes, null);
+  assert.equal(evaluateHardBrake(null).firstTrippedAt, null);
+  const body = hardBrakeBody(tripped);
+  assert.equal(body.firstTrippedAt, '2026-12-20T14:03:11.000Z');
+  assert.equal(body.firstTrippedPercent, 60.01);
+  assert.equal(hardBrakeBody(evaluateHardBrake({ percentUsed: 70 })).firstTrippedAt, null);
+
+  const writes = [];
+  let ok = true;
+  const fetchFn = async (url, init) => { writes.push({ url, body: JSON.parse(init.body), headers: init.headers }); return { ok, status: ok ? 201 : 402 }; };
+  const recorded = new Set();
+  const fresh = () => evaluateHardBrake({ percentUsed: 61, bytesUsed: 3276800000, cycleStart: '2026-12-27T00:00:00.000Z', firstTrippedAt: null });
+  const at = () => new Date('2027-01-09T10:00:00.000Z');
+  const args = { fetchFn, supabaseUrl: 'https://db.example/', serviceKey: 'svc', recorded, now: at };
+  let state = fresh();
+  assert.equal(await recordBrakeTripOnce({ ...args, state }), true);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].url, 'https://db.example/rest/v1/logs');
+  assert.equal(writes[0].headers.Authorization, 'Bearer svc');
+  assert.deepEqual(writes[0].body, { user_id: null, event_type: 'studio_egress_brake_tripped', detail: { schema: 1, cycleStart: '2026-12-27T00:00:00.000Z', bytesUsed: 3276800000, percentUsed: 61, thresholdPercent: 60 } });
+  assert.equal(state.firstTrippedAt, '2027-01-09T10:00:00.000Z');
+  assert.equal(state.firstTrippedPercent, 61);
+  assert.equal(await recordBrakeTripOnce({ ...args, state: fresh() }), false, 'same cycle, same warm function: no second receipt');
+  assert.equal(writes.length, 1);
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: new Set(), state: evaluateHardBrake({ percentUsed: 80, cycleStart: '2026-12-27T00:00:00.000Z', firstTrippedAt: '2027-01-09T10:00:00.000Z' }) }), false, 'a cold function that reads an existing first trip writes nothing');
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: new Set(), state: evaluateHardBrake({ percentUsed: 59.99, cycleStart: 'x' }) }), false, 'no trip below 60');
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: new Set(), state: evaluateHardBrake(null) }), false, 'unknown never trips');
+  assert.equal(await recordBrakeTripOnce({ ...args, serviceKey: '', recorded: new Set(), state: fresh() }), false);
+  assert.equal(writes.length, 1);
+  ok = false;
+  const retry = new Set();
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: retry, state: fresh() }), false, 'a refused write is reported as not written');
+  assert.equal(retry.size, 0, 'and forgotten so the next fresh read retries');
+  ok = true;
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: retry, state: fresh() }), true);
+
+  // The evaluator fires the hook on fresh reads only, and a failing hook never breaks the read.
+  let clock = 0;
+  let hooks = 0;
+  const ev = createCycleEvaluator({ read: async () => ({ percentUsed: 65 }), onEvaluated: async () => { hooks += 1; throw new Error('hook down'); }, now: () => clock });
+  assert.equal((await ev.evaluate()).brake, true);
+  await ev.evaluate();
+  assert.equal(hooks, 1, 'cached answers do not re-fire the receipt');
+  clock += 61000; await ev.evaluate(); assert.equal(hooks, 2);
+  pass('brake first-trip receipt', 'one studio_egress_brake_tripped receipt per cycle, existing first trip surfaced, nothing invented, refused write retried');
 }
 
 console.log(`\n${results.length}/${results.length} Certainty egress checks passed.`);
