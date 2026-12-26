@@ -194,13 +194,22 @@ const asCarrd = tools.replace(/\/assets\/tools\/([^"]+)/g, (_, file) => {
   assert.ok(fs.existsSync(new URL('../assets/tools/' + file, import.meta.url)), `tools picture exists: ${file}`);
   return 'https://coloradomastermind.com/assets/images/' + file + '?v=09c90c5e';
 });
+// 2026-12-24: the My Studio button became David's small Home / Studio links.
 let undone = asCarrd;
+for (const [now, was] of [
+  ['<link rel="stylesheet" href="/css/site-links.css?v=1">\n', ''],
+  ['<nav class="site-links" aria-label="Site"><a href="https://www.coloradomastermind.com">Home</a><a href="/">Studio</a></nav>', ''],
+  ['<div class="header-actions">', '<div class="header-actions"><a class="secondary-button" href="/">My Studio</a>']
+]) {
+  assert.equal(undone.split(now).length, 2, `header link change present once: ${now.slice(0, 40)}`);
+  undone = undone.replace(now, was);
+}
 for (const [fixed, original] of TYPO_FIXES) {
   assert.equal(undone.split(fixed).length - 1, 1, `fix present once: ${fixed}`);
   undone = undone.replace(fixed, original);
 }
 assert.equal(sha(undone), 'f15e1ebdcc818d32abf29284facb7ba59c8fe3866310468dbc6d1a8a63061860', 'tools.html differs from the original beyond the five typo fixes');
-const links = [...asCarrd.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+const links = [...undone.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(links.length, 98, 'every tools link and image is still there');
 assert.equal(sha(links.join('\n')), 'e02d1abfefd58e5caaaa4a9591dcb352427d112c57f13b7e76b5de7eef42f07a', 'tools links unchanged');
 assert.equal((tools.match(/\$[0-9][0-9,]*/g) || []).join(' '), '$597 $97 $800 $497 $20 $15 $15 $4', 'tools prices unchanged');

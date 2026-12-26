@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import giftDeliveryHandler from './_lib/gift-delivery.js';
 import commSignupHandler from './_lib/comm-signup.js';
+import { deliverTagGift, isTagAdded } from './_lib/tag-gifts.js';
 
 export const config = {
   api: { bodyParser: false }
@@ -115,6 +116,13 @@ export default async function handler(req, res) {
     const eventType = String(req.headers['x-webhook-event'] || '').trim();
     if (!messageId || !eventType) {
       return sendJson(res, 400, { error: 'Webhook message ID and event type are required.' });
+    }
+
+    if (isTagAdded(eventType)) {
+      const gift = await deliverTagGift({
+        payload, messageId, secret: env.secret, rpc: (name, args) => callSupabaseRpc(name, args, env)
+      });
+      return sendJson(res, 200, { ok: true, result: gift });
     }
 
     const result = await callSupabaseRpc('receive_systeme_webhook_event', {
