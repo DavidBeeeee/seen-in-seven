@@ -141,7 +141,8 @@ try {
       ('completed', '{"source":"daily-report"}', now() - interval '10 days', now() - interval '10 days'),
       ('completed', '{"source":"daily-report"}', now() - interval '120 days', now() - interval '120 days'),
       ('completed', '{"source":"this-week","completed_at":"2026-01-01T00:00:00Z"}', now() - interval '1 day', now() - interval '1 day'),
-      ('deferred', '{"source":"runtime-health-gate","completed_at":""}', now() - interval '10 days', now() - interval '10 days'),
+      -- Keep created_at unique for ordered parity; updated_at still exercises the same deferred window.
+      ('deferred', '{"source":"runtime-health-gate","completed_at":""}', now() - interval '10 days 1 second', now() - interval '10 days'),
       ('deferred', '{"source":"runtime-health-gate","completed_at":""}', now() - interval '30 days', now() - interval '30 days'),
       ('active', '{"source":"evolution-grade"}', now() - interval '2 days', now() - interval '2 days'),
       ('active', '{}', now(), now());
