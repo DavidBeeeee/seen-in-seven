@@ -91,6 +91,42 @@ export async function recordServiceBytes({ fetchFn = fetch, supabaseUrl, service
   }
 }
 
+// WBR-444, 2026-12-27. Reads /api/workerbee makes for a caller holding the server
+// or ChatGPT secret. No member token exists to carry the event, so these went
+// uncounted. Each byte has exactly one reporter:
+//   workerbee-api         David's own token, recorded by /api/workerbee
+//   workerbee-api-secret  a secret caller, recorded by /api/workerbee
+//   workerbee-tooling     WorkerBee scripts that call Supabase directly and
+//                         report themselves; they never pass through the API
+// A script moved onto /api/workerbee must stop self-reporting those bytes. The
+// secret route is measured here, not claimed by a caller, so REPORTED_ROUTE and
+// the matching SQL pattern must keep leaving it uncapped.
+export const EGRESS_SECRET_READ_ROUTE = 'workerbee-api-secret';
+export const EGRESS_RECORD_TIMEOUT_MS = 2000;
+// The brake reads this to decide whether to brake. Logging it would have the
+// meter feed itself.
+const UNRECORDED_SECRET_READERS = new Set(['workerbee_egress_cycle_summary']);
+
+export function shouldRecordSecretRead(reader, bytes, minBytes = 1024) {
+  return Number.isFinite(bytes) && bytes >= minBytes && !UNRECORDED_SECRET_READERS.has(reader);
+}
+
+// The service key is looked up here, not in api/workerbee.js, so no read,
+// mutation or authorization path there ever holds it. It appends one ledger row
+// after the read has already answered. Without a key nothing is written. Never
+// throws, and a hung ledger is abandoned after EGRESS_RECORD_TIMEOUT_MS.
+export async function recordSecretRead({ fetchFn = fetch, supabaseUrl, reader, bytes, minBytes }) {
+  if (!shouldRecordSecretRead(reader, bytes, minBytes)) return false;
+  return recordServiceBytes({
+    fetchFn: (url, init) => fetchFn(url, { ...init, signal: AbortSignal.timeout(EGRESS_RECORD_TIMEOUT_MS) }),
+    supabaseUrl,
+    serviceKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    route: EGRESS_SECRET_READ_ROUTE,
+    reader,
+    bytes
+  });
+}
+
 // WBR-444, 2026-12-23: Supabase's free-plan quota resets on the 27th (David:
 // "It resets Dec 27th"), not on the 1st. A calendar-month meter starts a fresh,
 // near-empty count on the 1st while the real quota is still filling, which is

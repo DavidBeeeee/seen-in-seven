@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { authenticatedAdmin, json } from './_lib/security.js';
 import { mailchimpRequest } from './_lib/workerbee-mailchimp.js';
-import { readJsonWithBytes, recordResponseBytes, createCycleEvaluator, hardBrakeBody, recordBrakeTripOnce, EGRESS_BRAKE_TRIPPED_EVENT } from './_lib/egress-budget.js';
+import { readJsonWithBytes, recordResponseBytes, recordSecretRead, createCycleEvaluator, hardBrakeBody, recordBrakeTripOnce, EGRESS_BRAKE_TRIPPED_EVENT } from './_lib/egress-budget.js';
 
 export { EGRESS_BRAKE_TRIPPED_EVENT };
 import cmoQuestionsHandler from './_lib/cmo-questions.js';
@@ -52,9 +52,15 @@ async function rpc(name, body, token) {
   }
   const { data, bytes } = await readJsonWithBytes(response);
   // WBR-458: the Dashboard's reads are among the biggest in the project, so they
-  // count. David's own token carries the event; the anon key is not a member.
-  if (bytes >= EGRESS_MIN_RECORDED_BYTES && token !== SUPABASE_ANON_KEY) {
-    await recordResponseBytes({ supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, userToken: token, route: 'workerbee-api', reader: name, bytes });
+  // count. David's own token carries the event. The anon key is not a member, so
+  // a secret caller's read is recorded by the server's own ledger writer (WBR-444).
+  // Exactly one branch runs, and neither can fail the read.
+  if (token !== SUPABASE_ANON_KEY) {
+    if (bytes >= EGRESS_MIN_RECORDED_BYTES) {
+      await recordResponseBytes({ supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, userToken: token, route: 'workerbee-api', reader: name, bytes });
+    }
+  } else {
+    await recordSecretRead({ supabaseUrl: SUPABASE_URL, reader: name, bytes, minBytes: EGRESS_MIN_RECORDED_BYTES });
   }
   return data;
 }
