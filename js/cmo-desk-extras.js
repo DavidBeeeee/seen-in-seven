@@ -31,3 +31,9 @@ export function filterDeskItems(items, query) {
   const needle = text(query).trim().toLocaleLowerCase();
   return list.filter(item => !needle || (typeof item === 'string' ? item : ['task','title','nextAction','owner','status','evidenceLatest'].map(key => text(item?.[key])).join(' ')).toLocaleLowerCase().includes(needle));
 }
+
+// Waiting on David renders as plain text lines, so the 48-hour stale flag the
+// desk projection already carries has to be spelled out here or it never shows.
+export function davidStripLine(item, formatStamp = (value) => text(value)) {
+  return `${text(item?.key)}: ${text(item?.task)} (${formatStamp(item?.sourceUpdatedAt)})${item?.stale === true ? ' · Stale' : ''}`;
+}

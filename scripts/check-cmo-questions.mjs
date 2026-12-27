@@ -643,13 +643,13 @@ for (const source of ['/cmo', '/cmo/', '/employee-dashboard', '/employee-dashboa
 assert.match(cmoHtml, /<title>Employee Dashboard<\/title>/);
 assert.doesNotMatch(cmoHtml, /CMO desk|AI Employee Desk/);
 assert.doesNotMatch(cmoJs, /CMO desk|on \/cmo by/);
-assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-3/);
+assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-4/);
 // WBR-557 WBR-559. Accountability strip, handoff feed and card search are wired, read-only and escaped.
 for (const id of ['cmo-accountability', 'cmo-handoff-feed', 'cmo-desk-search']) {
   assert.match(cmoHtml, new RegExp(`id="${id}"`), `cmo.html missing #${id}`);
 }
 assert.match(cmoHtml, /workerbee\.css\?v=desk-extras-1/);
-assert.match(cmoJs, /import \{ renderAccountabilityStrip, renderHandoffFeed, filterDeskItems \} from '\/js\/cmo-desk-extras\.js\?v=desk-extras-1'/);
+assert.match(cmoJs, /import \{ renderAccountabilityStrip, renderHandoffFeed, filterDeskItems, davidStripLine \} from '\/js\/cmo-desk-extras\.js\?v=desk-extras-2'/);
 assert.match(cmoJs, /renderAccountabilityStrip\(current\.accountability\)/);
 assert.match(cmoJs, /renderHandoffFeed\(activeDesk\.handoffFeed\)/);
 assert.match(cmoJs, /filterDeskItems\(current\.waitingOnSupervisor, deskSearchQuery\)/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {renderAccountabilityStrip, renderHandoffFeed, filterDeskItems} from '../js/cmo-desk-extras.js';
+import {renderAccountabilityStrip, renderHandoffFeed, filterDeskItems, davidStripLine} from '../js/cmo-desk-extras.js';
 
 test('accountability handles missing records and clamps probation progress', () => {
   assert.match(renderAccountabilityStrip(null), /0 demerits/);
@@ -29,4 +29,11 @@ test('filter is case-insensitive, non-mutating and independent of page state', (
 test('phone period labels cannot wrap inside the scrollable tabs',()=>{
   const css=fs.readFileSync(new URL('../css/workerbee.css',import.meta.url),'utf8');
   assert.match(css,/\.period-tabs button\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+test('waiting-on-David lines spell out the stale flag the projection carries', () => {
+  const fmt = (v) => `at ${v}`;
+  assert.equal(davidStripLine({key:'jenn-tips',task:'Decide',sourceUpdatedAt:'2026-12-23',stale:true},fmt),'jenn-tips: Decide (at 2026-12-23) · Stale');
+  assert.equal(davidStripLine({key:'room',task:'Reply',sourceUpdatedAt:'2026-12-26',stale:false},fmt),'room: Reply (at 2026-12-26)');
+  assert.doesNotMatch(davidStripLine({key:'x',task:'y',stale:'true'}),/Stale/);
 });
