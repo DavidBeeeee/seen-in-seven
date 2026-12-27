@@ -3,8 +3,28 @@ import { readJsonWithBytes, recordResponseBytes } from './egress-budget.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
-const DEFAULT_CMO_EMAILS = ['davidkamau.t+cmo@gmail.com'];
+// WBR-550. The desk is now a Team Desk: Muse (CMO) and Duet (CTO) each sign in
+// with their own Studio account. Both addresses are on the default allowlist.
+const DEFAULT_CMO_EMAILS = ['davidkamau.t+cmo@gmail.com', 'davidkamau.t+cto@gmail.com'];
 const EGRESS_MIN_RECORDED_BYTES = 1024;
+
+// Which agent each signed-in desk account is. TEAM_DESK_AGENTS can override it
+// as "email:agentId,email:agentId". Any CMO_EMAILS address without a mapping
+// stays Muse, so older single-agent setups keep working unchanged.
+export const DEFAULT_TEAM_DESK_AGENTS = Object.freeze({
+  'davidkamau.t+cmo@gmail.com': 'muse',
+  'davidkamau.t+cto@gmail.com': 'duet',
+});
+
+// The seats shown on the Team Desk, in order. A seat that is not in the
+// published roster yet still renders, labelled as not on the desk yet. The
+// fourth seat is reserved and never has an account or credentials.
+export const TEAM_DESK_SEATS = Object.freeze([
+  Object.freeze({ id: 'muse', name: 'Muse', title: 'CMO', reserved: false }),
+  Object.freeze({ id: 'duet', name: 'Duet', title: 'CTO', reserved: false }),
+  Object.freeze({ id: 'agent-4', name: 'Agent #4', title: 'Reserved seat', reserved: true }),
+]);
+const TEAM_AGENT_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export function parseCmoEmails(raw = process.env.CMO_EMAILS) {
   const source = raw === undefined ? DEFAULT_CMO_EMAILS : String(raw).split(',');
@@ -18,6 +38,100 @@ export function parseCmoEmails(raw = process.env.CMO_EMAILS) {
 export function isCmoEmail(email, allowlist = parseCmoEmails()) {
   const normalized = String(email || '').trim().toLowerCase();
   return Boolean(normalized && allowlist.has(normalized));
+}
+
+export function parseTeamDeskAgents(raw = process.env.TEAM_DESK_AGENTS) {
+  const map = new Map();
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    for (const [email, agentId] of Object.entries(DEFAULT_TEAM_DESK_AGENTS)) map.set(email, agentId);
+    return map;
+  }
+  for (const pair of String(raw).split(',')) {
+    const index = pair.lastIndexOf(':');
+    if (index < 1) continue;
+    const email = pair.slice(0, index).trim().toLowerCase();
+    const agentId = pair.slice(index + 1).trim().toLowerCase();
+    if (email && TEAM_AGENT_PATTERN.test(agentId)) map.set(email, agentId);
+  }
+  return map;
+}
+
+// Returns the agent id for a signed-in desk account, or null for anyone else.
+export function teamAgentForEmail(email, { agents = parseTeamDeskAgents(), allowlist = parseCmoEmails() } = {}) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return null;
+  if (agents.has(normalized)) return agents.get(normalized);
+  if (allowlist.has(normalized)) return 'muse';
+  return null;
+}
+
+// ?agent=muse|duet|all. Missing means all, which is exactly the old payload.
+export function parseAgentFilter(value) {
+  if (value === undefined || value === null || value === '') return 'all';
+  const text = String(Array.isArray(value) ? value[0] : value).trim().toLowerCase();
+  if (text === 'all') return 'all';
+  if (!TEAM_AGENT_PATTERN.test(text)) throw new Error('agent must be all or a desk agent id.');
+  return text;
+}
+
+function requestQuery(req) {
+  if (req?.query && typeof req.query === 'object') return req.query;
+  try {
+    return Object.fromEntries(new URL(String(req?.url || ''), 'http://local').searchParams);
+  } catch {
+    return {};
+  }
+}
+
+// Seats plus anyone else on the published roster. Seats come first in their
+// fixed order; Muse stays first, matching the single-agent desk.
+export function buildTeamDesk(employeeDesk, viewer = {}, filter = 'all') {
+  const roster = employeeDesk?.status === 'ready' && Array.isArray(employeeDesk.roster) ? employeeDesk.roster : [];
+  const byId = new Map(roster.map((entry) => [entry.id, entry]));
+  const agents = TEAM_DESK_SEATS.map((seat) => {
+    const entry = byId.get(seat.id);
+    return {
+      id: seat.id,
+      name: entry?.name || seat.name,
+      title: entry?.role || seat.title,
+      reserved: Boolean(seat.reserved && !entry),
+      onRoster: Boolean(entry),
+    };
+  });
+  for (const entry of roster) {
+    if (TEAM_DESK_SEATS.some((seat) => seat.id === entry.id)) continue;
+    agents.push({ id: entry.id, name: entry.name || entry.id, title: entry.role || '', reserved: false, onRoster: true });
+  }
+  return {
+    agents,
+    filter,
+    viewer: {
+      agentId: viewer.agentId || null,
+      isAdmin: Boolean(viewer.isAdmin),
+      canEditAgents: viewer.isAdmin
+        ? agents.filter((agent) => agent.onRoster).map((agent) => agent.id)
+        : agents.filter((agent) => agent.onRoster && agent.id === viewer.agentId).map((agent) => agent.id),
+    },
+  };
+}
+
+// Limits the desk to one agent's seat when asked. 'all' returns it unchanged.
+export function filterEmployeeDesk(employeeDesk, filter = 'all') {
+  if (!employeeDesk || employeeDesk.status !== 'ready' || filter === 'all') return employeeDesk;
+  return { ...employeeDesk, roster: employeeDesk.roster.filter((entry) => entry.id === filter) };
+}
+
+// Which desk agent owns an item key, from the published roster and any
+// CMO-created rows. Null when the key is unknown (the RPC then answers 404).
+export function deskItemOwner(artifact, key) {
+  const desk = artifact?.employeeDesk;
+  for (const entry of Array.isArray(desk?.roster) ? desk.roster : []) {
+    for (const list of ['waitingOnSupervisor', 'waitingOnEmployee', 'waitingOnDavid', 'doneItems']) {
+      if (Array.isArray(entry?.[list]) && entry[list].some((item) => item?.key === key)) return String(entry.id || '') || null;
+    }
+  }
+  const created = Array.isArray(artifact?.cmoUpdates) ? artifact.cmoUpdates.find((row) => row?.key === key) : null;
+  return created?.employeeId ? String(created.employeeId) : null;
 }
 
 function bearerToken(req) {
@@ -79,6 +193,8 @@ function projectEmployee(entry) {
     name: String(entry?.name || ''),
     role: String(entry?.role || ''),
     supervisor: String(entry?.supervisor || ''),
+    model: entry?.model ? String(entry.model) : null,
+    capabilities: Array.isArray(entry?.capabilities) ? entry.capabilities.map((c) => String(c || '')).filter(Boolean) : [],
     sop: {
       version: sop.version ?? null,
       status: sop.status ?? null,
@@ -124,7 +240,13 @@ export function projectEmployeeDesk(rawDesk) {
     };
   }
   const roster = desk.roster.filter((entry) => entry && entry.id).map(projectEmployee);
-  roster.sort((left, right) => (left.id === 'muse' ? -1 : right.id === 'muse' ? 1 : 0));
+  // Muse first, then Duet and the other Team Desk seats, then everyone else
+  // in published order (Array.prototype.sort is stable).
+  const seatRank = (id) => {
+    const index = TEAM_DESK_SEATS.findIndex((seat) => seat.id === id);
+    return index === -1 ? TEAM_DESK_SEATS.length : index;
+  };
+  roster.sort((left, right) => seatRank(left.id) - seatRank(right.id));
   return {
     status: 'ready',
     schemaVersion: Number(desk.schemaVersion || 1),
@@ -315,7 +437,7 @@ export function mergeCmoUpdates(employeeDesk, rawUpdates) {
   return { ...employeeDesk, roster };
 }
 
-export function projectCmoQuestions(artifact) {
+export function projectCmoQuestions(artifact, { viewer = null, agentFilter = 'all' } = {}) {
   const source = artifact && typeof artifact === 'object' ? artifact : {};
   const metaApps = Array.isArray(source.apps) ? source.apps : [];
   const scoredMap = source.scored && typeof source.scored === 'object' ? source.scored : {};
@@ -362,11 +484,19 @@ export function projectCmoQuestions(artifact) {
     scoredAgainst: source.scoredAgainst ?? null,
     lists,
     apps,
-    employeeDesk: mergeCmoUpdates(projectEmployeeDesk(source.employeeDesk), source.cmoUpdates),
+    ...projectTeamDeskFields(source, viewer, agentFilter),
     cmoEdits: Array.isArray(source.cmoUpdates)
       ? { status: 'ready', count: source.cmoUpdates.length, error: null }
       : { status: 'unavailable', count: 0, error: 'Desk editing turns on once migration 2026-12-05-cmo-desk-edits.sql is applied.' },
   };
+}
+
+function projectTeamDeskFields(source, viewer, agentFilter) {
+  const fullDesk = mergeCmoUpdates(projectEmployeeDesk(source.employeeDesk), source.cmoUpdates);
+  const fields = { employeeDesk: filterEmployeeDesk(fullDesk, agentFilter) };
+  // teamDesk is additive: callers that ignore it see the old payload shape.
+  fields.teamDesk = buildTeamDesk(fullDesk, viewer || {}, agentFilter);
+  return fields;
 }
 
 async function readCmoQuestions(token, serverSecret) {
@@ -424,13 +554,16 @@ async function writeCmoDesk(token, serverSecret, actor, action, payload) {
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
 
-  // CMO_EMAILS accounts, plus Studio admins so David can see exactly what
-  // Muse sees (David, 2026-11-17: "GIVE ME ACCESS TO HER CMO PAGEEEE!").
+  // Team Desk accounts (Muse +cmo, Duet +cto, any CMO_EMAILS address), plus
+  // Studio admins so David can see exactly what the agents see (David,
+  // 2026-11-17: "GIVE ME ACCESS TO HER CMO PAGEEEE!").
   const user = await authenticatedUser(req);
-  const allowed = Boolean(user && (isCmoEmail(user.email) || await authenticatedAdmin(req)));
-  if (!allowed) {
+  const agentId = user ? teamAgentForEmail(user.email) : null;
+  const isAdmin = Boolean(user && !agentId && await authenticatedAdmin(req));
+  if (!user || (!agentId && !isAdmin)) {
     return json(res, 403, { error: 'CMO access requires a signed-in CMO account.' });
   }
+  const viewer = { agentId, isAdmin };
 
   const serverSecret = process.env.WORKERBEE_STUDIO_SECRET;
   if (!serverSecret || serverSecret.length < 32) {
@@ -445,6 +578,23 @@ export default async function handler(req, res) {
       return json(res, 400, { error: error.message || 'That change is not allowed.' });
     }
     try {
+      // An agent writes only to its own seat. Admins can write to any seat.
+      if (!isAdmin) {
+        if (write.action === 'create_item') {
+          if (write.payload.employeeId === 'muse' && agentId !== 'muse' && !hasExplicitEmployee(req.body)) {
+            write.payload.employeeId = agentId;
+          }
+          if (write.payload.employeeId !== agentId) {
+            return json(res, 403, { error: 'Team Desk agents can only add items to their own desk.' });
+          }
+        } else {
+          const artifact = await readCmoQuestions(bearerToken(req), serverSecret);
+          const owner = deskItemOwner(artifact, write.payload.key);
+          if (owner && owner !== agentId) {
+            return json(res, 403, { error: 'Team Desk agents can only change their own desk items.' });
+          }
+        }
+      }
       const actor = String(user.email || user.id || '').trim().toLowerCase().slice(0, 200);
       const result = await writeCmoDesk(bearerToken(req), serverSecret, actor, write.action, write.payload);
       return json(res, result.status, result.body);
@@ -454,11 +604,26 @@ export default async function handler(req, res) {
     }
   }
 
+  let agentFilter;
+  try {
+    agentFilter = parseAgentFilter(requestQuery(req).agent);
+  } catch (error) {
+    return json(res, 400, { error: error.message });
+  }
+
   try {
     const artifact = await readCmoQuestions(bearerToken(req), serverSecret);
-    return json(res, 200, projectCmoQuestions(artifact));
+    return json(res, 200, projectCmoQuestions(artifact, { viewer, agentFilter }));
   } catch (error) {
     console.error('CMO questions API error:', error);
     return json(res, 500, { error: 'Could not load the Momentum 300 questions.' });
   }
+}
+
+function hasExplicitEmployee(body) {
+  let source = body;
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source); } catch { return false; }
+  }
+  return Boolean(source?.payload && Object.prototype.hasOwnProperty.call(source.payload, 'employeeId'));
 }

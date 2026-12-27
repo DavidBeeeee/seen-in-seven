@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cmoHandler, {
-  isCmoEmail, mergeCmoUpdates, parseCmoEmails, projectCmoQuestions, projectEmployeeDesk, validateCmoWrite,
+  buildTeamDesk, deskItemOwner, filterEmployeeDesk, isCmoEmail, mergeCmoUpdates, parseAgentFilter, parseCmoEmails,
+  parseTeamDeskAgents, projectCmoQuestions, projectEmployeeDesk, teamAgentForEmail, TEAM_DESK_SEATS, validateCmoWrite,
 } from '../api/_lib/cmo-questions.js';
 import workerbeeHandler from '../api/workerbee.js';
 
@@ -109,6 +110,80 @@ assert.equal(isCmoEmail('davidkamau.t+cmo@gmail.com', parseCmoEmails('davidkamau
 assert.equal(isCmoEmail('member@example.com', parseCmoEmails('davidkamau.t+cmo@gmail.com')), false);
 assert.equal(isCmoEmail('davidkamau.t@gmail.com', parseCmoEmails('davidkamau.t+cmo@gmail.com')), false);
 
+// 2a. WBR-550 Team Desk: agent mapping, filter, seats and Muse compatibility.
+{
+  assert.deepEqual([...parseCmoEmails(undefined)], ['davidkamau.t+cmo@gmail.com', 'davidkamau.t+cto@gmail.com']);
+  const agents = parseTeamDeskAgents(undefined);
+  assert.equal(agents.get('davidkamau.t+cmo@gmail.com'), 'muse');
+  assert.equal(agents.get('davidkamau.t+cto@gmail.com'), 'duet');
+  assert.equal(teamAgentForEmail(' DavidKamau.T+CTO@gmail.com ', { agents, allowlist: parseCmoEmails(undefined) }), 'duet');
+  assert.equal(teamAgentForEmail('davidkamau.t+cmo@gmail.com', { agents, allowlist: parseCmoEmails(undefined) }), 'muse');
+  assert.equal(teamAgentForEmail('member@example.com', { agents, allowlist: parseCmoEmails(undefined) }), null);
+  assert.equal(teamAgentForEmail('davidkamau.t@gmail.com', { agents, allowlist: parseCmoEmails(undefined) }), null, 'admin email is not an agent');
+  assert.equal(teamAgentForEmail('', { agents, allowlist: parseCmoEmails(undefined) }), null);
+  // An older CMO_EMAILS address with no mapping is still Muse.
+  assert.equal(teamAgentForEmail('legacy@example.com', { agents, allowlist: parseCmoEmails('legacy@example.com') }), 'muse');
+  // TEAM_DESK_AGENTS override parses, lowercases, and drops bad agent ids.
+  const custom = parseTeamDeskAgents('Ops@Example.com:Duet, bad@example.com:Not An Id, :muse, nocolon');
+  assert.deepEqual([...custom.entries()], [['ops@example.com', 'duet']]);
+
+  assert.equal(parseAgentFilter(undefined), 'all');
+  assert.equal(parseAgentFilter(''), 'all');
+  assert.equal(parseAgentFilter('ALL'), 'all');
+  assert.equal(parseAgentFilter('Duet'), 'duet');
+  assert.equal(parseAgentFilter(['muse', 'duet']), 'muse');
+  for (const bad of ['../journal', 'muse duet', 'x'.repeat(41)]) assert.throws(() => parseAgentFilter(bad));
+
+  assert.deepEqual(TEAM_DESK_SEATS.map((seat) => seat.id), ['muse', 'duet', 'agent-4']);
+  assert.equal(TEAM_DESK_SEATS[2].reserved, true);
+
+  const duetEntry = {
+    id: 'duet', name: 'Duet', role: 'CTO', supervisor: 'WorkerBee (CEO)', model: 'claude-opus-5-5', capabilities: ['Review branches', 'Read CI'],
+    sop: { version: 'CEO-CTO-1.0', acknowledged: true }, allowedActions: ['Read Team Desk'], lastCheck: { at: '2026-12-18T12:00:00Z' },
+    waitingOnSupervisor: [], waitingOnEmployee: [{ key: 'duet-ci-audit', task: 'Audit CI', owner: 'Duet', status: 'open' }], doneItems: [], receipts: [],
+    credentials: 'must-be-stripped',
+  };
+  const teamArtifact = { ...sampleArtifact, employeeDesk: { ...sampleArtifact.employeeDesk, roster: [...sampleArtifact.employeeDesk.roster, duetEntry] } };
+
+  // Muse backwards compatibility: no filter returns every agent, Muse first, same fields as before.
+  const all = projectCmoQuestions(teamArtifact);
+  assert.deepEqual(all.employeeDesk.roster.map((e) => e.id), ['muse', 'duet', 'helper-other']);
+  assert.deepEqual(projectCmoQuestions(sampleArtifact).employeeDesk.roster.map((e) => e.id), ['muse', 'helper-other'], 'Muse-only desk is unchanged');
+  assert.equal(all.employeeDesk.roster[1].model, 'claude-opus-5-5');
+  assert.deepEqual(all.employeeDesk.roster[1].capabilities, ['Review branches', 'Read CI']);
+  assert.equal(all.employeeDesk.roster[0].model, null, 'missing model projects to null');
+  assert.doesNotMatch(JSON.stringify(all), /must-be-stripped/);
+  assert.equal(all.teamDesk.filter, 'all');
+
+  // Filter narrows to one seat; an unknown seat yields an empty roster, never another agent's items.
+  const onlyDuet = projectCmoQuestions(teamArtifact, { agentFilter: 'duet' });
+  assert.deepEqual(onlyDuet.employeeDesk.roster.map((e) => e.id), ['duet']);
+  assert.deepEqual(onlyDuet.teamDesk.agents.map((a) => a.id), ['muse', 'duet', 'agent-4', 'helper-other'], 'switcher still lists the whole team');
+  assert.deepEqual(filterEmployeeDesk(all.employeeDesk, 'nobody').roster, []);
+  assert.equal(filterEmployeeDesk(projectEmployeeDesk(null), 'duet').status, 'unavailable');
+
+  // Reserved Agent #4 renders as a reserved seat with no account, items or credentials.
+  const team = buildTeamDesk(all.employeeDesk, { agentId: 'duet', isAdmin: false });
+  const agent4 = team.agents.find((a) => a.id === 'agent-4');
+  assert.deepEqual(agent4, { id: 'agent-4', name: 'Agent #4', title: 'Reserved seat', reserved: true, onRoster: false });
+  assert.deepEqual(team.viewer, { agentId: 'duet', isAdmin: false, canEditAgents: ['duet'] });
+  assert.deepEqual(buildTeamDesk(all.employeeDesk, { isAdmin: true }).viewer.canEditAgents, ['muse', 'duet', 'helper-other']);
+  // Muse-only roster: Duet seat shows but is not on the desk yet, so nobody can edit it.
+  const museOnly = buildTeamDesk(projectEmployeeDesk(sampleArtifact.employeeDesk), { agentId: 'duet' });
+  assert.equal(museOnly.agents.find((a) => a.id === 'duet').onRoster, false);
+  assert.deepEqual(museOnly.viewer.canEditAgents, []);
+  // Unavailable desk: seats still render, none editable, no crash.
+  const empty = buildTeamDesk(projectEmployeeDesk(null), { agentId: 'muse' });
+  assert.deepEqual(empty.agents.map((a) => a.onRoster), [false, false, false]);
+
+  // Ownership lookup for write authorization.
+  assert.equal(deskItemOwner(teamArtifact, 'dec3-comm-promo'), 'muse');
+  assert.equal(deskItemOwner(teamArtifact, 'duet-ci-audit'), 'duet');
+  assert.equal(deskItemOwner({ ...teamArtifact, cmoUpdates: [{ key: 'duet-0123456789ab', employeeId: 'duet' }] }, 'duet-0123456789ab'), 'duet');
+  assert.equal(deskItemOwner(teamArtifact, 'unknown-key'), null);
+  assert.equal(deskItemOwner(null, 'x'), null);
+}
+
 // 2b. WBR-516 write validation: allowed shapes pass, everything else is a 400.
 {
   assert.deepEqual(validateCmoWrite({ action: 'update_item', payload: { key: 'dec3-comm-promo', status: 'done', blocked: false } }),
@@ -209,6 +284,7 @@ const TOKENS = {
   'cmo-token': { user: { id: 'u-cmo', email: 'davidkamau.t+cmo@gmail.com' }, isAdmin: false },
   'member-token': { user: { id: 'u-mem', email: 'member@example.com' }, isAdmin: false },
   'admin-token': { user: { id: 'u-adm', email: 'davidkamau.t@gmail.com' }, isAdmin: true },
+  'cto-token': { user: { id: 'u-cto', email: 'davidkamau.t+cto@gmail.com' }, isAdmin: false },
 };
 
 const writeCalls = [];
@@ -317,6 +393,31 @@ try {
     assert.equal(cmoAdmin.body.journal, undefined);
   }
 
+  // WBR-550 Duet (CTO) reads the Team Desk; the agent filter is honored and validated.
+  {
+    const res = mockRes();
+    await cmoHandler({ method: 'GET', query: {}, headers: { authorization: 'Bearer cto-token' } }, res);
+    assert.equal(res.statusCode, 200, 'Duet can open the Team Desk even when CMO_EMAILS lists only Muse');
+    assert.deepEqual(res.body.teamDesk.viewer, { agentId: 'duet', isAdmin: false, canEditAgents: [] });
+    assert.deepEqual(res.body.employeeDesk.roster.map((e) => e.id), ['muse', 'helper-other']);
+
+    const muse = mockRes();
+    await workerbeeHandler({ method: 'GET', query: { channel: 'cmo-questions', agent: 'muse' }, headers: { authorization: 'Bearer cmo-token' } }, muse);
+    assert.equal(muse.statusCode, 200);
+    assert.deepEqual(muse.body.employeeDesk.roster.map((e) => e.id), ['muse']);
+    assert.deepEqual(muse.body.teamDesk.viewer.canEditAgents, ['muse']);
+
+    const urlOnly = mockRes();
+    await cmoHandler({ method: 'GET', url: '/api/cmo-questions?agent=duet', headers: { authorization: 'Bearer admin-token' } }, urlOnly);
+    assert.equal(urlOnly.statusCode, 200);
+    assert.deepEqual(urlOnly.body.employeeDesk.roster, []);
+    assert.equal(urlOnly.body.teamDesk.viewer.isAdmin, true);
+
+    const bad = mockRes();
+    await cmoHandler({ method: 'GET', query: { agent: '../journal' }, headers: { authorization: 'Bearer cto-token' } }, bad);
+    assert.equal(bad.statusCode, 400);
+  }
+
   // WBR-516 POST matrix on /api/cmo-questions and the production rewrite path.
   {
     const post = (token, body, method = 'POST') => ({ method, headers: token ? { authorization: `Bearer ${token}` } : {}, body });
@@ -391,6 +492,37 @@ try {
     await workerbeeHandler({ method: 'POST', query: {}, headers: { authorization: 'Bearer cmo-token' }, body: good }, res);
     assert.equal(res.statusCode, 403);
   }
+  // WBR-550 write authorization: an agent changes only its own seat.
+  {
+    const before = writeCalls.length;
+    for (const body of [
+      { action: 'update_item', payload: { key: 'dec3-comm-promo', task: 'Duet edits Muse item' } },
+      { action: 'add_receipt_note', payload: { key: 'business-cards-newcomer-fixes', note: 'Duet note on Muse item' } },
+      { action: 'create_item', payload: { employeeId: 'muse', task: 'Duet adds to Muse desk' } },
+    ]) {
+      const res = mockRes();
+      await cmoHandler({ method: 'POST', headers: { authorization: 'Bearer cto-token' }, body }, res);
+      assert.equal(res.statusCode, 403, `Duet cannot ${body.action} on Muse's desk`);
+    }
+    {
+      const res = mockRes();
+      await cmoHandler({ method: 'POST', headers: { authorization: 'Bearer cmo-token' }, body: { action: 'create_item', payload: { employeeId: 'duet', task: 'Muse adds to Duet desk' } } }, res);
+      assert.equal(res.statusCode, 403, 'Muse cannot add to Duet desk');
+    }
+    assert.equal(writeCalls.length, before, 'no RPC write for a cross-agent change');
+    {
+      const res = mockRes();
+      await cmoHandler({ method: 'POST', headers: { authorization: 'Bearer cto-token' }, body: { action: 'create_item', payload: { task: 'Duet own item' } } }, res);
+      assert.equal(res.statusCode, 200, 'Duet create_item with no employeeId lands on the Duet seat');
+      assert.deepEqual(writeCalls.at(-1).body.p_payload, { employeeId: 'duet', column: 'employee', task: 'Duet own item' });
+      assert.equal(writeCalls.at(-1).body.p_actor, 'davidkamau.t+cto@gmail.com');
+    }
+    {
+      const res = mockRes();
+      await cmoHandler({ method: 'POST', headers: { authorization: 'Bearer admin-token' }, body: { action: 'create_item', payload: { employeeId: 'duet', task: 'David adds for Duet' } } }, res);
+      assert.equal(res.statusCode, 200, 'David can add to any seat');
+    }
+  }
 } finally {
   globalThis.fetch = priorFetch;
   if (priorSecret === undefined) delete process.env.WORKERBEE_STUDIO_SECRET;
@@ -418,6 +550,18 @@ for (const [label, src] of [['cmo.html', cmoHtml], ['js/cmo.js', cmoJs], ['api/_
   assert.doesNotMatch(src, /\u2014/, `${label} must not contain em dashes`);
 }
 assert.doesNotMatch(cmoJs, /\.innerHTML\s*=/);
+// WBR-550 Team Desk page: accessible switcher, reserved seat, persisted choice, read-only for other seats.
+assert.match(cmoHtml, /id="cmo-roster" role="tablist" aria-label="Employee Dashboard agents"/);
+assert.match(cmoHtml, /id="cmo-employee-meta" role="tabpanel"/);
+assert.match(cmoHtml, /id="cmo-team-viewer"/);
+assert.match(cmoHtml, /<title>Employee Dashboard<\/title>/);
+assert.match(cmoJs, /setAttribute\('aria-controls', 'cmo-employee-meta'\)/);
+assert.match(cmoJs, /ArrowRight/);
+assert.match(cmoJs, /Reserved seat\. Not hired yet\./);
+assert.match(cmoJs, /btn\.disabled = true;/);
+assert.match(cmoJs, /const AGENT_STORAGE_KEY = 'workerbee_team_desk_agent'/);
+assert.match(cmoJs, /searchParams\.set\('agent', agentId\)/);
+assert.match(cmoJs, /&& viewerCanEdit\(selectedEmployeeId\)/);
 assert.doesNotMatch(cmoJs, /SERVICE_ROLE|SUPABASE_SECRET|WORKERBEE_STUDIO_SECRET/);
 assert.match(cmoJs, /Source refresh failed/);
 assert.match(cmoJs, /lastGoodDesk/);
@@ -429,7 +573,7 @@ for (const source of ['/cmo', '/cmo/', '/employee-dashboard', '/employee-dashboa
 assert.match(cmoHtml, /<title>Employee Dashboard<\/title>/);
 assert.doesNotMatch(cmoHtml, /CMO desk|AI Employee Desk/);
 assert.doesNotMatch(cmoJs, /CMO desk|on \/cmo by/);
-assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-1/);
+assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-2/);
 const headerActions = cmoHtml.match(/<div class="header-actions">[\s\S]*?<\/div>/)?.[0] || '';
 assert.match(headerActions, /<button class="quiet-button" id="cmo-back-button" type="button">Back<\/button>/);
 assert.match(headerActions, /<a class="quiet-button" id="cmo-studio-link" href="\/">Studio<\/a>/);
@@ -525,9 +669,24 @@ for (const label of ["'Edit'", "'Add note'", "'Add item'", 'Saving...', 'Not sav
 const studioHtml = read('index.html');
 const studioJs = read('js/studio.js');
 assert.match(studioHtml, /id="cmo-nav-item" href="\/employee-dashboard" hidden>[\s\S]{0,120}?<span>Employee Dashboard<\/span>/);
-assert.match(studioJs, /const CMO_EMAILS = \['davidkamau\.t\+cmo@gmail\.com'\]/);
-assert.match(studioJs, /el\('cmo-nav-item'\)\.hidden = !\(signedIn && \(isAdmin \|\| CMO_EMAILS\.includes/);
-for (const email of parseCmoEmails(undefined)) assert.ok(studioJs.includes(`'${email}'`), `studio.js CMO_EMAILS missing ${email}`);
+assert.match(studioJs, /const TEAM_DESK_EMAILS = \['davidkamau\.t\+cmo@gmail\.com', 'davidkamau\.t\+cto@gmail\.com'\]/);
+assert.match(studioJs, /el\('cmo-nav-item'\)\.hidden = !\(signedIn && \(isAdmin \|\| isTeamDeskEmail\(email\)\)\)/);
+assert.doesNotMatch(studioJs, /\bCMO_EMAILS\b/, 'studio.js uses the TEAM_DESK_EMAILS helper only');
+for (const email of parseCmoEmails(undefined)) assert.ok(studioJs.includes(`'${email}'`), `studio.js TEAM_DESK_EMAILS missing ${email}`);
+for (const email of parseTeamDeskAgents(undefined).keys()) assert.ok(studioJs.includes(`'${email}'`), `studio.js TEAM_DESK_EMAILS missing ${email}`);
+// Member and Admin nav labels are untouched: the Team Desk helper only drives the one /cmo link.
+{
+  const navBlock = studioJs.slice(studioJs.indexOf("el('workerbee-nav-item').hidden"), studioJs.indexOf("el('eee-card').hidden"));
+  assert.match(navBlock, /el\('workerbee-nav-item'\)\.hidden = !isAdmin;/);
+  assert.match(navBlock, /el\('admin-nav-item'\)\.hidden = !isAdmin;/);
+  assert.equal((studioJs.match(/isTeamDeskEmail\(/g) || []).length, 2, 'isTeamDeskEmail is defined once and used once');
+  const isTeamDeskEmail = new Function(`${studioJs.slice(studioJs.indexOf('const TEAM_DESK_EMAILS'), studioJs.indexOf('function isTeamDeskEmail'))}; return ${studioJs.slice(studioJs.indexOf('function isTeamDeskEmail'), studioJs.indexOf('}', studioJs.indexOf('function isTeamDeskEmail')) + 1)};`)();
+  assert.equal(isTeamDeskEmail(' DavidKamau.T+CMO@gmail.com '), true);
+  assert.equal(isTeamDeskEmail('davidkamau.t+cto@gmail.com'), true);
+  assert.equal(isTeamDeskEmail('member@example.com'), false);
+  assert.equal(isTeamDeskEmail('davidkamau.t@gmail.com'), false, 'admins get the link through isAdmin, not the agent list');
+  assert.equal(isTeamDeskEmail(null), false);
+}
 
 // Hobby plan caps Vercel at 12 functions (the a8afcfd production deploy failed
 // at 13). The CMO route rides /api/workerbee and must branch before authorize().
@@ -542,4 +701,4 @@ assert.ok(workerbeeApi.indexOf("channel === 'cmo-questions'") > -1 && workerbeeA
   assert.equal(res.statusCode, 403, 'anonymous caller on the CMO channel gets 403');
 }
 
-console.log('CMO questions route, Employee Dashboard page (/employee-dashboard and /cmo), Back and Studio buttons, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');
+console.log('CMO questions route, /cmo Team Desk page, Muse/Duet/Agent #4 seats, agent filter and write authorization, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');
