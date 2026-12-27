@@ -180,6 +180,56 @@ function projectDeskReceipt(receipt) {
   };
 }
 
+const HANDOFF_SPEAKERS = new Set(['workerbee', 'muse', 'duet', 'team']);
+
+function safeCount(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+}
+
+function projectAccountability(raw) {
+  const a = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const demerits = (Array.isArray(a.demerits) ? a.demerits : [])
+    .filter((d) => d && typeof d === 'object' && !Array.isArray(d))
+    .map((d) => ({
+      id: String(d.id || ''),
+      date: String(d.date || ''),
+      boardId: String(d.boardId || ''),
+      issuedBy: String(d.issuedBy || ''),
+      reason: String(d.reason || ''),
+      rule: String(d.rule || ''),
+    }));
+  const p = a.probation && typeof a.probation === 'object' && !Array.isArray(a.probation) ? a.probation : {};
+  const requiredPasses = safeCount(p.requiredPasses);
+  return {
+    demeritCount: Math.max(safeCount(a.demeritCount), demerits.length),
+    demerits,
+    probation: {
+      active: p.active === true,
+      requiredPasses,
+      completedPasses: Math.min(safeCount(p.completedPasses), requiredPasses),
+      scope: String(p.scope || ''),
+      rule: String(p.rule || ''),
+    },
+  };
+}
+
+function projectHandoffFeed(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .slice(0, 12)
+    .map((item) => {
+      const speaker = typeof item.speaker === 'string' ? item.speaker.trim().toLowerCase() : '';
+      return {
+        speaker: HANDOFF_SPEAKERS.has(speaker) ? speaker : 'team',
+        at: typeof item.at === 'string' ? item.at : (item.at == null ? '' : String(item.at)),
+        heading: String(item.heading || ''),
+        summary: String(item.summary || ''),
+      };
+    });
+}
+
 function projectEmployee(entry) {
   const waitingOnSupervisor = Array.isArray(entry?.waitingOnSupervisor) ? entry.waitingOnSupervisor.map(projectDeskItem) : [];
   const waitingOnEmployee = Array.isArray(entry?.waitingOnEmployee) ? entry.waitingOnEmployee.map(projectDeskItem) : [];
@@ -216,6 +266,7 @@ function projectEmployee(entry) {
       waitingOnDavid: waitingOnDavid.length,
       done: doneItems.length,
     },
+    accountability: projectAccountability(entry?.accountability),
     waitingOnSupervisor,
     waitingOnEmployee,
     waitingOnDavid,
@@ -236,6 +287,7 @@ export function projectEmployeeDesk(rawDesk) {
       publishedAt: null,
       outboxPendingCount: null,
       error: 'AI employee desk data is not published in the database yet (migration 2026-12-01-workerbee-cmo-desk.sql pending integration).',
+      handoffFeed: [],
       roster: [],
     };
   }
@@ -256,6 +308,7 @@ export function projectEmployeeDesk(rawDesk) {
     publishedAt: desk.publishedAt ?? null,
     outboxPendingCount: Number.isFinite(Number(desk.outboxPendingCount)) ? Number(desk.outboxPendingCount) : null,
     error: null,
+    handoffFeed: projectHandoffFeed(desk.handoffFeed),
     roster,
   };
 }

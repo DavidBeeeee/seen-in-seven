@@ -104,6 +104,76 @@ assert.equal(projected.employeeDesk.roster[0].counts.waitingOnEmployee, 1);
 assert.equal(projected.employeeDesk.roster[0].counts.done, 1);
 assert.equal(projectEmployeeDesk(null).status, 'unavailable');
 assert.match(projectEmployeeDesk(null).error, /not published/i);
+assert.deepEqual(projectEmployeeDesk(null).handoffFeed, []);
+
+// 1b. WBR-557 WBR-559. Accountability and handoffFeed pass through projection,
+// merges, and agent filters with strict allowlisting and safe bounds.
+{
+  const feedItems = Array.from({ length: 15 }, (_, idx) => ({
+    speaker: idx === 0 ? 'workerbee' : idx === 1 ? 'constructor' : 'muse',
+    at: `2026-12-27T0${idx % 9}:00:00Z`,
+    heading: `Entry ${idx}`,
+    summary: `Summary ${idx}`,
+    secretInsideFeed: 'must-be-stripped-feed',
+  }));
+  const deskWithExtras = {
+    ...sampleArtifact,
+    employeeDesk: {
+      ...sampleArtifact.employeeDesk,
+      handoffFeed: feedItems,
+      roster: sampleArtifact.employeeDesk.roster.map((entry) => entry.id === 'muse' ? {
+        ...entry,
+        accountability: {
+          demeritCount: 0,
+          demerits: [{
+            id: 'demerit-2026-12-23-carrd-embed',
+            date: '2026-12-23',
+            boardId: 'WBR-559',
+            issuedBy: 'WorkerBee (CEO)',
+            reason: 'Unverified embed claim',
+            rule: 'Platform Constraints Proof',
+            secretInsideDemerit: 'must-be-stripped-demerit',
+          }],
+          probation: {
+            active: true,
+            requiredPasses: 3,
+            completedPasses: 9,
+            scope: 'External platforms',
+            rule: 'Post proof first',
+            secretInsideProbation: 'must-be-stripped-probation',
+          },
+          secretInsideAccountability: 'must-be-stripped-acct',
+        },
+      } : entry),
+    },
+    cmoUpdates: [{ key: 'dec3-comm-promo', employeeId: 'muse', origin: 'edit', status: 'active', updatedBy: 'davidkamau.t+cmo@gmail.com', updatedAt: '2026-12-27T00:00:00Z' }],
+  };
+  const extrasProjected = projectCmoQuestions(deskWithExtras, { agentFilter: 'muse' });
+  const museExtras = extrasProjected.employeeDesk.roster[0];
+  assert.equal(museExtras.accountability.demeritCount, 1, 'demeritCount is at least demerits.length');
+  assert.equal(museExtras.accountability.demerits[0].date, '2026-12-23');
+  assert.equal(museExtras.accountability.demerits[0].reason, 'Unverified embed claim');
+  assert.deepEqual(museExtras.accountability.probation, {
+    active: true,
+    requiredPasses: 3,
+    completedPasses: 3,
+    scope: 'External platforms',
+    rule: 'Post proof first',
+  });
+  assert.equal(extrasProjected.employeeDesk.handoffFeed.length, 12, 'handoffFeed caps at 12');
+  assert.equal(extrasProjected.employeeDesk.handoffFeed[0].speaker, 'workerbee');
+  assert.equal(extrasProjected.employeeDesk.handoffFeed[1].speaker, 'team', 'unknown speakers normalize to team');
+  assert.equal(extrasProjected.employeeDesk.handoffFeed[0].at, '2026-12-27T00:00:00Z');
+  assert.doesNotMatch(JSON.stringify(extrasProjected), /must-be-stripped-/);
+
+  const missingDefaults = projectCmoQuestions(sampleArtifact);
+  assert.deepEqual(missingDefaults.employeeDesk.handoffFeed, []);
+  assert.deepEqual(missingDefaults.employeeDesk.roster[0].accountability, {
+    demeritCount: 0,
+    demerits: [],
+    probation: { active: false, requiredPasses: 0, completedPasses: 0, scope: '', rule: '' },
+  });
+}
 
 // 2. Allowlist helper checks.
 assert.equal(isCmoEmail('davidkamau.t+cmo@gmail.com', parseCmoEmails('davidkamau.t+cmo@gmail.com')), true);
