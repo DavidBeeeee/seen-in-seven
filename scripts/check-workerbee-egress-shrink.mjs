@@ -28,6 +28,11 @@ assert.match(code,/l\.event_type='studio_egress_brake_tripped'/);
 assert.match(code,/ORDER BY l\.created_at,l\.detail::text LIMIT 1/,'earliest historical trip, not current total');
 assert.doesNotMatch(code,/\blimit\s+1000\b/i);
 assert(!sql.includes('\u2014'));
+// The API's secret-read route is measured by the server, so the SQL total must
+// not cap it the way it caps a self-report (WBR-444, 2026-12-27).
+const {EGRESS_SECRET_READ_ROUTE}=await import('../api/_lib/egress-budget.js');
+const capped=new RegExp(code.match(/m->>'route' ~ '([^']+)'/)[1]);
+assert(capped.test('workerbee-tooling')&&capped.test('client:x')&&!capped.test(EGRESS_SECRET_READ_ROUTE),'secret API route stays uncapped in SQL');
 console.log('PASS additive SQL, preserved legacy profiles, scoped readers, guarded cycle aggregate');
 if(!process.env.PGLITE_MODULE) {
   console.log('SKIP SQL execution: PGLITE_MODULE environment variable is not configured (set it to an installed PGlite ESM module). Static checks are not a database proof.');

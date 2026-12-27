@@ -18,7 +18,10 @@ import {
   createCycleEvaluator,
   hardBrakeBody,
   recordBrakeTripOnce,
-  EGRESS_BRAKE_TRIPPED_EVENT
+  EGRESS_BRAKE_TRIPPED_EVENT,
+  EGRESS_SECRET_READ_ROUTE,
+  EGRESS_RECORD_TIMEOUT_MS,
+  shouldRecordSecretRead
 } from '../api/_lib/egress-budget.js';
 
 const browserContext = { module: { exports: {} } };
@@ -427,6 +430,137 @@ try {
   assert.equal(hooks, 1, 'cached answers do not re-fire the receipt');
   clock += 61000; await ev.evaluate(); assert.equal(hooks, 2);
   pass('brake first-trip receipt', 'one studio_egress_brake_tripped receipt per cycle, existing first trip surfaced, nothing invented, refused write retried');
+}
+
+// WBR-444, 2026-12-27. Secret-authenticated reads through the real /api/workerbee
+// handler. Only fetch is replaced, so the token branch, the size floor, the
+// recursion guard and the fail-open path are the shipped ones.
+{
+  const envKeys = ['WORKERBEE_STUDIO_SECRET', 'WORKERBEE_CHATGPT_SECRET', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+  const savedEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+  const savedFetch = globalThis.fetch;
+  const studioSecret = 's'.repeat(40);
+  const chatgptSecret = 'c'.repeat(40);
+  process.env.WORKERBEE_STUDIO_SECRET = studioSecret;
+  process.env.WORKERBEE_CHATGPT_SECRET = chatgptSecret;
+  process.env.SUPABASE_SECRET_KEY = 'service-fixture';
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    const { default: workerbeeHandler, cycleEvaluator } = await import('../api/workerbee.js');
+    let calls = [];
+    let readBody = {};
+    let ledger = async () => response('', 201);
+    globalThis.fetch = async (url, init = {}) => {
+      const path = new URL(String(url)).pathname;
+      const call = { path, body: init.body ? JSON.parse(init.body) : null, auth: init.headers?.Authorization, signal: init.signal };
+      calls.push(call);
+      if (path.endsWith('/rest/v1/logs')) return ledger(init);
+      if (path.endsWith('/rpc/record_log_event')) return response('', 204);
+      // Padded past the floor on purpose: size alone must not be what skips it.
+      if (path.endsWith('/rpc/workerbee_egress_cycle_summary')) return response({ percentUsed: 10, pad: 'p'.repeat(4000) });
+      if (path.endsWith('/auth/v1/user')) return response({ id: '00000000-0000-4000-8000-000000000001', email: 'admin@example.test' });
+      if (path.endsWith('/rpc/is_admin')) return response(true);
+      if (path.endsWith('/rpc/workerbee_read_json') || path.endsWith('/rpc/workerbee_bootstrap_json')) return response(readBody);
+      throw new Error('Unexpected fetch in egress fixture: ' + path);
+    };
+    const request = async (headers, query = { view: 'dashboard' }) => {
+      calls = [];
+      cycleEvaluator.clear();
+      const out = { status: 200, body: null };
+      const res = {
+        setHeader() { return res; },
+        status(code) { out.status = code; return res; },
+        json(body) { out.body = body; return res; },
+        end(body) { if (body) out.body = JSON.parse(body); return res; }
+      };
+      await workerbeeHandler({ method: 'GET', headers, query }, res);
+      return out;
+    };
+    const ledgerWrites = () => calls.filter(call => call.path.endsWith('/rest/v1/logs'));
+    const memberWrites = () => calls.filter(call => call.path.endsWith('/rpc/record_log_event'));
+    const bodyOf = (bytes) => ({ pad: 'x'.repeat(bytes - Buffer.byteLength(JSON.stringify({ pad: '' }))) });
+    const secret = { 'x-workerbee-secret': studioSecret };
+
+    readBody = bodyOf(5000);
+    let out = await request(secret);
+    assert.equal(out.status, 200);
+    assert.equal(out.body.pad, readBody.pad);
+    assert.equal(ledgerWrites().length, 1, 'one row for the read and none for the padded cycle summary');
+    assert.equal(calls.filter(call => call.path.endsWith('/rpc/workerbee_egress_cycle_summary')).length, 1, 'the brake really was evaluated');
+    assert.deepEqual(ledgerWrites()[0].body, { user_id: null, event_type: EGRESS_RESPONSE_EVENT, detail: { schema: 1, route: 'workerbee-api-secret', reader: 'workerbee_read_json', bytes: 5000 } });
+    assert.equal(ledgerWrites()[0].auth, 'Bearer service-fixture');
+    assert.equal(memberWrites().length, 0);
+    assert(ledgerWrites()[0].signal instanceof AbortSignal, 'the ledger write is time-limited');
+
+    out = await request({ 'x-workerbee-secret': chatgptSecret }, {});
+    assert.equal(out.status, 200);
+    assert.deepEqual(ledgerWrites().map(call => call.body.detail), [{ schema: 1, route: 'workerbee-api-secret', reader: 'workerbee_bootstrap_json', bytes: 5000 }], 'a compact ChatGPT answer counts what the database sent, not what was trimmed');
+
+    out = await request(secret, { view: 'egress-status' });
+    assert.equal(out.body.percentUsed, 10);
+    assert.equal(ledgerWrites().length, 0, 'the brake check is never logged');
+
+    for (const [bytes, writes] of [[1023, 0], [1024, 1]]) {
+      readBody = bodyOf(bytes);
+      assert.equal((await request(secret)).status, 200);
+      assert.equal(ledgerWrites().length, writes, `${bytes} bytes`);
+    }
+
+    readBody = bodyOf(5000);
+    out = await request({ authorization: 'Bearer member-fixture' });
+    assert.equal(out.status, 200);
+    assert.equal(ledgerWrites().length, 0, 'a member read never takes the service path');
+    assert.equal(memberWrites().length, 1);
+    assert.equal(memberWrites()[0].body.p_detail.route, 'workerbee-api');
+    assert.equal(memberWrites()[0].auth, 'Bearer member-fixture');
+
+    const failures = {
+      refused: async () => response('quota', 402),
+      throws: async () => { throw new Error('ledger down'); },
+      hangs: init => new Promise((resolve, reject) => {
+        // AbortSignal.timeout does not hold Node open; a real socket would.
+        const hold = setTimeout(() => reject(new Error('the ledger write was never aborted')), EGRESS_RECORD_TIMEOUT_MS * 3);
+        init.signal?.addEventListener('abort', () => { clearTimeout(hold); reject(init.signal.reason); });
+      })
+    };
+    for (const [name, fail] of Object.entries(failures)) {
+      ledger = fail;
+      const started = Date.now();
+      out = await request(secret);
+      assert.equal(out.status, 200, name);
+      assert.equal(out.body.pad, readBody.pad, name + ': the full read still arrives');
+      assert.equal(ledgerWrites().length, 1, name + ': tried once, not retried');
+      assert(Date.now() - started < EGRESS_RECORD_TIMEOUT_MS * 2, name + ': bounded');
+    }
+    ledger = async () => response('', 201);
+    delete process.env.SUPABASE_SECRET_KEY;
+    out = await request(secret);
+    assert.equal(out.status, 200);
+    assert.equal(ledgerWrites().length, 0, 'no service key means no write and no failure');
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'legacy-fixture';
+    await request(secret);
+    assert.equal(ledgerWrites()[0].auth, 'Bearer legacy-fixture');
+  } finally {
+    globalThis.fetch = savedFetch;
+    for (const key of envKeys) {
+      if (savedEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = savedEnv[key];
+    }
+  }
+  assert.equal(shouldRecordSecretRead('workerbee_read_json', NaN), false);
+  // The database master key stays inside the one ledger writer. This is the
+  // companion to the api/workerbee.js guard in check-workerbee-studio.mjs, which
+  // cannot see a key read from this module.
+  const meterSource = readFileSync(new URL('../api/_lib/egress-budget.js', import.meta.url), 'utf8');
+  const writerStart = meterSource.indexOf('export async function recordSecretRead(');
+  const writerEnd = meterSource.indexOf('\n}\n', writerStart);
+  const keyUses = [...meterSource.matchAll(/process\.env/g)].map(match => match.index);
+  assert(writerStart > 0 && keyUses.length === 2 && keyUses.every(at => at > writerStart && at < writerEnd), 'only recordSecretRead may look up the service key');
+  // Server-measured, so not capped like a self-report, and listed on its own row.
+  const big = REPORTED_EVENT_MAX_BYTES + 5;
+  const summary = summarizeEgress([EGRESS_SECRET_READ_ROUTE, 'workerbee-tooling'].map(route => ({ event_type: EGRESS_RESPONSE_EVENT, created_at: NOW.toISOString(), detail: { route, bytes: big } })), NOW);
+  assert.deepEqual(summary.byRoute.map(row => [row.route, row.bytes]), [['workerbee-api-secret', big], ['workerbee-tooling', REPORTED_EVENT_MAX_BYTES]]);
+  pass('secret-authenticated Studio reads', 'recorded once with the service key; brake check, small reads and member reads excluded; a refused, broken or hung ledger never fails the read');
 }
 
 console.log(`\n${results.length}/${results.length} Certainty egress checks passed.`);
