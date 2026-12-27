@@ -1,5 +1,5 @@
 // WBR-557 WBR-559. Escaped, read-only render helpers for accountability, handoff feed and card search.
-import { renderAccountabilityStrip, renderHandoffFeed, filterDeskItems } from '/js/cmo-desk-extras.js?v=desk-extras-1';
+import { renderAccountabilityStrip, renderHandoffFeed, filterDeskItems, davidStripLine } from '/js/cmo-desk-extras.js?v=desk-extras-2';
 
 const SUPABASE_URL = 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
@@ -732,7 +732,8 @@ function renderEmployeeDesk() {
     davidStrip.append(h);
     for (const d of current.waitingOnDavid) {
       const p = document.createElement('p');
-      p.textContent = `${d.key}: ${d.task} (${formatStamp(d.sourceUpdatedAt)})`;
+      p.textContent = davidStripLine(d, formatStamp);
+      if (d.stale === true) p.classList.add('is-stale');
       davidStrip.append(p);
     }
   }
