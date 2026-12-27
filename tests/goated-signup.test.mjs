@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { createGoatedSignupHandler } from '../api/_lib/goated-signup.js';
+import { createGoatedSignupHandler, bookEmail } from '../api/_lib/goated-signup.js';
 import dispatcher from '../api/systeme-webhook.js';
 
 const call = async (handler, { body = '{"email":" New@Person.co ","name":"liar"}', origin = 'https://content.coloradomastermind.com', method = 'POST', url } = {}) => {
@@ -11,9 +11,9 @@ const call = async (handler, { body = '{"email":" New@Person.co ","name":"liar"}
   return res;
 };
 const run = async (opts, over = {}) => {
-  const given = [];
-  const handler = createGoatedSignupHandler({ quota: async () => over.quota !== false, give: async (...a) => { given.push(a); if (over.fail) throw new Error('down'); return true; } });
-  return { res: await call(handler, opts), given };
+  const given = [], mailed = [];
+  const handler = createGoatedSignupHandler({ quota: async () => over.quota !== false, give: async (...a) => { given.push(a); if (over.fail) throw new Error('down'); return over.gift || { ok: true, delivery_id: 'd1', notification_status: 'pending' }; }, notify: async (...a) => { mailed.push(a); if (over.mailFails) throw new Error('mail'); } });
+  return { res: await call(handler, opts), given, mailed };
 };
 
 test('a signup gets the book, with the same event id every time', async () => {
@@ -37,4 +37,17 @@ test('a database failure says no without details', async () => {
 test('the dispatcher routes it, and still refuses unsigned Systeme events', async () => {
   const routed = await call(dispatcher, { url: '/api/goated-signup', origin: 'https://evil.co' });
   assert.deepEqual([routed.statusCode, routed.body], [403, { ok: false }]);
+});
+test('one email per person, and a mail problem never undoes the book', async () => {
+  assert.deepEqual((await run()).mailed, [['new@person.co', 'd1']]);
+  assert.deepEqual((await run({}, { gift: { ok: true, delivery_id: 'd1', notification_status: 'sent' } })).mailed, []);
+  assert.deepEqual((await run({}, { gift: { ok: false } })).mailed, []);
+  assert.deepEqual((await run({}, { mailFails: true })).res.body, { ok: true });
+});
+test('the email keeps both links and house rules', () => {
+  for (const body of [bookEmail.text, bookEmail.html]) {
+    assert.match(body, /vault\?book=idk-wtf-im-doing/);
+    assert.match(body, /\/goatedstart/);
+    assert.doesNotMatch(body, /you've (still )?got|\u2014/i);
+  }
 });
