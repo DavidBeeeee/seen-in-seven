@@ -11,7 +11,14 @@ import {
   checkAndWarnEgress,
   createReadCache,
   summarizeEgress,
-  warningsDue
+  warningsDue,
+  EGRESS_HARD_BRAKE_PERCENT,
+  EGRESS_HARD_BRAKE_CODE,
+  evaluateHardBrake,
+  createCycleEvaluator,
+  hardBrakeBody,
+  recordBrakeTripOnce,
+  EGRESS_BRAKE_TRIPPED_EVENT
 } from '../api/_lib/egress-budget.js';
 
 const browserContext = { module: { exports: {} } };
@@ -46,7 +53,7 @@ async function warningFixture(threshold) {
   }, ...[60, 80, 95].filter(value => value < threshold).map(value => ({
     event_type: EGRESS_WARNING_EVENT,
     created_at: NOW.toISOString(),
-    detail: { period: '2026-11', threshold: value }
+    detail: { period: '2026-10', threshold: value }
   }))];
   const sent = [];
   const receipts = [];
@@ -74,12 +81,62 @@ async function warningFixture(threshold) {
   assert.deepEqual(second.sent, []);
   assert.equal(sent.length, 1);
   assert.equal(receipts.length, 1);
-  assert.equal(sent[0].idempotencyKey, `studio-egress-2026-11-${threshold}`);
+  // Nov 1 sits in the cycle that began Oct 27 (WBR-444 billing-cycle period).
+  assert.equal(sent[0].idempotencyKey, `studio-egress-2026-10-${threshold}`);
   assert.match(sent[0].text, /5 GiB monthly budget/);
   pass(`${threshold}% warning`, 'one Resend send and one log receipt; repeat sends zero');
 }
 
 for (const threshold of [60, 80, 95]) await warningFixture(threshold);
+
+// WBR-444: the quota resets on the 27th. Late-November and December bytes are
+// one period; the 27th starts a fresh one.
+{
+  const row = (iso, bytes) => ({ event_type: EGRESS_RESPONSE_EVENT, created_at: iso, detail: { route: 'workerbee-api', bytes } });
+  const rows = [row('2026-11-28T12:00:00Z', 100), row('2026-12-01T12:00:00Z', 10), row('2026-12-26T23:59:00Z', 1), row('2026-12-27T00:00:00Z', 1000)];
+  const dec23 = summarizeEgress(rows, new Date('2026-12-23T23:00:00Z'));
+  assert.equal(dec23.monthlyBytes, 111, 'Nov 28 to Dec 26 counts as one cycle across the calendar month');
+  assert.equal(dec23.period, '2026-11');
+  const dec27 = summarizeEgress(rows, new Date('2026-12-27T06:00:00Z'));
+  assert.equal(dec27.monthlyBytes, 1000, 'the 27th starts a fresh cycle');
+  assert.equal(dec27.period, '2026-12');
+  pass('billing-cycle period', 'Nov 28 + Dec 1 + Dec 26 one cycle; Dec 27 new cycle');
+}
+
+// WBR-444, 2026-12-23: the live quota ran out with zero warnings because
+// PostgREST returns at most 1,000 rows however large `limit` is. A server that
+// enforces that cap must still produce the 95% warning from 3,500 small rows.
+{
+  const ledger = Array.from({ length: 3500 }, () => ({
+    event_type: EGRESS_RESPONSE_EVENT,
+    created_at: NOW.toISOString(),
+    detail: { route: 'workerbee-api', bytes: countedFor(96) / 3500 }
+  }));
+  const receipts = [];
+  const sent = [];
+  let pages = 0;
+  const capped = async (url, init = {}) => {
+    if (init.method === 'POST') { receipts.push(String(url)); return response('', 201); }
+    pages += 1;
+    const range = String((init.headers || {}).Range || '0-999').split('-').map(Number);
+    const end = Math.min(range[1], range[0] + 999);
+    return response(ledger.slice(range[0], end + 1));
+  };
+  const result = await checkAndWarnEgress({
+    fetchFn: capped, supabaseUrl: 'https://fixture.supabase.co', serviceKey: 'fixture', to: 'ops@example.test',
+    now: NOW, send: async (message) => { sent.push(message); return 'resend-capped'; }
+  });
+  assert.equal(pages, 4, 'reads every 1,000-row page and stops on the short one');
+  assert.ok(result.status.percent > 95, 'counts all 3,500 rows, not the first 1,000');
+  assert.deepEqual(result.sent, [60, 80, 95]);
+  const failing = await checkAndWarnEgress({
+    fetchFn: async (url, init = {}) => init.method === 'POST' ? response('', 201) : response({ message: 'restricted' }, 402),
+    supabaseUrl: 'https://fixture.supabase.co', serviceKey: 'fixture', to: 'ops@example.test', now: NOW, send: async () => 'x'
+  });
+  assert.equal(failing.ok, false);
+  assert.equal(failing.error, 'ledger-read-failed');
+  pass('row-capped ledger', 'four pages read under a 1,000-row cap; 60/80/95 all fire; a refused read reports failure');
+}
 
 const at80 = summarizeEgress([{
   event_type: EGRESS_RESPONSE_EVENT,
@@ -143,7 +200,7 @@ assert.equal(meter.flush(), null, 'a second flush does not count the same bytes 
 // The bytes the browser really reported are what move the month total.
 const reportedRow = { event_type: EGRESS_RESPONSE_EVENT, created_at: NOW.toISOString(), detail: reported.p_detail };
 const justUnder80 = { event_type: EGRESS_RESPONSE_EVENT, created_at: NOW.toISOString(), detail: { route: 'certainty', bytes: Math.ceil(countedFor(80)) - 15000 + 1 } };
-const earlierWarning = { event_type: EGRESS_WARNING_EVENT, created_at: NOW.toISOString(), detail: { period: '2026-11', threshold: 60 } };
+const earlierWarning = { event_type: EGRESS_WARNING_EVENT, created_at: NOW.toISOString(), detail: { period: '2026-10', threshold: 60 } };
 const beforeReport = summarizeEgress([justUnder80, earlierWarning], NOW);
 assert.deepEqual(warningsDue(beforeReport), [], 'just under 80 percent nothing is due');
 const clientRows = [justUnder80, earlierWarning, reportedRow];
@@ -274,6 +331,102 @@ try {
   pass('402 paused screen', 'real handler returns SESSIONS_PAUSED; cached booked session and recovery time stay visible');
 } finally {
   globalThis.fetch = priorFetch;
+}
+
+// WBR-444, 2026-12-24: the 60% hard brake. Discriminating: 59.99 stays open,
+// 60 brakes, and every unknown shape (402, missing function, garbage) is open.
+{
+  assert.equal(EGRESS_HARD_BRAKE_PERCENT, 60);
+  assert.equal(evaluateHardBrake({ percentUsed: 59.99 }).brake, false);
+  assert.equal(evaluateHardBrake({ percentUsed: 60 }).brake, true);
+  assert.equal(evaluateHardBrake({ percentUsed: 117.4, cycleEnd: '2026-12-27T00:00:00.000Z' }).cycleEnd, '2026-12-27T00:00:00.000Z');
+  for (const unknown of [null, {}, { percentUsed: 'lots' }, { percentUsed: -1 }, { percentUsed: null }]) {
+    const state = evaluateHardBrake(unknown);
+    assert.equal(state.known, false);
+    assert.equal(state.brake, false, 'an unknown cycle must never brake');
+  }
+  let clock = 1000;
+  let reads = 0;
+  let answer = { percentUsed: 61 };
+  const evaluator = createCycleEvaluator({ read: async () => { reads += 1; return answer; }, ttlMs: 60000, failureTtlMs: 15000, now: () => clock });
+  const [a, b] = await Promise.all([evaluator.evaluate(), evaluator.evaluate()]);
+  assert.equal(reads, 1, 'concurrent requests share one summary read');
+  assert.equal(a.brake && b.brake, true);
+  clock += 59000; await evaluator.evaluate(); assert.equal(reads, 1, 'cached inside the minute');
+  clock += 2000; answer = { percentUsed: 12 }; assert.equal((await evaluator.evaluate()).brake, false); assert.equal(reads, 2);
+  const failing = createCycleEvaluator({ read: async () => { reads += 1; throw new Error('WorkerBee database request failed (402)'); }, failureTtlMs: 15000, now: () => clock });
+  const before = reads;
+  assert.equal((await failing.evaluate()).brake, false, 'a 402 on the summary leaves tooling open, not stuck');
+  await failing.evaluate(); assert.equal(reads, before + 1, 'a failed read is cached so a 402 storm does not multiply');
+  clock += 16000; await failing.evaluate(); assert.equal(reads, before + 2);
+  const body = hardBrakeBody(evaluateHardBrake({ percentUsed: 64.2, cycleEnd: '2026-12-27T00:00:00.000Z' }));
+  assert.equal(body.code, EGRESS_HARD_BRAKE_CODE);
+  assert.equal(body.code, 'egress_hard_brake');
+  assert.match(body.error, /Member apps are not affected/);
+  assert.equal(body.cycleEnd, '2026-12-27T00:00:00.000Z');
+  pass('60% hard brake', '59.99 open, 60 brakes, unknown never brakes, one cached summary read per minute');
+}
+
+// WBR-444, 2026-12-25: the brake records the first time it trips each cycle,
+// once, and the summary's first trip is surfaced without inventing one.
+{
+  assert.equal(EGRESS_BRAKE_TRIPPED_EVENT, 'studio_egress_brake_tripped');
+  const tripped = evaluateHardBrake({ percentUsed: 62, bytesUsed: 3328599654, cycleStart: '2026-11-27T00:00:00.000Z', firstTrippedAt: '2026-12-20T14:03:11.000Z', firstTrippedBytes: 3221225472, firstTrippedPercent: 60.01 });
+  assert.equal(tripped.firstTrippedAt, '2026-12-20T14:03:11.000Z');
+  assert.equal(tripped.firstTrippedBytes, 3221225472);
+  assert.equal(tripped.firstTrippedPercent, 60.01);
+  assert.equal(tripped.bytesUsed, 3328599654);
+  for (const bad of [{}, { firstTrippedAt: null }, { firstTrippedAt: 'not a date', firstTrippedBytes: 5 }, { firstTrippedAt: 7 }]) {
+    const state = evaluateHardBrake({ percentUsed: 70, ...bad });
+    assert.equal(state.firstTrippedAt, null);
+    assert.equal(state.firstTrippedBytes, null, 'no figures without a real first trip');
+    assert.equal(state.firstTrippedPercent, null);
+  }
+  assert.equal(evaluateHardBrake({ percentUsed: 70, firstTrippedAt: '2026-12-20T00:00:00Z', firstTrippedBytes: -4, firstTrippedPercent: 'x' }).firstTrippedBytes, null);
+  assert.equal(evaluateHardBrake(null).firstTrippedAt, null);
+  const body = hardBrakeBody(tripped);
+  assert.equal(body.firstTrippedAt, '2026-12-20T14:03:11.000Z');
+  assert.equal(body.firstTrippedPercent, 60.01);
+  assert.equal(hardBrakeBody(evaluateHardBrake({ percentUsed: 70 })).firstTrippedAt, null);
+
+  const writes = [];
+  let ok = true;
+  const fetchFn = async (url, init) => { writes.push({ url, body: JSON.parse(init.body), headers: init.headers }); return { ok, status: ok ? 201 : 402 }; };
+  const recorded = new Set();
+  const fresh = () => evaluateHardBrake({ percentUsed: 61, bytesUsed: 3276800000, cycleStart: '2026-12-27T00:00:00.000Z', firstTrippedAt: null });
+  const at = () => new Date('2027-01-09T10:00:00.000Z');
+  const args = { fetchFn, supabaseUrl: 'https://db.example/', serviceKey: 'svc', recorded, now: at };
+  let state = fresh();
+  assert.equal(await recordBrakeTripOnce({ ...args, state }), true);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].url, 'https://db.example/rest/v1/logs');
+  assert.equal(writes[0].headers.Authorization, 'Bearer svc');
+  assert.deepEqual(writes[0].body, { user_id: null, event_type: 'studio_egress_brake_tripped', detail: { schema: 1, cycleStart: '2026-12-27T00:00:00.000Z', bytesUsed: 3276800000, percentUsed: 61, thresholdPercent: 60 } });
+  assert.equal(state.firstTrippedAt, '2027-01-09T10:00:00.000Z');
+  assert.equal(state.firstTrippedPercent, 61);
+  assert.equal(await recordBrakeTripOnce({ ...args, state: fresh() }), false, 'same cycle, same warm function: no second receipt');
+  assert.equal(writes.length, 1);
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: new Set(), state: evaluateHardBrake({ percentUsed: 80, cycleStart: '2026-12-27T00:00:00.000Z', firstTrippedAt: '2027-01-09T10:00:00.000Z' }) }), false, 'a cold function that reads an existing first trip writes nothing');
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: new Set(), state: evaluateHardBrake({ percentUsed: 59.99, cycleStart: 'x' }) }), false, 'no trip below 60');
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: new Set(), state: evaluateHardBrake(null) }), false, 'unknown never trips');
+  assert.equal(await recordBrakeTripOnce({ ...args, serviceKey: '', recorded: new Set(), state: fresh() }), false);
+  assert.equal(writes.length, 1);
+  ok = false;
+  const retry = new Set();
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: retry, state: fresh() }), false, 'a refused write is reported as not written');
+  assert.equal(retry.size, 0, 'and forgotten so the next fresh read retries');
+  ok = true;
+  assert.equal(await recordBrakeTripOnce({ ...args, recorded: retry, state: fresh() }), true);
+
+  // The evaluator fires the hook on fresh reads only, and a failing hook never breaks the read.
+  let clock = 0;
+  let hooks = 0;
+  const ev = createCycleEvaluator({ read: async () => ({ percentUsed: 65 }), onEvaluated: async () => { hooks += 1; throw new Error('hook down'); }, now: () => clock });
+  assert.equal((await ev.evaluate()).brake, true);
+  await ev.evaluate();
+  assert.equal(hooks, 1, 'cached answers do not re-fire the receipt');
+  clock += 61000; await ev.evaluate(); assert.equal(hooks, 2);
+  pass('brake first-trip receipt', 'one studio_egress_brake_tripped receipt per cycle, existing first trip surfaced, nothing invented, refused write retried');
 }
 
 console.log(`\n${results.length}/${results.length} Certainty egress checks passed.`);

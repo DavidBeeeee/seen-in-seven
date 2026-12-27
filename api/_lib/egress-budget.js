@@ -12,6 +12,9 @@ export const EGRESS_WARNING_EVENT = 'studio_egress_warning';
 // each warning fires early rather than late. docs/certainty-readiness.md has the
 // counted percent where each one fires.
 export const EGRESS_UNMETERED_MARGIN = 0.25;
+// PostgREST max-rows on this project; a page shorter than this is the last.
+export const EGRESS_LEDGER_PAGE_ROWS = 1000;
+export const EGRESS_LEDGER_MAX_PAGES = 50;
 // One reported event can only move the month so far. A browser or a script can
 // report anything, so a bad number cannot trip every warning by itself.
 export const REPORTED_EVENT_MAX_BYTES = 64 * 1024 * 1024;
@@ -88,8 +91,22 @@ export async function recordServiceBytes({ fetchFn = fetch, supabaseUrl, service
   }
 }
 
+// WBR-444, 2026-12-23: Supabase's free-plan quota resets on the 27th (David:
+// "It resets Dec 27th"), not on the 1st. A calendar-month meter starts a fresh,
+// near-empty count on the 1st while the real quota is still filling, which is
+// how December's real usage ran past 100% looking like a new month.
+export const EGRESS_CYCLE_START_DAY = 27;
+
+function cycleStart(date) {
+  const y = date.getUTCFullYear();
+  const m = date.getUTCMonth();
+  const start = date.getUTCDate() >= EGRESS_CYCLE_START_DAY ? new Date(Date.UTC(y, m, EGRESS_CYCLE_START_DAY)) : new Date(Date.UTC(y, m - 1, EGRESS_CYCLE_START_DAY));
+  return start;
+}
+
+// The period label is the month the billing cycle started in.
 function monthKey(date) {
-  return date.toISOString().slice(0, 7);
+  return cycleStart(date).toISOString().slice(0, 7);
 }
 
 function dayKey(date) {
@@ -200,22 +217,46 @@ export async function checkAndWarnEgress({
   now = new Date()
 }) {
   if (!serviceKey) return { ok: false, error: 'service-key-not-configured' };
-  const monthStart = monthKey(now) + '-01T00:00:00.000Z';
+  const monthStart = cycleStart(now).toISOString();
   const query = new URLSearchParams({
     select: 'event_type,detail,created_at',
     'created_at': 'gte.' + monthStart,
     // Only the StorySculpt events that carry a measurement. This read is itself egress.
     or: `(event_type.eq.${EGRESS_RESPONSE_EVENT},event_type.eq.${EGRESS_WARNING_EVENT},and(event_type.like.storysculpt_*,detail->egress.not.is.null))`,
-    limit: '50000'
+    order: 'created_at.asc'
   });
-  const response = await fetchFn(String(supabaseUrl).replace(/\/$/, '') + '/rest/v1/logs?' + query, {
-    headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey }
-  });
-  if (!response.ok) return { ok: false, error: 'ledger-read-failed', status: response.status };
-  const measured = await readJsonWithBytes(response);
-  const rows = Array.isArray(measured.data) ? measured.data : [];
+  // WBR-444, 2026-12-23: PostgREST caps every response at its max-rows (1,000 on
+  // this project) whatever `limit` says, so a single read silently counted only
+  // the first page of a 5,000-row month and no warning ever fired before the
+  // quota ran out. Read every page, and treat an incomplete read as a failure.
+  const rows = [];
+  let ledgerBytes = 0;
+  for (let page = 0; page < EGRESS_LEDGER_MAX_PAGES; page += 1) {
+    const from = page * EGRESS_LEDGER_PAGE_ROWS;
+    const response = await fetchFn(String(supabaseUrl).replace(/\/$/, '') + '/rest/v1/logs?' + query, {
+      headers: {
+        apikey: serviceKey,
+        Authorization: 'Bearer ' + serviceKey,
+        'Range-Unit': 'items',
+        Range: `${from}-${from + EGRESS_LEDGER_PAGE_ROWS - 1}`
+      }
+    });
+    if (!response.ok) {
+      await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: ledgerBytes });
+      return { ok: false, error: 'ledger-read-failed', status: response.status, rowsRead: rows.length };
+    }
+    const measured = await readJsonWithBytes(response);
+    ledgerBytes += measured.bytes;
+    const batch = Array.isArray(measured.data) ? measured.data : [];
+    rows.push(...batch);
+    if (batch.length < EGRESS_LEDGER_PAGE_ROWS) break;
+    if (page === EGRESS_LEDGER_MAX_PAGES - 1) {
+      await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: ledgerBytes });
+      return { ok: false, error: 'ledger-too-large', rowsRead: rows.length };
+    }
+  }
   // This read is itself egress, and it grows with the month.
-  await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: measured.bytes });
+  await recordServiceBytes({ fetchFn, supabaseUrl, serviceKey, route: 'certainty-reminders', reader: 'egress-ledger', bytes: ledgerBytes });
   const status = summarizeEgress(rows, now);
   const due = warningsDue(status);
   const sent = [];
@@ -274,5 +315,145 @@ export function createReadCache({ ttlMs = 30000, maxEntries = 200 } = {}) {
     delete(key) { entries.delete(key); },
     clear() { entries.clear(); },
     get size() { return entries.size; }
+  };
+}
+
+// WBR-444, 2026-12-24: the 60% hard brake. The warnings above only email; this
+// one refuses. At 60% of the cycle, automated WorkerBee tooling (the server
+// secret) stops its heavy reads and publishes until the cycle resets on the
+// 27th, so a looping run cannot spend the quota members depend on. Members,
+// David's signed-in pages, sign-in and the egress-status read stay open.
+export const EGRESS_HARD_BRAKE_PERCENT = 60;
+export const EGRESS_HARD_BRAKE_CODE = 'egress_hard_brake';
+
+// The cycle summary comes from workerbee_egress_cycle_summary, which sums the
+// ledger in SQL so this read is a few hundred bytes. A missing function, a
+// refused read or a malformed answer is "unknown", and unknown never brakes:
+// the brake protects members from tooling, it must not become a new outage.
+export function evaluateHardBrake(summary, percent = EGRESS_HARD_BRAKE_PERCENT) {
+  const raw = summary && summary.percentUsed;
+  const used = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
+  if (!summary || !Number.isFinite(used) || used < 0) {
+    return { known: false, brake: false, percentUsed: null, thresholdPercent: percent, cycleEnd: null, ...firstTrip(null) };
+  }
+  return {
+    known: true,
+    brake: used >= percent,
+    percentUsed: used,
+    bytesUsed: nonNegative(summary.bytesUsed),
+    thresholdPercent: percent,
+    cycleStart: summary.cycleStart || null,
+    cycleEnd: summary.cycleEnd || null,
+    ...firstTrip(summary)
+  };
+}
+
+function nonNegative(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+// WBR-444, 2026-12-25. The cycle summary (2026-12-24 v2 SQL) reports the
+// earliest studio_egress_brake_tripped receipt of the cycle. Absent or bad
+// fields are null, never invented.
+function firstTrip(summary) {
+  const at = summary && typeof summary.firstTrippedAt === 'string' && !Number.isNaN(Date.parse(summary.firstTrippedAt))
+    ? summary.firstTrippedAt : null;
+  return {
+    firstTrippedAt: at,
+    firstTrippedBytes: at ? nonNegative(summary.firstTrippedBytes) : null,
+    firstTrippedPercent: at ? nonNegative(summary.firstTrippedPercent) : null
+  };
+}
+
+export const EGRESS_BRAKE_TRIPPED_EVENT = 'studio_egress_brake_tripped';
+
+// Writes the one receipt that says when the brake first tripped this cycle.
+// Idempotent: nothing is written when the summary already has a first trip for
+// this cycle, or when this warm function already wrote one for this cycleStart.
+// A failed write forgets the cycle so a later evaluation can try again; the
+// evaluator's one-minute cache bounds that to one attempt a minute.
+export async function recordBrakeTripOnce({ fetchFn = fetch, supabaseUrl, serviceKey, state, recorded, now = () => new Date() }) {
+  if (!serviceKey || !state || !state.known || !state.brake || state.firstTrippedAt) return false;
+  const key = state.cycleStart || 'cycle-unknown';
+  if (recorded && recorded.has(key)) return false;
+  if (recorded) recorded.add(key);
+  try {
+    const response = await fetchFn(String(supabaseUrl).replace(/\/$/, '') + '/rest/v1/logs', {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: 'Bearer ' + serviceKey,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({
+        user_id: null,
+        event_type: EGRESS_BRAKE_TRIPPED_EVENT,
+        detail: {
+          schema: 1,
+          cycleStart: state.cycleStart || null,
+          bytesUsed: state.bytesUsed ?? null,
+          percentUsed: state.percentUsed,
+          thresholdPercent: state.thresholdPercent
+        }
+      })
+    });
+    if (!response.ok) throw new Error('brake trip receipt failed (' + response.status + ')');
+    // The receipt's own created_at is the truth the summary will read next;
+    // until then this state carries the moment it was written.
+    state.firstTrippedAt = now().toISOString();
+    state.firstTrippedBytes = state.bytesUsed ?? null;
+    state.firstTrippedPercent = state.percentUsed;
+    return true;
+  } catch {
+    if (recorded) recorded.delete(key);
+    return false;
+  }
+}
+
+// One summary read per minute per warm function, however many requests ask.
+// A failed read is cached briefly too, so a 402 storm does not multiply itself.
+export function createCycleEvaluator({ read, onEvaluated = null, ttlMs = 60000, failureTtlMs = 15000, now = () => Date.now() } = {}) {
+  let cached = null;
+  let pending = null;
+  return {
+    async evaluate() {
+      const at = now();
+      if (cached && cached.expiresAt > at) return cached.value;
+      if (pending) return pending;
+      pending = (async () => {
+        let value;
+        let ttl = ttlMs;
+        try {
+          value = evaluateHardBrake(await read());
+          if (!value.known) ttl = failureTtlMs;
+          // A fresh evaluation only; the cache never re-fires it.
+          if (onEvaluated) { try { await onEvaluated(value); } catch { /* never blocks the read */ } }
+        } catch {
+          value = evaluateHardBrake(null);
+          ttl = failureTtlMs;
+        }
+        cached = { value, expiresAt: now() + ttl };
+        return value;
+      })();
+      try { return await pending; } finally { pending = null; }
+    },
+    clear() { cached = null; pending = null; }
+  };
+}
+
+export function hardBrakeBody(state) {
+  const until = state && state.cycleEnd ? ` until the cycle resets at ${state.cycleEnd}` : '';
+  return {
+    error: `Automated WorkerBee reads and publishes are paused at ${EGRESS_HARD_BRAKE_PERCENT}% of this cycle's database bandwidth${until}. Member apps are not affected.`,
+    code: EGRESS_HARD_BRAKE_CODE,
+    percentUsed: state ? state.percentUsed : null,
+    thresholdPercent: EGRESS_HARD_BRAKE_PERCENT,
+    cycleEnd: state ? state.cycleEnd || null : null,
+    firstTrippedAt: state ? state.firstTrippedAt || null : null,
+    firstTrippedBytes: state ? state.firstTrippedBytes ?? null : null,
+    firstTrippedPercent: state ? state.firstTrippedPercent ?? null : null
   };
 }
