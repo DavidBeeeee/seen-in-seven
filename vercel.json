@@ -72,6 +72,10 @@
       "destination": "/api/systeme-webhook?channel=comm-signup"
     },
     {
+      "source": "/api/goated-signup",
+      "destination": "/api/systeme-webhook?channel=goated-signup"
+    },
+    {
       "source": "/studio",
       "destination": "/index.html"
     },

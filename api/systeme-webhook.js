@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import giftDeliveryHandler from './_lib/gift-delivery.js';
 import commSignupHandler from './_lib/comm-signup.js';
+import goatedSignupHandler from './_lib/goated-signup.js';
 import { deliverTagGift, isTagAdded } from './_lib/tag-gifts.js';
 
 export const config = {
@@ -85,6 +86,9 @@ export default async function handler(req, res) {
   }
   if ((req.query && req.query.channel === 'comm-signup') || (req.url && req.url.startsWith('/api/comm-signup'))) {
     return commSignupHandler(req, res);
+  }
+  if ((req.query && req.query.channel === 'goated-signup') || (req.url && req.url.startsWith('/api/goated-signup'))) {
+    return goatedSignupHandler(req, res);
   }
 
   if (req.method !== 'POST') {
