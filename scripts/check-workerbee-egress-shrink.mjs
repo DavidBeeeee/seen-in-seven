@@ -30,7 +30,7 @@ assert.doesNotMatch(code,/\blimit\s+1000\b/i);
 assert(!sql.includes('\u2014'));
 console.log('PASS additive SQL, preserved legacy profiles, scoped readers, guarded cycle aggregate');
 if(!process.env.PGLITE_MODULE) {
-  console.log('SKIP SQL execution: set PGLITE_MODULE to an installed PGlite ESM module. Static checks are not a database proof.');
+  console.log('SKIP SQL execution: PGLITE_MODULE environment variable is not configured (set it to an installed PGlite ESM module). Static checks are not a database proof.');
   process.exit(0);
 }
 const {PGlite}=await import(pathToFileURL(process.env.PGLITE_MODULE));
