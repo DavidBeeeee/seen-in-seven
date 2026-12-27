@@ -23,8 +23,11 @@ const api = (action, payload, options) => {
   calls++;
   return new Promise((resolve, reject) => { respond = resolve; fail = reject; });
 };
+assert.match(source, /const next = await readState\(readOptions\);/);
 const harness = new Function('api', 'renderTodo', 'showToast', `
 let session = { user: { id: 'owner' } }, surface = 'todo', state = { rows: ['old'] };
+// The page-scoped read has its own checks; this one covers the button and the swap.
+const readState = options => api(undefined, undefined, options);
 ${source.slice(start, end)}
 return { refreshTodo, snapshot: () => state, signOut: () => { session = null; } };`)(api, () => renders++, (...args) => notices.push(args));
 const button = { disabled: false, textContent: 'Refresh' };
