@@ -1,3 +1,6 @@
+// WBR-557 WBR-559. Escaped, read-only render helpers for accountability, handoff feed and card search.
+import { renderAccountabilityStrip, renderHandoffFeed, filterDeskItems } from '/js/cmo-desk-extras.js?v=desk-extras-1';
+
 const SUPABASE_URL = 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -16,6 +19,15 @@ let deskRefreshError = null;
 const AGENT_STORAGE_KEY = 'workerbee_team_desk_agent';
 const AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 let selectedEmployeeId = readStoredAgent();
+let deskSearchQuery = '';
+
+// The helpers return escaped markup; DOMParser never runs scripts, so nothing here assigns innerHTML.
+function mountMarkup(target, markup) {
+  if (!target) return;
+  if (!markup) { target.replaceChildren(); return; }
+  const doc = new DOMParser().parseFromString(markup, 'text/html');
+  target.replaceChildren(...doc.body.childNodes);
+}
 let selectedApp = null;
 let selectedList = 'all';
 let selectedScore = 'all';
@@ -488,6 +500,8 @@ function renderEmployeeDesk() {
 
   rosterEl.replaceChildren();
   metaEl.replaceChildren();
+  mountMarkup(el('cmo-accountability'), '');
+  mountMarkup(el('cmo-handoff-feed'), '');
   if (davidStrip) {
     davidStrip.replaceChildren();
     davidStrip.hidden = true;
@@ -688,11 +702,13 @@ function renderEmployeeDesk() {
   if (empTitle) empTitle.textContent = `Waiting on ${current.name || 'Muse'}`;
 
   const sourceTime = activeDesk.sourceUpdatedAt || activeDesk.lastCheckAt;
-  renderDeskColumn(el('cmo-col-supervisor-list'), el('cmo-col-supervisor-count'), el('cmo-col-supervisor-time'), current.waitingOnSupervisor, sourceTime, {
+  mountMarkup(el('cmo-accountability'), renderAccountabilityStrip(current.accountability));
+  mountMarkup(el('cmo-handoff-feed'), renderHandoffFeed(activeDesk.handoffFeed));
+  renderDeskColumn(el('cmo-col-supervisor-list'), el('cmo-col-supervisor-count'), el('cmo-col-supervisor-time'), filterDeskItems(current.waitingOnSupervisor, deskSearchQuery), sourceTime, {
     staleDesk: isStaleDesk,
     unavailableMessage: null,
   });
-  renderDeskColumn(el('cmo-col-employee-list'), el('cmo-col-employee-count'), el('cmo-col-employee-time'), current.waitingOnEmployee, sourceTime, {
+  renderDeskColumn(el('cmo-col-employee-list'), el('cmo-col-employee-count'), el('cmo-col-employee-time'), filterDeskItems(current.waitingOnEmployee, deskSearchQuery), sourceTime, {
     staleDesk: isStaleDesk,
     unavailableMessage: null,
   });
@@ -724,7 +740,7 @@ function renderEmployeeDesk() {
   if (doneDetails && doneSummary && doneList && Array.isArray(current.doneItems) && current.doneItems.length) {
     doneDetails.hidden = false;
     doneSummary.textContent = `Completed items (${current.doneItems.length})`;
-    for (const doneItem of current.doneItems) {
+    for (const doneItem of filterDeskItems(current.doneItems, deskSearchQuery)) {
       const row = document.createElement('article');
       row.className = 'cmo-desk-item is-done';
       const title = document.createElement('p');
@@ -1045,4 +1061,10 @@ el('cmo-list')?.addEventListener('change', (event) => {
 
 sb.auth.onAuthStateChange((event, nextSession) => {
   setTimeout(() => handleSession(event, nextSession), 0);
+});
+
+// WBR-557. Card search filters the open and completed desk cards on this page only; it never writes.
+el('cmo-desk-search')?.addEventListener('input', (event) => {
+  deskSearchQuery = event.target.value || '';
+  renderEmployeeDesk();
 });
