@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { buyerEmailFor, sendBuyerEmail } from '../api/_lib/buyer-email.js';
+const sale = (id, email = 'Someone@Example.com') => ({ pricePlan: { id }, customer: { email }, order: { id: 7 } });
+const goated = buyerEmailFor('SALE_NEW', sale(3681682), { failed: true, reason: 'unmapped_price_plan' });
+assert.equal(goated.to, 'someone@example.com');
+assert.match(goated.html, /calendly\.com\/davidbee\/free/);
+for (const id of [3688932, 3688928]) assert.match(buyerEmailFor('SALE_NEW', sale(id), {}).html, /studio\.coloradomastermind\.com\/eee/);
+assert.equal(buyerEmailFor('SALE_CANCELED', sale(3681682), {}), null, 'A cancellation must not send a welcome.');
+assert.equal(buyerEmailFor('SALE_NEW', sale(3681682), { duplicate: true }), null, 'A repeated event must not send twice.');
+assert.equal(buyerEmailFor('SALE_NEW', sale(3122070), {}), null, 'Other products are left alone.');
+let calls = 0;
+const send = async (url, o) => { calls++; assert.equal(o.headers['Idempotency-Key'], 'buyer-goated-7'); return { ok: true }; };
+assert.equal(await sendBuyerEmail({ eventType: 'SALE_NEW', payload: sale(3681682), result: {}, key: 'x', send }), 'sent');
+assert.equal(await sendBuyerEmail({ eventType: 'SALE_NEW', payload: sale(3681682), result: {}, key: 'x', send: async () => { throw new Error('down'); } }), 'failed');
+assert.equal(calls, 1);
+console.log('Buyer email checks passed.');

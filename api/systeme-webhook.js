@@ -3,6 +3,7 @@ import giftDeliveryHandler from './_lib/gift-delivery.js';
 import commSignupHandler from './_lib/comm-signup.js';
 import goatedSignupHandler from './_lib/goated-signup.js';
 import { deliverTagGift, isTagAdded } from './_lib/tag-gifts.js';
+import { sendBuyerEmail } from './_lib/buyer-email.js';
 
 export const config = {
   api: { bodyParser: false }
@@ -138,6 +139,7 @@ export default async function handler(req, res) {
       p_payload: payload
     }, env);
 
+    await sendBuyerEmail({ eventType, payload, result });
     return sendJson(res, 200, { ok: true, result });
   } catch (error) {
     console.error('Systeme webhook failed:', error);
