@@ -4,7 +4,9 @@ This is the verified catalog decision made while repairing the purchase-to-acces
 
 | Plan | Offer | Decision | Reason |
 | --- | --- | --- | --- |
-| 3424955 | The Momentum Hub Monthly, $250/month | Routed to `eee` and `boardroom` | This is the current Momentum Hub plan. |
+| 3688932 | Momentum Hub $527, $527/month (added 2026-12-28) | Routed to `eee` and `boardroom`, apps kept 12 months | Regular rate, on `/yeseee`. |
+| 3688928 | Momentum Hub $248, 5-day rate (added 2026-12-28) | Routed to `eee` and `boardroom`, apps kept 12 months | Special rate, on `/yeseee-now`, reached only with a live 5-day link. |
+| 3424955 | The Momentum Hub Monthly, $250/month (off the checkout since 2026-12-28, route retained) | Routed to `eee` and `boardroom` | This is the current Momentum Hub plan. |
 | 3376492 | SeenInSeven Retail, $297 | Routed to `seeninseven` | This is the current retail offer, and a real sale had already reached it. |
 | 3155525 | SeenInSeven, $311 | Retired in Systeme | It was the obsolete second public price for SeenInSeven. |
 | 3134754 | The Momentum Hub, $77/month | Retired in Systeme; route retained | The old price must not remain purchasable, while its route must continue to resolve cancellation events from existing subscriptions. |
