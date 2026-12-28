@@ -4,14 +4,25 @@ import { createNotifier } from '/js/workerbee-notifications.js?v=outgoing-note-1
 
 const SUPABASE_URL = 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkdGt3cHpkd256em1kd3J2bWthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzA5MTgsImV4cCI6MjA5NTc0NjkxOH0.t1OPKb3YuzLxmGvJThUcWSSxkAEwa0sKaVFDCHSoPlE';
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// WBR-444, 2026-12-27. dashboard.html loads this module as
+// /js/workerbee.js?v=... while js/ring-vitals.js imports /js/workerbee.js, and
+// a different URL is a different module instance. Both instances used to boot,
+// so every Dashboard open sent ?view=dashboard twice (and bound every button
+// twice). Only the first instance boots; a second one shares its client,
+// notifier and session so the ring panel's reads still carry David's token.
+const shared = globalThis.__workerbeeStudio ??= { booted: false, session: null };
+// Resolves once the booting instance knows who is signed in (or that nobody is).
+shared.ready ??= new Promise(resolve => { shared.markReady = resolve; });
+export const primaryInstance = !shared.booted;
+shared.booted = true;
+const sb = shared.sb ??= supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const surface = document.body.dataset.workerbeeSurface;
 const el = id => document.getElementById(id);
 let session = null;
 let state = { sections: [], tasks: [], updates: [], journal: [], clients: [], events: [], products: [], changes: [], readState: null };
 let toastTimer = null;
 // WBR-542. Glowing dots for new questions and evolved cards.
-const notifier = createNotifier({ document, storage: window.localStorage, userId: () => session?.user?.id, getState: () => state });
+const notifier = shared.notifier ??= createNotifier({ document, storage: window.localStorage, userId: () => session?.user?.id, getState: () => state });
 let journalExpanded = false;
 let todoOwner = 'workerbee';
 let todoFilter = '';
@@ -128,9 +139,11 @@ async function api(action, payload, readOptions = {}) {
 
 // The ring panel's small read (js/ring-vitals.js): David's latest vitals only.
 export async function readRingVitals() {
-  if (!session) return null;
+  if (!session && !shared.session) await shared.ready;
+  const current = session || shared.session;
+  if (!current) return null;
   const response = await fetch('/api/workerbee?view=ring', {
-    headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store'
+    headers: { Authorization: `Bearer ${current.access_token}` }, cache: 'no-store'
   });
   if (!response.ok) throw new Error('Ring vitals unavailable.');
   return response.json();
@@ -138,16 +151,18 @@ export async function readRingVitals() {
 
 // His saved readings for the past month, for the panel's ranges and averages.
 export async function readRingHistory() {
-  if (!session) return null;
+  if (!session && !shared.session) await shared.ready;
+  const current = session || shared.session;
+  if (!current) return null;
   const response = await fetch('/api/workerbee?view=ring-history&days=30', {
-    headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store'
+    headers: { Authorization: `Bearer ${current.access_token}` }, cache: 'no-store'
   });
   if (!response.ok) throw new Error('Ring history unavailable.');
   return (await response.json()).readings;
 }
 
 async function activate(nextSession) {
-  session = nextSession;
+  session = shared.session = nextSession;
   if (!session) {
     showOnly('auth-card');
     return;
@@ -3890,8 +3905,10 @@ function bindEvents() {
   }
 }
 
+if (primaryInstance) {
 bindEvents();
 icons();
+}
 // WBR-444. Supabase reports an auth event on every token refresh and when the
 // tab regains focus, and each one used to reload the whole WorkerBee state
 // (about 4 MB) and record a view, on top of a double load at page open. That was
@@ -3901,17 +3918,21 @@ let activeUserId;
 function handleSession(nextSession) {
   const userId = nextSession?.user?.id || null;
   if (activeUserId !== undefined && userId === activeUserId) {
-    session = nextSession;
+    session = shared.session = nextSession;
     return;
   }
   activeUserId = userId;
+  shared.session = nextSession;
+  shared.markReady?.(nextSession);
   activate(nextSession);
 }
-sb.auth.onAuthStateChange((_event, nextSession) => {
-  setTimeout(() => handleSession(nextSession), 0);
-});
-const { data } = await sb.auth.getSession();
-handleSession(data.session);
+if (primaryInstance) {
+  sb.auth.onAuthStateChange((_event, nextSession) => {
+    setTimeout(() => handleSession(nextSession), 0);
+  });
+  const { data } = await sb.auth.getSession();
+  handleSession(data.session);
+}
 
 // ── MOMENTUM HUB THREE HUNDRED ────────────────────────
 // WBR-373. David asked three times to read these results from the Dashboard
