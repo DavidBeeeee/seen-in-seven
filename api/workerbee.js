@@ -381,6 +381,18 @@ export default async function handler(req, res) {
       const pageView = PAGE_VIEWS.has(req.query?.view) ? req.query.view : null;
       const refused = await brakeRefusal(res, auth);
       if (refused) return refused;
+      // WBR-444, 2026-12-28. The Board gate's own read: seven fields of the
+      // rows js/panels.mjs can show, about 40 KB. Until its migration is
+      // applied it falls back to the todo view (1 MB), never the 3.4 MB bootstrap.
+      if (req.query?.view === 'board-check' && !auth.compact) {
+        try {
+          return json(res, 200, await rpc('workerbee_board_check_json', { p_server_secret: auth.serverSecret }, auth.token));
+        } catch (error) {
+          if (!missingReader(error)) throw error;
+        }
+        const page = await rpc('workerbee_read_json', { p_profile: 'todo', p_server_secret: auth.serverSecret }, auth.token);
+        return json(res, 200, { ...page, _view: 'todo' });
+      }
       if (pageView) {
         try {
           const page = await rpc('workerbee_read_json', { p_profile: pageView, p_server_secret: auth.serverSecret }, auth.token);
