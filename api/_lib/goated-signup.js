@@ -65,7 +65,7 @@ async function giveBook(email, eventId) {
 }
 
 const BOOK_LINK = 'https://studio.coloradomastermind.com/vault?book=idk-wtf-im-doing';
-const START_LINK = 'https://content.coloradomastermind.com/goatedstart';
+const START_LINK = 'https://content.coloradomastermind.com/goatedstart?from=welcome';
 const LINES = [
   "Hey, it's David Bee.",
   'Thanks for taking a look at the GOATED Tiny Challenge. I made you a free profile in my Studio, and your copy of IDK WTF I\'m Doing is already unlocked inside it.',
