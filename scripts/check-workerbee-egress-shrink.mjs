@@ -34,6 +34,57 @@ const {EGRESS_SECRET_READ_ROUTE}=await import('../api/_lib/egress-budget.js');
 const capped=new RegExp(code.match(/m->>'route' ~ '([^']+)'/)[1]);
 assert(capped.test('workerbee-tooling')&&capped.test('client:x')&&!capped.test(EGRESS_SECRET_READ_ROUTE),'secret API route stays uncapped in SQL');
 console.log('PASS additive SQL, preserved legacy profiles, scoped readers, guarded cycle aggregate');
+// WBR-444, 2026-12-28: the board-check view. Additive, guarded, and exactly the
+// seven fields and the panel slices js/panels.mjs reads.
+{
+  const bc=fs.readFileSync(new URL('supabase_migrations/2026-12-28-workerbee-board-check-view.sql',root),'utf8');
+  const bcode=bc.replace(/--[^\n]*/g,'');
+  assert.doesNotMatch(bcode,/\b(drop|delete|truncate|insert|update)\s/i,'board-check is additive');
+  assert.equal((bcode.match(/CREATE OR REPLACE FUNCTION/g)||[]).length,1,'one new function only');
+  assert.match(bcode,/CREATE OR REPLACE FUNCTION public\.workerbee_board_check_json\(p_server_secret text/);
+  assert.doesNotMatch(bcode,/workerbee_read_json|workerbee_bootstrap_json/,'existing readers untouched');
+  assert.match(bcode,/IF NOT public\.workerbee_authorized\(p_server_secret\) THEN\s+RAISE EXCEPTION 'WorkerBee access denied' USING errcode = '42501'/);
+  assert.match(bcode,/SECURITY DEFINER SET search_path TO ''/);
+  assert.match(bcode,/REVOKE ALL ON FUNCTION public\.workerbee_board_check_json\(text\) FROM public/);
+  // Only the seven fields dashboardPanels() and boardCards() read.
+  const fields=[...bcode.matchAll(/json_build_object\(\s*'id',u\.id,([\s\S]*?)\)\s*\) ORDER BY/g)][0][0];
+  for(const f of ["'kind'","'status'","'updated_at'","'source'","'owner'","'completed_at'"]) assert(fields.includes(f),f);
+  for(const f of ["'title'","'body'","'notes'","'due_at'"]) assert(!fields.includes(f),`no ${f}`);
+  assert(!/'metadata',u\.metadata\b/.test(bcode),'never the whole metadata');
+  // The panel slices and the closed list match js/panels.mjs.
+  const panels=await import(new URL('js/panels.mjs',root));
+  assert.equal(panels.COMPLETED_WINDOW_DAYS,14); assert.match(bcode,/interval '14 days'[\s\S]*?LIMIT 8\)/);
+  const panelSrc=fs.readFileSync(new URL('js/panels.mjs',root),'utf8');
+  assert.match(panelSrc,/\.slice\(0, 8\)/); assert.equal((panelSrc.match(/\.slice\(0, 10\)/g)||[]).length,2);
+  assert.equal((bcode.match(/LIMIT 10\)/g)||[]).length,2);
+  assert(bcode.includes("NOT IN ('rejected','completed','deferred','approved','acknowledged')"));
+  assert(panelSrc.includes("const CLOSED = ['rejected', 'completed', 'deferred', 'approved', 'acknowledged'];"));
+  // The API serves it, and falls back to the todo view, never the bootstrap.
+  const api=fs.readFileSync(new URL('api/workerbee.js',root),'utf8');
+  const branch=api.slice(api.indexOf("req.query?.view === 'board-check'"));
+  const body=branch.slice(0,branch.indexOf('\n      }\n')+8);
+  assert.match(body,/rpc\('workerbee_board_check_json'/);
+  assert.match(body,/missingReader\(error\)/);
+  assert.match(body,/p_profile: 'todo'/);
+  assert.doesNotMatch(body,/workerbee_bootstrap_json/);
+  assert(api.indexOf("brakeRefusal(res, auth)")<api.indexOf("req.query?.view === 'board-check'"),'board-check stays behind the brake');
+  // Panels computed from a board-check-shaped payload equal the full rows' panels.
+  const now=Date.parse('2026-12-28T12:00:00Z'); const iso=d=>new Date(now-d*86400000).toISOString();
+  const full=[]; let n=0;
+  const row=(kind,status,meta,age)=>full.push({id:`r${n++}`,kind,status,title:'t',body:'b'.repeat(200),updated_at:iso(age),created_at:iso(age),metadata:{...meta,big:'x'.repeat(500)},notes:[{x:1}]});
+  for(let i=0;i<4;i++) row('needs_david','active',{source:'roadmap'},i);
+  for(let i=0;i<20;i++) row('commitment','active',{source:'roadmap'},i);
+  for(let i=0;i<14;i++) row('commitment','active',{source:'commitment'},i);
+  for(let i=0;i<13;i++) row('diagnostic','active',{source:'health'},i);
+  for(let i=0;i<20;i++) row('outcome','completed',{source:'roadmap',completed_at:iso(i)},i);
+  full.sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  const slim=full.map(({id,kind,status,updated_at,metadata})=>({id,kind,status,updated_at,metadata:{source:metadata.source,owner:metadata.owner,completed_at:metadata.completed_at}}));
+  const a=panels.dashboardPanels({updates:full},now), b=panels.dashboardPanels({updates:slim},now);
+  for(const k of ['needs','completed','commitments','diagnostics']) assert.deepEqual(b[k].map(x=>x.id),a[k].map(x=>x.id),k);
+  assert.equal(panels.boardCards({updates:slim}).length,panels.boardCards({updates:full}).length);
+  assert(JSON.stringify(slim).length<JSON.stringify(full).length/5,'slim rows are a fraction of full rows');
+}
+console.log('PASS board-check view: additive guarded function, seven fields, panel slices, todo fallback, equal panels');
 if(!process.env.PGLITE_MODULE) {
   console.log('SKIP SQL execution: PGLITE_MODULE environment variable is not configured (set it to an installed PGlite ESM module). Static checks are not a database proof.');
   process.exit(0);
