@@ -3,11 +3,13 @@ import { join } from 'node:path';
 
 export const config = { maxDuration: 15 };
 
-// Only these two public Tools guides are authorized for self-serve routing.
+// Only these public Tools guides are authorized for self-serve routing.
 // Codes are deliberately public claim links, never webhook/admin credentials.
+// content-toolkit has no OnlineCourseHost fallback and fails closed (404).
 const FREE_GUIDES = {
   'ez-8-steps': ['STUDIO_EZ_8_STEPS_PUBLIC_CLAIM', 'ez8steps'],
   'six-fix': ['STUDIO_SIX_FIX_PUBLIC_CLAIM', '10'],
+  'content-toolkit': ['STUDIO_CONTENT_TOOLKIT_PUBLIC_CLAIM', null],
 };
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zdtkwpzdwnzzmdwrvmka.supabase.co';
@@ -231,6 +233,9 @@ export default async function handler(req, res) {
     }
     const [key, legacy] = FREE_GUIDES[guide];
     const code = process.env[key];
+    if (!legacy && !(typeof code === 'string' && /^[a-f0-9]{18,64}$/.test(code))) {
+      return res.status(404).send('Guide not found.');
+    }
     const location = typeof code === 'string' && /^[a-f0-9]{18,64}$/.test(code)
       ? '/vault?claim=' + code
       : 'https://coloradomastermind.onlinecoursehost.com/courses/' + legacy + '?couponCode=MASTERMIND';

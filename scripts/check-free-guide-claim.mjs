@@ -80,6 +80,75 @@ for (const [slug, key, code, legacy] of cases) {
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(calls, ['claim_solution_vault_book', '/vault?book=' + slug, 'has_vault_access', 'authorized-fragment']);
 }
+// WBR-504: content-toolkit has no OnlineCourseHost fallback and fails closed (404).
+{
+  const slug = 'content-toolkit';
+  const key = 'STUDIO_CONTENT_TOOLKIT_PUBLIC_CLAIM';
+  const code = 'c'.repeat(32);
+  const entry = { tool: 'free-guide', guide: slug };
+  delete process.env[key];
+  for (const method of ['GET', 'HEAD']) {
+    const missing = await request(entry, method);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.Location, undefined);
+  }
+  for (const bad of ['not-hex!', 'abc', 'f'.repeat(17), 'f'.repeat(65)]) {
+    process.env[key] = bad;
+    const malformed = await request(entry);
+    assert.equal(malformed.status, 404);
+    assert.equal(malformed.headers.Location, undefined);
+  }
+  process.env[key] = code;
+  for (const method of ['GET', 'HEAD']) {
+    const ok = await request(entry, method);
+    assert.equal(ok.status, 302);
+    assert.equal(ok.headers['Cache-Control'], 'no-store');
+    assert.equal(ok.headers.Location, '/vault?claim=' + code);
+  }
+  assert.equal((await request(entry, 'POST')).status, 405);
+  const shell = await request({ tool: 'vault' });
+  assert.equal(shell.status, 200);
+  const script = shell.body.match(/<script>\s*(\(function \(\) \{[\s\S]*?)<\/script>\s*<\/body>/)[1];
+  const elements = {};
+  const calls = [];
+  const span = {};
+  const browser = {
+    location: { pathname: '/vault', search: '?claim=' + code },
+    history: { replaceState(_state, _title, url) { calls.push(url); } },
+    supabase: { createClient() { return {
+      auth: { async getSession() { return { data: { session: browser.session } }; } },
+      async rpc(name, args) {
+        calls.push(name);
+        if (name === 'claim_solution_vault_book') {
+          assert.equal(args.p_code, code);
+          return { data: { ok: true, slug } };
+        }
+        assert.equal(name, 'has_vault_access');
+        return { data: true };
+      },
+    }; } },
+  };
+  const ctx = {
+    window: browser, URLSearchParams, encodeURIComponent,
+    document: { getElementById(id) { return elements[id] ||= { querySelector: () => span }; } },
+    async fetch(url, options) {
+      assert.equal(url, '/api/hub-page?tool=vault&fragment=1');
+      assert.equal(options.headers.Authorization, 'Bearer fixture-user-session');
+      calls.push('authorized-fragment');
+      return { ok: false };
+    },
+  };
+  vm.runInNewContext(script, ctx);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(elements['hub-boot-title'].textContent, /Sign in to get your book/);
+  assert.equal(elements['hub-boot-button'].href, '/?next=' + encodeURIComponent('/vault?claim=' + code));
+  assert.deepEqual(calls, [], 'No signed-out claim or fragment call');
+  browser.session = { access_token: 'fixture-user-session' };
+  vm.runInNewContext(script, ctx);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, ['claim_solution_vault_book', '/vault?book=' + slug, 'has_vault_access', 'authorized-fragment']);
+  delete process.env[key];
+}
 for (const guide of ['5e-framework', 'mastermind-action-document', 'constructor', ['six-fix']]) {
   const result = await request({ tool: 'free-guide', guide });
   assert.equal(result.status, 404);
