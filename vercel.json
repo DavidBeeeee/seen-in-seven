@@ -52,6 +52,10 @@
       "destination": "/tools.html"
     },
     {
+      "source": "/tools-preview",
+      "destination": "/tools-toolkit.html"
+    },
+    {
       "source": "/api/cmo-questions",
       "destination": "/api/workerbee?channel=cmo-questions"
     },
