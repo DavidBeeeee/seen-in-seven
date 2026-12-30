@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { createGoatedSignupHandler, bookEmail } from '../api/_lib/goated-signup.js';
+import { createGoatedSignupHandler, bookEmail, linkTags } from '../api/_lib/goated-signup.js';
 import dispatcher from '../api/systeme-webhook.js';
 
 const call = async (handler, { body = '{"email":" New@Person.co ","name":"liar"}', origin = 'https://content.coloradomastermind.com', method = 'POST', url } = {}) => {
@@ -11,9 +11,9 @@ const call = async (handler, { body = '{"email":" New@Person.co ","name":"liar"}
   return res;
 };
 const run = async (opts, over = {}) => {
-  const given = [], mailed = [];
-  const handler = createGoatedSignupHandler({ quota: async () => over.quota !== false, give: async (...a) => { given.push(a); if (over.fail) throw new Error('down'); return over.gift || { ok: true, delivery_id: 'd1', notification_status: 'pending' }; }, notify: async (...a) => { mailed.push(a); if (over.mailFails) throw new Error('mail'); } });
-  return { res: await call(handler, opts), given, mailed };
+  const given = [], mailed = [], counted = [];
+  const handler = createGoatedSignupHandler({ quota: async () => over.quota !== false, give: async (...a) => { given.push(a); if (over.fail) throw new Error('down'); return over.gift || { ok: true, delivery_id: 'd1', notification_status: 'pending' }; }, notify: async (...a) => { mailed.push(a); if (over.mailFails) throw new Error('mail'); }, count: async (tags) => { counted.push(tags); if (over.countFails) throw new Error('count'); } });
+  return { res: await call(handler, opts), given, mailed, counted };
 };
 
 test('a signup gets the book, with the same event id every time', async () => {
@@ -50,4 +50,20 @@ test('the email keeps both links and house rules', () => {
     assert.match(body, /\/goatedstart/);
     assert.doesNotMatch(body, /you've (still )?got|\u2014/i);
   }
+});
+
+test('a new signup counts its link once, without the address', async () => {
+  const body = JSON.stringify({ email: 'new@person.co', tags: { source: 'Mailchimp', medium: 'email', campaign: 'goated_2027_q1', content: 'welcome_05' } });
+  const gift = { ok: true, delivery_id: 'd1', notification_status: 'pending', duplicate: false };
+  const first = await run({ body }, { gift });
+  assert.deepEqual(first.counted, [{ p_utm_source: 'mailchimp', p_utm_medium: 'email', p_utm_campaign: 'goated_2027_q1', p_utm_content: 'welcome_05' }]);
+  assert.deepEqual((await run({ body }, { gift: { ...gift, duplicate: true } })).counted, []);
+  const down = await run({ body }, { gift, countFails: true });
+  assert.deepEqual([down.res.statusCode, down.mailed.length], [200, 1]);
+});
+test('odd or missing tags never carry text through', () => {
+  const none = { p_utm_source: 'none', p_utm_medium: 'none', p_utm_campaign: 'none', p_utm_content: 'none' };
+  for (const tags of [undefined, null, 'x', [], {}]) assert.deepEqual(linkTags(tags), none);
+  assert.deepEqual(linkTags({ source: 'a@b.co', medium: 'x'.repeat(41), campaign: '<b>', content: { a: 1 } }),
+    { p_utm_source: 'other', p_utm_medium: 'other', p_utm_campaign: 'other', p_utm_content: 'other' });
 });

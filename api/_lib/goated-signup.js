@@ -64,6 +64,21 @@ async function giveBook(email, eventId) {
   return data;
 }
 
+// The link tags, counted without the address. Anything that isn't a plain short
+// label is dropped, so nobody can pass an email or a message through here.
+const LABEL = /^[a-z0-9_]{1,40}$/;
+export function linkTags(tags) {
+  const label = key => {
+    const value = String((tags && typeof tags === 'object' && tags[key]) || '').trim().toLowerCase();
+    return !value ? 'none' : LABEL.test(value) ? value : 'other';
+  };
+  return { p_utm_source: label('source'), p_utm_medium: label('medium'), p_utm_campaign: label('campaign'), p_utm_content: label('content') };
+}
+
+async function countSource(tags) {
+  await rpc('count_book_gift_source', { p_source_key: SOURCE, ...tags });
+}
+
 const BOOK_LINK = 'https://studio.coloradomastermind.com/vault?book=idk-wtf-im-doing';
 const START_LINK = 'https://content.coloradomastermind.com/goatedstart?from=welcome';
 const LINES = [
@@ -104,7 +119,7 @@ async function sendBookEmail(email, deliveryId) {
   await rpc('record_book_gift_notification', { p_delivery_id: deliveryId, p_status: status, p_error: error });
 }
 
-export function createGoatedSignupHandler({ quota = consumeQuota, give = giveBook, notify = sendBookEmail } = {}) {
+export function createGoatedSignupHandler({ quota = consumeQuota, give = giveBook, notify = sendBookEmail, count = countSource } = {}) {
   return async function goatedSignupHandler(req, res) {
     res.setHeader('Vary', 'Origin');
     if (String(req.headers.origin || '') !== ORIGIN) return sendJson(res, 403, { ok: false });
@@ -116,10 +131,11 @@ export function createGoatedSignupHandler({ quota = consumeQuota, give = giveBoo
       return sendJson(res, 405, { ok: false });
     }
 
-    let email;
+    let email, tags;
     try {
       const body = await readBody(req);
       email = String((body && body.email) || '').trim().toLowerCase();
+      tags = linkTags(body && body.tags);
     } catch (error) {
       return sendJson(res, 400, { ok: false });
     }
@@ -135,6 +151,10 @@ export function createGoatedSignupHandler({ quota = consumeQuota, give = giveBoo
       // and a mail problem never undoes the book.
       if (gift.notification_status !== 'sent') {
         try { await notify(email, gift.delivery_id); } catch (error) { console.error('GOATED book email:', error.message); }
+      }
+      // Once per person, and only after the book and email are done.
+      if (gift.duplicate === false) {
+        try { await count(tags); } catch (error) { console.error('GOATED source count:', error.message); }
       }
       return sendJson(res, 200, { ok: true });
     } catch (error) {
