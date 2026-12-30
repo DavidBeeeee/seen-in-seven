@@ -11,6 +11,7 @@ const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(new Set(ids).size, ids.length, 'ids are unique, so every shared link lands on one tool');
 for (const [, id, body] of cards) {
   assert.ok(body.includes(`data-copy="${id}"`), id + ' copies its own link');
+  assert.ok(body.includes(`src="/assets/tools/thumbs/${id}.webp"`) && fs.existsSync(new URL(`../assets/tools/thumbs/${id}.webp`, import.meta.url)), id + ' has its picture');
   assert.equal((body.match(/<a class="go" href="[^"]+"/g) || []).length, 1, id + ' has one way out');
 }
 for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(id), 'jump link lands: ' + id);
