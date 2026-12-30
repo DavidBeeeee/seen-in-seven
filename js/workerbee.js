@@ -925,6 +925,89 @@ function renderHealth() {
   });
 }
 
+// WBR-548. The five lights come from the published grade record
+// (metadata.liveHealth, computed on the Mac at publish time) and the side-by-side
+// grade from metadata.gradeComparison. Nothing here is a toggle: the page only
+// reads. A missing reading shows as Unknown, never as healthy, and a Mac that is
+// asleep on its own power record reads differently from a cloud service that
+// is failing.
+const LIVE_HEALTH_ORDER = [['studio', 'Studio'], ['ward', 'Ward'], ['github', 'GitHub'], ['vercel', 'Vercel'], ['mac', 'Mac']];
+const LIVE_HEALTH_STATES = {
+  healthy: { icon: '\u2713', word: 'Healthy' },
+  degraded: { icon: '!', word: 'Needs attention' },
+  'asleep-confirmed': { icon: '\u263E', word: 'Asleep, confirmed' },
+  unknown: { icon: '?', word: 'Unknown' }
+};
+
+function renderLiveHealth(metadata) {
+  const root = el('live-health');
+  if (!root) return;
+  root.replaceChildren();
+  const readings = Array.isArray(metadata && metadata.liveHealth) ? metadata.liveHealth : [];
+  LIVE_HEALTH_ORDER.forEach(([id, fallbackLabel]) => {
+    const reading = readings.find(item => item && item.id === id) || null;
+    const state = reading && LIVE_HEALTH_STATES[reading.state] ? reading.state : 'unknown';
+    const look = LIVE_HEALTH_STATES[state];
+    const item = document.createElement('div');
+    item.className = `live-light live-${state}`;
+    item.setAttribute('role', 'listitem');
+    const icon = document.createElement('span');
+    icon.className = 'live-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = look.icon;
+    const copy = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = (reading && reading.label) || fallbackLabel;
+    const word = document.createElement('span');
+    word.className = 'live-word';
+    word.textContent = look.word;
+    const detail = document.createElement('small');
+    const when = reading && reading.checkedAt ? ` Read ${formatDateTime(reading.checkedAt)}.` : '';
+    detail.textContent = reading ? `${reading.detail || ''}${when}`.trim() : 'No reading published yet.';
+    copy.append(name, word, detail);
+    item.title = `${name.textContent}: ${look.word}. ${detail.textContent}`;
+    item.append(icon, copy);
+    root.append(item);
+  });
+}
+
+function renderGradeComparison(metadata) {
+  const box = el('grade-comparison');
+  const body = el('grade-comparison-body');
+  if (!box || !body) return;
+  body.replaceChildren();
+  const comparison = metadata && metadata.gradeComparison;
+  if (!comparison || !comparison.published || !comparison.shadow) { box.hidden = true; return; }
+  box.hidden = false;
+  const { published, shadow, window: span, inputs = {} } = comparison;
+  const pair = document.createElement('div');
+  pair.className = 'comparison-pair';
+  [['Published grade', published, 'What the page has always shown.'],
+    ['With attested outages', shadow, 'The same receipts, counting only outages someone verified.']].forEach(([label, side, note]) => {
+    const card = document.createElement('div');
+    card.className = 'comparison-side';
+    const title = document.createElement('small');
+    title.textContent = label;
+    const mark = document.createElement('strong');
+    mark.className = `grade-${String(side.grade || '').toLowerCase()}`;
+    mark.textContent = `${side.grade || '\u2014'} ${Number.isFinite(side.score) ? side.score : ''}`.trim();
+    const why = document.createElement('span');
+    why.textContent = note;
+    card.append(title, mark, why);
+    pair.append(card);
+  });
+  body.append(pair);
+  if (span && span.from && span.to) appendDetail(body, 'Window', `${span.from} to ${span.to}`);
+  const count = value => Array.isArray(value) ? value.length : 0;
+  appendDetail(body, 'Inputs supplied', `${inputs.attestations || 0} outage attestations, ${inputs.schedule || 0} schedule entries, ${inputs.powerIntervals || 0} Mac power records`);
+  appendDetail(body, 'Outages grouped', String(count(shadow.groupedOutages)));
+  appendDetail(body, 'Attestations refused', String(count(shadow.rejectedAttestations)));
+  appendDetail(body, 'Mac-off time excused', String(count(shadow.excludedMacOff)));
+  (Array.isArray(shadow.inputs) ? shadow.inputs : []).forEach(input => {
+    if (input && input.label) appendDetail(body, input.label, `${input.count ?? 0} counted, ${input.points ?? 0} points`);
+  });
+}
+
 function renderGrade() {
   const record = gradeUpdate();
   const mark = el('grade-current');
@@ -932,6 +1015,8 @@ function renderGrade() {
   const controls = el('grade-controls');
   summary.replaceChildren();
   controls.replaceChildren();
+  renderLiveHealth(record && record.metadata);
+  renderGradeComparison(record && record.metadata);
   if (!record || !record.metadata) {
     mark.textContent = '—';
     summary.append(empty('The first evidence score has not been published yet.'));
