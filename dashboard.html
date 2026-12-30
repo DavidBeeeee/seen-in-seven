@@ -102,7 +102,9 @@
           </article>
           <article class="panel grade-panel">
             <div class="panel-heading"><div><p class="eyebrow">Evolution review</p><h2>How I’m operating</h2></div><span class="grade-mark" id="grade-current">—</span></div>
+            <div id="live-health" class="live-health" role="list" aria-label="Live operating health, read automatically"></div>
             <div id="grade-summary" class="grade-summary"></div>
+            <details id="grade-comparison" class="grade-comparison" hidden><summary>Seven-day grade, side by side</summary><div id="grade-comparison-body"></div></details>
             <div id="grade-controls"></div>
           </article>
         </section>
@@ -110,7 +112,7 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script type="module" src="/js/workerbee.js?v=notification-dots-2&amp;r=mockup-strip-1"></script>
+  <script type="module" src="/js/workerbee.js?v=notification-dots-2&amp;r=live-health-1"></script>
   <script type="module" src="/js/ring-vitals.js"></script>
 </body>
 </html>
