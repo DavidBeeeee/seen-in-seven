@@ -20,11 +20,14 @@ for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(i
 for (const code of ['galaxy.ai/?ref=davidpl', 'ancientcosmic-ws', 'hypernatural.ai/?via=david-bee', 'lmref=z66CjQ', 'pxf.io/jejzLv',
   'vubli.ai/?via=david', 'repostify.io/?ref=david', 'try.carrd.co/comm', 'eepurl.com/iTM75g', 'sa=sa0150282671fe10aeb13aeea2fd3ed80712c79089',
   'ref=d6da55ab74514c90860351e2fc0e746a', 'onlinecoursehost.com/?via=david', 'voicenotes.com/?via=david-bee', 'rc=Y73GQ', '0ofimsabk6ng-avsrfm',
-  'blotato.com/?ref=davidjj', 'ref=MNxoNm', 'vcinc.ai?ref=davidbee', 'lmref=FdvH0Q', 'inc605908', 'alg298454', 'join/kamau_h', 'davidk957',
+  'blotato.com/?ref=davidjj', 'ref=MNxoNm', 'vcinc.ai?ref=davidbee', 'lmref=FdvH0Q', 'inc605908', 'alg298454', 'davidk957',
   '5ea4e0975dac385b31d9e7bd']) assert.ok(html.includes(code), 'keeps ' + code);
 
 // Removed by David on 2026-12-24, expired (Mint), or answering 404 on 2026-12-30 (OfferLab).
-assert.doesNotMatch(html, /hellowoofy|answerpass|rover\.com|fbuy\.me|offerlab|coloradomastermind\.onlinecoursehost/i);
+// Coinbase's referral page says "Can't find this promotion", and the service menu PDF is
+// retired: David's December 9 list sends that card to davidbee.me/#teamwork.
+assert.doesNotMatch(html, /hellowoofy|answerpass|rover\.com|fbuy\.me|offerlab|join\/kamau_h|free Bitcoin|designrr|coloradomastermind\.onlinecoursehost/i);
+assert.ok(html.includes('href="https://www.coinbase.com/"') && html.includes('href="https://davidbee.me/#teamwork"'));
 assert.doesNotMatch(html, /href="http:/, 'no plain http links');
 assert.doesNotMatch(html, /\u2014/, 'no em dashes');
 
