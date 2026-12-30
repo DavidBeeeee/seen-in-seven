@@ -90,6 +90,7 @@
           <article class="panel health-panel">
             <div class="panel-heading"><div><p class="eyebrow">Live operating health</p><h2 id="health-overall">Checking health</h2></div><span class="status-chip" id="health-last-checked"></span></div>
             <div class="health-lights" id="health-lights"></div>
+            <div id="live-health" class="live-health" role="list" aria-label="Live operating health, read automatically"></div>
             <section class="ring-vitals is-off" id="ring-vitals" aria-labelledby="ring-title">
               <div class="ring-dial"><canvas id="ring-dial" aria-hidden="true"></canvas><div><strong id="ring-value">–</strong><small id="ring-unit">bpm</small></div></div>
               <div class="ring-body">
@@ -102,7 +103,6 @@
           </article>
           <article class="panel grade-panel">
             <div class="panel-heading"><div><p class="eyebrow">Evolution review</p><h2>How I’m operating</h2></div><span class="grade-mark" id="grade-current">—</span></div>
-            <div id="live-health" class="live-health" role="list" aria-label="Live operating health, read automatically"></div>
             <div id="grade-summary" class="grade-summary"></div>
             <details id="grade-comparison" class="grade-comparison" hidden><summary>Seven-day grade, side by side</summary><div id="grade-comparison-body"></div></details>
             <div id="grade-controls"></div>
@@ -112,7 +112,7 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script type="module" src="/js/workerbee.js?v=notification-dots-2&amp;r=live-health-1"></script>
+  <script type="module" src="/js/workerbee.js?v=notification-dots-2&amp;r=live-health-2"></script>
   <script type="module" src="/js/ring-vitals.js"></script>
 </body>
 </html>

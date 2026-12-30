@@ -942,33 +942,52 @@ const LIVE_HEALTH_STATES = {
 function renderLiveHealth(metadata) {
   const root = el('live-health');
   if (!root) return;
+  const legacy = el('health-lights');
+  if (legacy) legacy.hidden = true;
+  root.hidden = false;
   root.replaceChildren();
   const readings = Array.isArray(metadata && metadata.liveHealth) ? metadata.liveHealth : [];
+  const states = [];
+  let latestAt = null;
   LIVE_HEALTH_ORDER.forEach(([id, fallbackLabel]) => {
     const reading = readings.find(item => item && item.id === id) || null;
     const state = reading && LIVE_HEALTH_STATES[reading.state] ? reading.state : 'unknown';
+    states.push(state);
+    if (reading && reading.checkedAt && (!latestAt || reading.checkedAt > latestAt)) latestAt = reading.checkedAt;
     const look = LIVE_HEALTH_STATES[state];
     const item = document.createElement('div');
     item.className = `live-light live-${state}`;
     item.setAttribute('role', 'listitem');
+    const head = document.createElement('div');
+    head.className = 'live-head';
+    const lamp = document.createElement('span');
+    lamp.className = 'live-lamp';
+    lamp.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('strong');
+    name.textContent = (reading && reading.label) || fallbackLabel;
+    head.append(lamp, name);
+    const word = document.createElement('span');
+    word.className = 'live-word';
     const icon = document.createElement('span');
     icon.className = 'live-icon';
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = look.icon;
-    const copy = document.createElement('div');
-    const name = document.createElement('strong');
-    name.textContent = (reading && reading.label) || fallbackLabel;
-    const word = document.createElement('span');
-    word.className = 'live-word';
-    word.textContent = look.word;
+    word.append(icon, document.createTextNode(look.word));
     const detail = document.createElement('small');
     const when = reading && reading.checkedAt ? ` Read ${formatDateTime(reading.checkedAt)}.` : '';
     detail.textContent = reading ? `${reading.detail || ''}${when}`.trim() : 'No reading published yet.';
-    copy.append(name, word, detail);
     item.title = `${name.textContent}: ${look.word}. ${detail.textContent}`;
-    item.append(icon, copy);
+    item.append(head, word, detail);
     root.append(item);
   });
+  if (readings.length > 0) {
+    const overall = el('health-overall');
+    if (overall) {
+      overall.textContent = states.includes('degraded') ? 'Needs attention' : states.includes('unknown') ? 'Partially checked' : 'All systems healthy';
+    }
+    const checked = el('health-last-checked');
+    if (checked && latestAt) checked.textContent = `Checked ${formatDateTime(latestAt)}`;
+  }
 }
 
 function renderGradeComparison(metadata) {
