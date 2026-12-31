@@ -150,7 +150,7 @@
             <div class="wizard-card">
                 <div class="tagline">Audit Analysis</div>
                 <h2>The Bee Formula Roadmap</h2>
-                <div class="map-container" id="funnel-map"></div>
+                <div class="map-container funnel-map"></div>
                 <div class="sandwich-box" id="diagnosis-sandwich"></div>
                 <div class="audit-handoff" role="region" aria-label="What happens next">
                     <div class="audit-handoff-title">Your audit is done. Here is how you use it from today.</div>
@@ -196,7 +196,7 @@
                         <span class="dive-label">11-Stage Business Pipeline</span>
                         <span class="funnel-strip-subtitle">Infrastructure first, traffic last</span>
                     </div>
-                    <div class="map-container" id="funnel-map"></div>
+                    <div class="map-container funnel-map"></div>
                 </div>
 
                 <div id="roadmap-milestones-container" class="roadmap-milestones-container" hidden></div>
@@ -953,7 +953,7 @@
                 <text x="${n.x}" y="${n.y + 26}" class="node-lvl-text ${status}">LVL ${currentLevel}</text>
             </g>`;
             });
-            document.getElementById('funnel-map').innerHTML = svg + `</svg>`;
+            document.querySelectorAll('.funnel-map').forEach(box => { box.innerHTML = svg + `</svg>`; });
         }
 
         function renderSandwich() {
@@ -1078,6 +1078,7 @@
         function showRoadmap() {
             showScreen('screen-roadmap');
             updatePriority();
+            renderMap();
             renderRoadmapContent(false);
             renderTodos();
         }
