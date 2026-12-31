@@ -167,6 +167,12 @@ export function usualRange(rows, kind, now, key = 'value') {
   const at = q => values[Math.round(q * (values.length - 1))];
   return { low: at(edge), high: at(1 - edge) };
 }
+// The last second of yesterday, by his own clock.
+export function yesterdayEnd(now) {
+  const midnight = new Date(now * 1000);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight.getTime() / 1000 - 1;
+}
 // Nights as bars: the value is hours asleep, placed on the day he woke up.
 export function sleepRows(nights) {
   return nights.filter(n => n.asleep > 0).map(n => {
@@ -380,6 +386,7 @@ function start() {
   let loaded = false;
   let kind = 'hr';          // what the ring panel and the reading list show
   let days = 7;
+  let yesterday = false;    // the whole of yesterday, midnight to midnight, in place of the past 24 hours
   let picked = [];          // what Over time shows; empty means every stat
   let shown = 0;
   let nights = [];          // sleep, grouped by night (WBR-555)
@@ -409,9 +416,10 @@ function start() {
   try {
     const view = JSON.parse(localStorage.getItem(VIEW)) || {};
     if ([1, 7, 30, 90].includes(view.days)) days = view.days;
+    yesterday = days === 1 && view.yesterday === true;
     if (Array.isArray(view.picked)) picked = PICKS.filter(k => view.picked.includes(k));
   } catch { /* start with every stat over a week */ }
-  const keepView = () => { try { localStorage.setItem(VIEW, JSON.stringify({ days, picked })); } catch { /* private mode */ } };
+  const keepView = () => { try { localStorage.setItem(VIEW, JSON.stringify({ days, yesterday, picked })); } catch { /* private mode */ } };
   const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
   /* -- Sign-in and saved history -- */
@@ -810,30 +818,34 @@ function start() {
 
   function drawCharts() {
     const width = $('lanes').clientWidth;
-    const sig = [kind, days, picked, width, all.length, all.length && all[all.length - 1].t, nights.length, Math.floor(Date.now() / 60000)].join('|');
+    const sig = [kind, days, yesterday, picked, width, all.length, all.length && all[all.length - 1].t, nights.length, Math.floor(Date.now() / 60000)].join('|');
     if (!charts.dirty && sig === charts.sig) return;
     charts.dirty = false;
     charts.sig = sig;
     const now = Date.now() / 1000;
-    drawPicks(now);
-    drawLanes(now, width);
+    const until = yesterday ? yesterdayEnd(now) : now;
+    drawPicks(until);
+    drawLanes(until, width);
     drawCompare(now);
     drawLog();
   }
 
   // One stat over the chosen range: the average for its square, the lows and
   // highs for its lane. The ring panel has the latest reading.
-  const SPAN = { 1: 'day', 7: 'week', 30: 'month', 90: '3 months' };
+  const SPAN = { 1: '24 hours', 7: 'week', 30: 'month', 90: '3 months' };
+  const spanWords = () => (yesterday ? 'yesterday' : `the past ${SPAN[days]}`);
+  const nightsIn = now => sleepWindow(nights, days, now).filter(n => !yesterday || n.end <= now);
   function summary(of, now) {
     const sleeping = of === 'sleep';
-    const rows = sleeping ? sleepRows(sleepWindow(nights, days, now)) : rowsFor(of, days, now);
-    if (!rows.length) return { rows, value: '–', unit: '', note: 'No readings', range: '–', about: `Nothing in the past ${SPAN[days]}` };
+    const rows = sleeping ? sleepRows(nightsIn(now)) : rowsFor(of, days, now);
+    if (!rows.length) return { rows, value: '–', unit: '', note: 'No readings', range: '–', about: yesterday ? 'Nothing yesterday' : `Nothing in ${spanWords()}` };
     const stats = measureStats(rows), lows = measureStats(rows, 'dia');
     const show = v => (sleeping ? duration(v * 3600) : fmt(v, of));
     const out = { rows, stats, lows, value: show(stats.avg) + (lows ? '/' + fmt(lows.avg, of) : ''), unit: sleeping ? '' : shortUnit(of) };
     if (of === 'steps' && days === 1) {
       // Steps count up through the day, so within one day only the count itself means anything.
       const last = rows.at(-1);
+      if (yesterday) return { ...out, value: fmt(last.value, of), note: 'total', range: fmt(last.value, of), about: 'Total for the day' };
       const by = 'by ' + clock.format(new Date(last.t * 1000));
       return { ...out, value: fmt(last.value, of), note: by, range: fmt(last.value, of), about: 'Counted ' + by };
     }
@@ -874,7 +886,7 @@ function start() {
       setText(tile.querySelector('em'), note);
     }
     const compared = [...holder.querySelectorAll('em')].some(em => /^(up|down|no change)/.test(em.textContent));
-    setText($('trend-note'), `Averages for the past ${SPAN[days]}` + (compared ? `, and the change from the ${SPAN[days]} before` : ''));
+    setText($('trend-note'), `Averages for ${spanWords()}` + (compared ? `, and the change from the ${SPAN[days]} before` : ''));
   }
   // Every chosen stat gets its own lane and its own scale, and all lanes share
   // one time axis, so the same moment lines up straight down the page.
@@ -884,7 +896,7 @@ function start() {
   const withUnit = (value, of) => (of === 'sleep' ? duration(value * 3600)
     : fmt(value, of) + (shortUnit(of) === '%' ? '%' : shortUnit(of) ? ' ' + shortUnit(of) : ''));
   function drawLanes(now, width) {
-    for (const button of $('range').children) button.setAttribute('aria-pressed', String(Number(button.dataset.days) === days));
+    for (const button of $('range').children) button.setAttribute('aria-pressed', String(button.dataset.days === (yesterday ? 'yesterday' : String(days))));
     const show = picked.length ? picked : PICKS;
     const narrow = matchMedia('(max-width: 700px)').matches; // the same width as css/health.css
     const side = narrow ? 0 : 172;      // the words sit beside each lane, or above it on a phone
@@ -894,7 +906,6 @@ function start() {
     const since = now - days * DAY;
     const x = t => scale + ((t - since) / (days * DAY)) * plotW;
     frame = { left: side + scale, plotW, since, now, x };
-    const span = SPAN[days];
 
     lanes = show.map(of => {
       const node = document.createElement('div');
@@ -911,8 +922,8 @@ function start() {
       const sum = summary(of, now);
       const lane = { of, big, small, points: [], bars: of === 'sleep' || (of === 'steps' && days > 1), rest: [sum.range, sum.about] };
       if (sum.rows.length) drawLane(chart, lane, sum.rows, sum.stats, sum.lows, { H, plotW, scale, since, now, x });
-      chart.setAttribute('aria-label', sum.rows.length ? `${of === 'sleep' ? 'Sleep' : MEASURES[of][0]} over the past ${span}: average ${sum.value} ${sum.unit}, ${sum.range}`
-        : `${lookOf(of).short}: nothing in the past ${span}`);
+      chart.setAttribute('aria-label', sum.rows.length ? `${of === 'sleep' ? 'Sleep' : MEASURES[of][0]} ${yesterday ? 'yesterday' : `over ${spanWords()}`}: average ${sum.value} ${sum.unit}, ${sum.range}`
+        : `${lookOf(of).short}: nothing ${yesterday ? 'yesterday' : `in ${spanWords()}`}`);
       return { ...lane, node };
     });
     $('lane-list').replaceChildren(...lanes.map(lane => lane.node));
@@ -1225,7 +1236,9 @@ function start() {
   $('range').addEventListener('click', event => {
     const button = event.target.closest('button[data-days]');
     if (!button) return;
-    days = Number(button.dataset.days);
+    yesterday = button.dataset.days === 'yesterday';
+    days = yesterday ? 1 : Number(button.dataset.days);
+    hideGuide();
     keepView();
     charts.dirty = true;
     render();

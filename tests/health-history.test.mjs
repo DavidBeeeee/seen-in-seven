@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS, PICKS, togglePick, nearestPoint, sleepRows, sleepTrend, usualRange } from '../js/health-history.js';
+import { historyRows, snapshotRows, measureStats, rangeRows, fetchHistory, dailySteps, thin, dailyStats, compareToday, windowTrend, sleepStretches, sleepNights, usualSleep, nextDayPairing, duration, ENOUGH_NIGHTS, PICKS, togglePick, nearestPoint, sleepRows, sleepTrend, usualRange, yesterdayEnd } from '../js/health-history.js';
 import { cleanRingReadings } from '../api/workerbee.js';
 import workerbee from '../api/workerbee.js';
 
@@ -242,4 +242,13 @@ test('the usual band comes from his earlier days only, and waits for enough of t
   assert.equal(usualRange(three, 'bp', NOW, 'dia'), null);
   const steps = [[1, 4000], [2, 6000], [3, 8000], [4, 5000], [5, 7000]].flatMap(([d, n]) => day(d, [100, n], 'steps'));
   assert.deepEqual(usualRange(steps, 'steps', NOW), { low: 5000, high: 7000 });
+});
+
+test('yesterday runs from midnight to midnight on his own clock, even just after midnight', () => {
+  for (const now of [at(0, 0) + 60, NOW]) {
+    const end = yesterdayEnd(now);
+    assert.equal(end, at(0, 0) - 1);
+    const rows = [at(1, 0) - 60, at(1, 0) + 60, at(0, 0) - 60, at(0, 0) + 60].map(t => ({ kind: 'hr', t, value: 60 }));
+    assert.deepEqual(rangeRows(rows, 1, end).map(r => r.t), [at(1, 0) + 60, at(0, 0) - 60]);
+  }
 });
