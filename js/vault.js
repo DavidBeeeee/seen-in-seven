@@ -1073,28 +1073,63 @@ async function loadPdfDocument(book) {
     vaultEl('pdf-page-num').max = pdfDoc.numPages;
     currentPdfPage = Math.max(1, Math.min(pdfDoc.numPages, currentPdfPage));
     showPdfNotice(book.progress_reset ? 'This book was updated since you last read it, so it opens at the start.' : '');
-    fitPdfWidth();
+    applyPdfFit('open');
   } catch (err) {
     if (token === pdfLoadToken) showPdfNotice('This book could not be opened. Check your connection and try again.');
   }
 }
 
-// Fit means the whole page is in view, like a book held open: limited by the
-// window's height on a desktop and by its width on a phone. Filling the width
-// alone drew an A4 page about 1,500px wide on a large screen, taller than two
-// screens (David, 2026-11-19: "the book is appearing oversized"). Zoom in
-// still goes larger for anyone who wants it.
-function fitPdfWidth() {
+// Fit fills the width so the words are big enough to read, and the reader
+// scrolls down the page (David, 2026-12-31: "fit should make it wide screen so
+// it's readable, not to fit the full page on the screen top to bottom"). A book
+// still opens at a comfortable column, not the whole width of a large monitor
+// (David, 2026-11-19: "the book is appearing oversized"). On a phone the two
+// are the same size. pdfFitMode is null once someone zooms by hand, so a
+// resize or a turned phone only refits a page that was already fitted.
+const PDF_OPEN_WIDTH = 960;
+const PDF_MAX_SCALE = 4;
+let pdfFitMode = 'open';
+
+function applyPdfFit(mode) {
   if (!pdfDoc) return;
+  pdfFitMode = mode;
+  const token = pdfLoadToken;
   const wrap = vaultEl('pdf-canvas-wrap');
-  const availableWidth = wrap ? Math.max(240, wrap.clientWidth - 32) : 800;
-  const availableHeight = wrap && wrap.clientHeight > 0 ? Math.max(320, wrap.clientHeight - 96) : 900;
+  let width = 800;
+  if (wrap) {
+    const pad = window.getComputedStyle(wrap);
+    width = Math.max(240, wrap.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight));
+  }
+  if (mode === 'open') width = Math.min(width, PDF_OPEN_WIDTH);
   pdfDoc.getPage(currentPdfPage).then(page => {
-    const viewport = page.getViewport({ scale: 1.0 });
-    const fit = Math.min(availableWidth / viewport.width, availableHeight / viewport.height);
-    pdfScale = Math.max(0.4, Math.min(2.5, fit));
+    if (token !== pdfLoadToken || pdfFitMode !== mode) return;
+    pdfScale = Math.max(0.4, Math.min(PDF_MAX_SCALE, width / page.getViewport({ scale: 1.0 }).width));
     queueRenderPage(currentPdfPage);
   }).catch(() => queueRenderPage(currentPdfPage));
+}
+
+function zoomPdf(step) {
+  if (!pdfDoc) return;
+  pdfFitMode = null;
+  pdfScale = Math.max(0.4, Math.min(PDF_MAX_SCALE, pdfScale + step));
+  queueRenderPage(currentPdfPage);
+}
+
+// Space and Page Down read on down the page and turn it at the bottom, and
+// Shift+Space and Page Up do the reverse, landing at the foot of the page
+// before.
+function readPdfOn(direction) {
+  const wrap = vaultEl('pdf-canvas-wrap');
+  if (!wrap || !pdfDoc) return;
+  const bottom = wrap.scrollHeight - wrap.clientHeight;
+  const atEdge = direction > 0 ? wrap.scrollTop >= bottom - 4 : wrap.scrollTop <= 4;
+  if (!atEdge) {
+    wrap.scrollTop += direction * wrap.clientHeight * 0.85;
+    return;
+  }
+  const before = currentPdfPage;
+  goToPdfPage(currentPdfPage + direction);
+  if (direction < 0 && currentPdfPage !== before) wrap.scrollTop = wrap.scrollHeight;
 }
 
 function renderPdfPage(num) {
@@ -1106,6 +1141,8 @@ function renderPdfPage(num) {
   const nextBtn = vaultEl('pdf-next');
   if (prevBtn) prevBtn.disabled = num <= 1;
   if (nextBtn) nextBtn.disabled = num >= pdfDoc.numPages;
+  for (const id of ['pdf-side-prev', 'pdf-foot-prev']) if (vaultEl(id)) vaultEl(id).disabled = num <= 1;
+  for (const id of ['pdf-side-next', 'pdf-foot-next']) if (vaultEl(id)) vaultEl(id).disabled = num >= pdfDoc.numPages;
 
   pdfDoc.getPage(num).then(page => {
     if (token !== pdfLoadToken) return;
@@ -1735,11 +1772,27 @@ function wireEvents() {
   const pdfBack = vaultEl('pdf-back-btn');
   if (pdfBack) pdfBack.addEventListener('click', closePdfReader);
 
-  const pdfPrev = vaultEl('pdf-prev');
-  if (pdfPrev) pdfPrev.addEventListener('click', () => goToPdfPage(currentPdfPage - 1));
+  // The toolbar arrows, the arrows beside the page and the buttons under it.
+  for (const id of ['pdf-prev', 'pdf-side-prev', 'pdf-foot-prev']) {
+    if (vaultEl(id)) vaultEl(id).addEventListener('click', () => goToPdfPage(currentPdfPage - 1));
+  }
+  for (const id of ['pdf-next', 'pdf-side-next', 'pdf-foot-next']) {
+    if (vaultEl(id)) vaultEl(id).addEventListener('click', () => goToPdfPage(currentPdfPage + 1));
+  }
 
-  const pdfNext = vaultEl('pdf-next');
-  if (pdfNext) pdfNext.addEventListener('click', () => goToPdfPage(currentPdfPage + 1));
+  // Tap or click the outer edge of the page to turn it. Links win, and the
+  // middle of the page does nothing, so a stray tap while reading is safe.
+  const pdfPageEl = vaultEl('pdf-page');
+  if (pdfPageEl) pdfPageEl.addEventListener('click', event => {
+    if (event.target.closest('a')) return;
+    const wrap = vaultEl('pdf-canvas-wrap').getBoundingClientRect();
+    const box = pdfPageEl.getBoundingClientRect();
+    const left = Math.max(box.left, wrap.left);
+    const width = Math.min(box.right, wrap.right) - left;
+    const at = (event.clientX - left) / width;
+    if (at <= 0.2) goToPdfPage(currentPdfPage - 1);
+    else if (at >= 0.8) goToPdfPage(currentPdfPage + 1);
+  });
 
   // Swipe to turn the page on a phone (WBR-500, David 2026-11-29: page by
   // page, like a book). A clear sideways swipe turns; a vertical drag still
@@ -1771,16 +1824,10 @@ function wireEvents() {
   }
 
   const pdfZoomIn = vaultEl('pdf-zoom-in');
-  if (pdfZoomIn) pdfZoomIn.addEventListener('click', () => {
-    pdfScale = Math.min(3.0, pdfScale + 0.25);
-    queueRenderPage(currentPdfPage);
-  });
+  if (pdfZoomIn) pdfZoomIn.addEventListener('click', () => zoomPdf(0.25));
 
   const pdfZoomOut = vaultEl('pdf-zoom-out');
-  if (pdfZoomOut) pdfZoomOut.addEventListener('click', () => {
-    pdfScale = Math.max(0.4, pdfScale - 0.25);
-    queueRenderPage(currentPdfPage);
-  });
+  if (pdfZoomOut) pdfZoomOut.addEventListener('click', () => zoomPdf(-0.25));
 
   const pdfDownload = vaultEl('pdf-download-btn');
   if (pdfDownload) pdfDownload.addEventListener('click', event => {
@@ -1789,7 +1836,17 @@ function wireEvents() {
   });
 
   const pdfFit = vaultEl('pdf-fit-width');
-  if (pdfFit) pdfFit.addEventListener('click', fitPdfWidth);
+  if (pdfFit) pdfFit.addEventListener('click', () => applyPdfFit('width'));
+
+  let pdfResizeTimer = null;
+  let pdfWindowWidth = window.innerWidth;
+  window.addEventListener('resize', () => {
+    // A phone's address bar changes the height while reading; only width matters.
+    if (window.innerWidth === pdfWindowWidth) return;
+    pdfWindowWidth = window.innerWidth;
+    clearTimeout(pdfResizeTimer);
+    pdfResizeTimer = setTimeout(() => { if (pdfDoc && pdfFitMode) applyPdfFit(pdfFitMode); }, 200);
+  });
 
   // Web reader controls
   const viBack = vaultEl('vi-back-btn');
@@ -1842,6 +1899,15 @@ function wireEvents() {
         goToPdfPage(currentPdfPage - 1);
       } else if (event.key === 'ArrowRight') {
         goToPdfPage(currentPdfPage + 1);
+      } else if (event.key === 'PageDown' || event.key === 'PageUp') {
+        event.preventDefault();
+        readPdfOn(event.key === 'PageDown' ? 1 : -1);
+      } else if (event.key === ' ' && !event.target.closest('button, a')) {
+        event.preventDefault();
+        readPdfOn(event.shiftKey ? -1 : 1);
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        if (pdfDoc) goToPdfPage(event.key === 'Home' ? 1 : pdfDoc.numPages);
       } else if (event.key === 'Escape') {
         closePdfReader();
       }

@@ -38,6 +38,11 @@ const js = read('js', 'vault.js');
 assert.ok(/addEventListener\('touchend'[\s\S]{0,900}goToPdfPage\(currentPdfPage \+ \(dx < 0 \? 1 : -1\)\)/.test(js), 'a sideways swipe turns the page');
 assert.ok(/pansSideways/.test(js), 'a zoomed page pans instead of turning');
 assert.ok(/prevBtn\.disabled = num <= 1/.test(js) && /nextBtn\.disabled = num >= pdfDoc\.numPages/.test(js), 'turn buttons stop at the first and last page');
+assert.ok(/pdfScale = Math\.max\(0\.4, Math\.min\(PDF_MAX_SCALE, width \/ page\.getViewport/.test(js) && !/availableHeight/.test(js), 'Fit fills the width, never shrinks a page to the window height (WBR-567)');
+assert.ok(/pdfFit\.addEventListener\('click', \(\) => applyPdfFit\('width'\)\)/.test(js), 'the Fit button uses the full width');
+const html = read('api', '_hub', 'vault.html');
+for (const id of ['pdf-side-prev', 'pdf-side-next', 'pdf-foot-prev', 'pdf-foot-next']) assert.ok(html.includes('id="' + id + '"') && js.includes("'" + id + "'"), id + ' turns the page');
+assert.ok(!/\.pdf-page \{[^}]*max-width/.test(read('css', 'vault.css')), 'zoom can go wider than the screen');
 assert.ok(/getDocument\(\{ url \}\)/.test(js) && /signedBookUrl\(book, false\)/.test(js), 'reading uses a short-lived signed URL, never a download');
 
 console.log('PASS check-library-pdf-books: 7 OCH books as original PDFs with covers and page counts, no downloads, grants kept, swipe and bounded page turns.');
