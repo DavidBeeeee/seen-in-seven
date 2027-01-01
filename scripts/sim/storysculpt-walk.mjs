@@ -739,7 +739,19 @@ async function lifecyclePass(browser) {
     const rowText = await page.locator('.story-project-item.is-deleted').textContent();
     const hasUndoBtn = await page.locator('[data-action="undo-delete"]').isVisible();
 
+    // The deleted chat leaves the screen, the list says so, and Undo has focus.
+    const afterDelete = await page.evaluate(() => ({
+      editorOpen: !document.getElementById('story-editor').hidden,
+      focus: document.activeElement && document.activeElement.dataset.action,
+      announced: document.getElementById('story-rail-status').textContent,
+      announcedOnScreen: document.getElementById('story-rail-status').getClientRects().length > 0
+    }));
+    check('Deleting the open chat closes it, announces it and puts focus on Undo',
+      !afterDelete.editorOpen && afterDelete.focus === 'undo-delete' && /^Deleted ".+You can undo this for 30 seconds\.$/.test(afterDelete.announced) && afterDelete.announcedOnScreen,
+      JSON.stringify(afterDelete));
+
     // Click Undo
+    await page.waitForTimeout(400);
     await page.click('[data-action="undo-delete"]');
     await page.waitForTimeout(200);
 
@@ -752,6 +764,22 @@ async function lifecyclePass(browser) {
       'rowDeleted=' + rowDeleted + ', hasUndo=' + hasUndoBtn + ', restored=' + restoredRow + ', contentIntact=' + contentIntact);
 
     await context.close();
+
+    // 3. Phone, a double press on Delete, then leaving inside the Undo window
+    const phone = await open(browser, 'finished', { width: 390 });
+    await phone.page.evaluate(() => setStoryRailOpen(true));
+    await phone.page.getByRole('button', { name: 'Delete chat', exact: true }).first().click();
+    await phone.page.waitForSelector('#story-delete-dialog-backdrop:not([hidden])');
+    await phone.page.dblclick('#story-delete-dialog-confirm');
+    await phone.page.waitForTimeout(200);
+    const phoneUndo = await phone.page.locator('[data-action="undo-delete"]').isVisible();
+    const phoneRows = phone.world.projects.length;
+    await phone.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await phone.page.waitForTimeout(200);
+    check('On a phone Undo stays on screen, a double press starts nothing, and leaving finishes the delete',
+      phoneUndo && phoneRows === 1 && phone.world.projects.length === 0,
+      JSON.stringify({ phoneUndo, phoneRows, left: phone.world.projects.length }));
+    await phone.context.close();
   }
   // First visit greeting and orientation card (WBR-462: Stranger 3, 4, 7, 8, 15-22, 27-29; UX 21-24, 26, 28, 29)
   {
@@ -1478,6 +1506,7 @@ async function lifecyclePass(browser) {
     await page.waitForSelector('#story-delete-dialog-backdrop:not([hidden])', { timeout: 5000 });
     await page.click('#story-delete-dialog-confirm');
     await page.waitForSelector('#story-project-list [data-action="undo-delete"]', { timeout: 5000 });
+    await page.waitForTimeout(550);
     await page.click('#story-project-list [data-action="undo-delete"]');
     await page.waitForTimeout(200);
 
