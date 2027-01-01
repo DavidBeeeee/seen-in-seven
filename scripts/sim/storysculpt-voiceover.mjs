@@ -80,6 +80,9 @@ function idleSeconds() {
   return m ? Math.floor(Number(m[1]) / 1e9) : 0;
 }
 
+// Quit VoiceOver at the end if this script turned it on, so it never keeps
+// talking on David's Mac after the pass (David, 2026-12-31).
+let startedVoiceOver = false;
 function preflight() {
   if (DRY) return;
   if (!existsSync('/private/var/db/Accessibility/.VoiceOverAppleScriptEnabled')) {
@@ -91,6 +94,7 @@ function preflight() {
   }
   if (spawnSync('pgrep', ['-x', 'VoiceOver']).status !== 0) {
     spawnSync('open', ['-a', 'VoiceOver']);
+    startedVoiceOver = true;
     spawnSync('sleep', ['3']);
   }
   vo('output "StorySculpt screen reader pass starting"');
@@ -377,7 +381,8 @@ async function run() {
     transcript.push({ screen, step: 'STOPPED: ' + stoppedAt.error, heard: [] });
   } finally {
     await browser.close();
-    vo('output "StorySculpt screen reader pass finished"');
+    try { vo('output "StorySculpt screen reader pass finished"'); } catch {}
+    if (startedVoiceOver) { try { osa('tell application "VoiceOver" to quit'); } catch {} }
   }
   const record = { at: new Date().toISOString(), reader: 'VoiceOver (macOS ' + osVersion() + ')', browser: 'WebKit ' + browser.version(), refused, stoppedAt, transcript };
   if (DRY) { console.log(JSON.stringify(transcript.filter(e => !e.heard.length && Object.keys(e).length > 3), null, 1)); return; }
