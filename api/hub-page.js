@@ -99,8 +99,8 @@ function shellHtml(head, tool) {
         // the book, not on Studio home. Studio only honours local paths.
         var back = window.location.pathname + window.location.search;
         if (TOOL === 'vault' && /[?&]claim=/.test(window.location.search)) {
-          if (t) t.textContent = 'Sign in to get your book.';
-          if (c) c.textContent = 'New to Studio? Use the email you signed up with and we will send you a sign-in link. The book goes straight onto your shelf.';
+          if (t) t.textContent = 'Your book is ready.';
+          if (c) c.textContent = 'Enter your email on the next page and we will send you a link that opens it. New here? That works too.';
         } else if (TOOL === 'vault') {
           if (t) t.textContent = 'Sign in to open your Solution Vault.';
           if (c) c.textContent = 'Use the email address your book or membership was sent to.';
@@ -108,7 +108,7 @@ function shellHtml(head, tool) {
           if (t) t.textContent = 'Sign in to enter the Momentum Hub.';
           if (c) c.textContent = 'Use the Studio email connected to your membership.';
         }
-        if (b) { b.href = '/?next=' + encodeURIComponent(back); var s = b.querySelector('span'); if (s) s.textContent = 'Go to Studio sign in'; }
+        if (b) { b.href = '/?next=' + encodeURIComponent(back); var s = b.querySelector('span'); if (s) s.textContent = TOOL === 'vault' && /[?&]claim=/.test(window.location.search) ? 'Get my book' : 'Go to Studio sign in'; }
       } else if (kind === 'claim') {
         if (t) t.textContent = 'This gift link is no longer active.';
         if (c) c.textContent = 'Ask David for the current link. Anything already on your shelf is still there.';

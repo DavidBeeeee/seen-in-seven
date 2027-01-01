@@ -201,12 +201,24 @@ const AUTH_MODES = {
   password: { title: 'Welcome back.', intro: 'Use the same email you use with Colorado Mastermind.', submit: 'Sign in' },
   magic: { title: 'Welcome back.', intro: 'We will email you a link that signs you straight in. No password needed.', submit: 'Send my sign-in link' },
   signup: { title: 'Create your Studio account.', intro: 'One login for everything you use with Colorado Mastermind.', submit: 'Create my account' },
+  // WBR-464: someone arriving from a free guide or gift link may never have
+  // been here, so they start on the email link, not a password they don't have.
+  claim: { title: 'Get your book.', intro: 'Enter your email and we will send you a link that opens it. No password needed.', submit: 'Email me my link' },
   reset: { title: 'Reset your password.', intro: 'Enter your email and we will send you a link to choose a new password.', submit: 'Send my reset link' }
 };
 
+function isClaimPath(path) {
+  return String(path || '').startsWith('/vault?claim=');
+}
+
+// The email link tab reads differently while a book is waiting to be claimed.
+function authModeText() {
+  return AUTH_MODES[authMode === 'magic' && isClaimPath(pendingStudioNext()) ? 'claim' : authMode];
+}
+
 function setAuthMode(nextMode) {
-  authMode = AUTH_MODES[nextMode] ? nextMode : 'password';
-  const mode = AUTH_MODES[authMode];
+  authMode = AUTH_MODES[nextMode] && nextMode !== 'claim' ? nextMode : 'password';
+  const mode = authModeText();
   const usesPassword = authMode === 'password' || authMode === 'signup';
   const signup = authMode === 'signup';
   el('password-tab').classList.toggle('active', authMode === 'password');
@@ -382,9 +394,11 @@ async function hydrateStudio(session) {
   }
   const nextPath = !studioSession && pendingStudioNext();
   if (nextPath) {
+    const claiming = isClaimPath(nextPath);
+    if (claiming) setAuthMode('magic');
     openAuthModal();
-    setAuthMessage(nextPath.startsWith('/vault?claim=')
-      ? 'Sign in, or get a magic link if you are new here, and your book goes onto your shelf and opens.'
+    setAuthMessage(claiming
+      ? 'Already have a password? Tap Sign in above.'
       : nextPath.startsWith('/vault')
         ? 'Sign in with the email your book was sent to, and it opens right away.'
         : 'Sign in and Studio takes you straight back.');
@@ -593,7 +607,7 @@ async function submitAuth(event) {
   const password = el('auth-password').value;
   const submitButton = el('auth-submit');
   const submitLabel = submitButton.querySelector('span');
-  const originalLabel = AUTH_MODES[authMode].submit;
+  const originalLabel = authModeText().submit;
 
   if (authMode === 'signup') {
     const name = el('auth-name').value.trim();
@@ -640,7 +654,9 @@ async function submitAuth(event) {
         options: { emailRedirectTo: window.location.origin + '/', shouldCreateUser: true }
       });
       if (error) throw error;
-      setAuthMessage('Your sign-in link is on its way. Check your inbox.', 'success');
+      setAuthMessage(isClaimPath(pendingStudioNext())
+        ? 'Your link is on its way to ' + email + '. Open it on this device within 30 minutes and your book opens.'
+        : 'Your sign-in link is on its way. Check your inbox.', 'success');
     }
   } catch (error) {
     const raw = (error && error.message ? error.message : '').toLowerCase();

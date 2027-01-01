@@ -72,7 +72,7 @@ for (const [slug, key, code, legacy] of cases) {
   };
   vm.runInNewContext(script, ctx);
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(elements['hub-boot-title'].textContent, /Sign in to get your book/);
+  assert.match(elements['hub-boot-title'].textContent, /Your book is ready/);
   assert.equal(elements['hub-boot-button'].href, '/?next=' + encodeURIComponent(redirect.headers.Location));
   assert.deepEqual(calls, [], 'No signed-out claim or fragment call');
   browser.session = { access_token: 'fixture-user-session' };
@@ -140,7 +140,7 @@ for (const [slug, key, code, legacy] of cases) {
   };
   vm.runInNewContext(script, ctx);
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(elements['hub-boot-title'].textContent, /Sign in to get your book/);
+  assert.match(elements['hub-boot-title'].textContent, /Your book is ready/);
   assert.equal(elements['hub-boot-button'].href, '/?next=' + encodeURIComponent('/vault?claim=' + code));
   assert.deepEqual(calls, [], 'No signed-out claim or fragment call');
   browser.session = { access_token: 'fixture-user-session' };
@@ -157,3 +157,21 @@ for (const guide of ['5e-framework', 'mastermind-action-document', 'constructor'
 assert.equal((await request({ tool: 'free-guide', guide: 'six-fix' }, 'POST')).status, 405);
 assert.equal((await request({ tool: 'vault', fragment: '1' })).status, 403);
 console.log('PASS: both Tools cards, legacy fallback, allowlisted claim redirects, signed-out return path, signed-in RPC ordering and anonymous fragment refusal (fixture).');
+// WBR-464: a free guide visitor may never have been here. They start on the
+// email link, not a password form, and the account is created if it is new.
+{
+  const studio = fs.readFileSync('js/studio.js', 'utf8');
+  const hub = fs.readFileSync('api/hub-page.js', 'utf8');
+  assert.match(studio, /if \(claiming\) setAuthMode\('magic'\);\s*openAuthModal\(\);/);
+  assert.match(studio, /shouldCreateUser: true/);
+  assert.doesNotMatch(hub, /email you signed up with/);
+  const block = studio.match(/const AUTH_MODES = \{[\s\S]*?\n\};/)[0] +
+    studio.match(/function isClaimPath[\s\S]*?\n\}/)[0] + studio.match(/function authModeText[\s\S]*?\n\}/)[0];
+  const title = (mode, next) => vm.runInNewContext(
+    block + ';authModeText().title', { authMode: mode, pendingStudioNext: () => next });
+  assert.equal(title('magic', '/vault?claim=' + 'a'.repeat(24)), 'Get your book.');
+  assert.equal(title('magic', '/vault?book=six-fix'), 'Welcome back.');
+  assert.equal(title('magic', null), 'Welcome back.');
+  assert.equal(title('password', '/vault?claim=' + 'a'.repeat(24)), 'Welcome back.');
+  console.log('PASS: free guide visitors start on the email link; every other sign-in reads as before.');
+}
