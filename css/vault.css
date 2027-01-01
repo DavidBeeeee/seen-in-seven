@@ -63,15 +63,19 @@
 /* The closing note under the last page of a book. It stays in view if the page is zoomed wider than the screen. */
 .pdf-end { position: sticky; left: 0; flex: none; align-self: center; width: min(900px, 100%); margin-top: 32px; }
 .pdf-end[hidden] { display: none; }
-.pdf-end-done { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--studio-teal); font-size: 15px; font-weight: 800; }
+/* The light theme's teal and muted grey are too faint for these words and the button, so this note uses deeper ones. */
+.pdf-end { --end-teal: var(--studio-teal); --end-text: var(--studio-muted); }
+html.studio-light .pdf-end { --end-teal: #0f6b66; --end-text: #3d5f5c; }
+html.studio-light .pdf-end-copy .primary-button { background: var(--end-teal); }
+.pdf-end-done { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--end-teal); font-size: 15px; font-weight: 800; }
 .pdf-end-done svg { width: 22px; height: 22px; flex: none; }
 .pdf-end-box { display: grid; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); overflow: hidden; border: 1px solid var(--studio-border); border-radius: var(--radius-card, 16px); background: var(--studio-surface); }
 .pdf-end-art { display: grid; place-items: center; padding: 18px; background: #0e3432; }
 .pdf-end-art svg { display: block; width: 100%; max-width: 300px; height: auto; }
 .pdf-end-copy { padding: 30px 32px 32px; }
-.pdf-end-copy .pdf-end-label { margin: 0 0 6px; color: var(--studio-teal); font-family: var(--font-display, 'Oswald'), sans-serif; font-size: 13px; font-weight: 600; }
+.pdf-end-copy .pdf-end-label { margin: 0 0 6px; color: var(--end-teal); font-family: var(--font-display, 'Oswald'), sans-serif; font-size: 13px; font-weight: 600; }
 .pdf-end-copy h3 { margin: 0 0 10px; color: var(--studio-text); font-family: var(--font-display, 'Oswald'), sans-serif; font-size: 28px; font-weight: 600; line-height: 1.15; text-wrap: balance; }
-.pdf-end-copy p { margin: 0 0 18px; color: var(--studio-muted); font-size: 16px; line-height: 1.55; }
+.pdf-end-copy p { margin: 0 0 18px; color: var(--end-text); font-size: 16px; line-height: 1.55; }
 .pdf-end-copy .primary-button { min-height: 48px; }
 .pdf-side-turn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: grid; place-items: center; width: 48px; height: 88px; padding: 0; border: 1px solid var(--studio-border); border-radius: 10px; background: var(--studio-surface); color: var(--studio-text); cursor: pointer; }
 .pdf-side-turn:hover { border-color: var(--studio-teal); color: var(--studio-teal); }
