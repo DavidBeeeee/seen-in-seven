@@ -59,3 +59,11 @@ assert.ok(/shelf in \('books', 'worksheets'\)/.test(sheets) && /'shelf', b\.shel
 assert.ok(/'goal-setting-workbook', 'social-media-reply-strategy'/.test(sheets), 'Goal Setting and Reply Strategy move to Worksheets');
 assert.ok(/book\.shelf === 'worksheets'/.test(js) && /shelfHeading\('Worksheets'\)/.test(js), 'the shelf renders a Worksheets section');
 assert.ok(/isWorksheet \? 'Worksheet'/.test(js), 'worksheet cards say Worksheet');
+
+// WBR-464: EZ 8 Steps closes with one box under the page buttons, on its last page only.
+assert.equal((html.match(/data-end-of-book="/g) || []).length, 1, 'one book carries a closing box');
+const end = html.match(/<aside[^>]*data-end-of-book="ez-8-steps"[^>]*hidden>[\s\S]*?<\/aside>/)?.[0];
+assert.ok(end && html.indexOf(end) > html.indexOf('id="pdf-foot-next"'), 'the box starts hidden and sits after the page buttons');
+assert.ok(/href="https:\/\/content\.coloradomastermind\.com\/goatedspecial" target="_blank" rel="noopener"/.test(end) && !/\$|\u2014/.test(end), 'it opens GOATED in a new tab and names no price');
+assert.ok(/endOfBook === activeBook\.slug && num >= pdfDoc\.numPages/.test(js), 'it shows on that book\'s last page only');
+assert.ok(/\.pdf-end\[hidden\] \{ display: none; \}/.test(read('css', 'vault.css')), 'hidden really hides it');

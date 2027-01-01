@@ -1017,6 +1017,7 @@ function openPdfReader(book) {
 
   const canvas = vaultEl('pdf-canvas');
   if (canvas) { canvas.width = 0; canvas.height = 0; }
+  showPdfEnd(0);
   vaultEl('pdf-page-count').textContent = book.page_count || '-';
   vaultEl('pdf-page-num').value = currentPdfPage;
   showPdfNotice(book.progress_reset ? 'This book was updated since you last read it, so it opens at the start.' : 'Opening your book...');
@@ -1137,6 +1138,7 @@ function renderPdfPage(num) {
   pdfRendering = true;
   const token = pdfLoadToken;
   vaultEl('pdf-page-num').value = num;
+  if (num < pdfDoc.numPages) showPdfEnd(num);
   const prevBtn = vaultEl('pdf-prev');
   const nextBtn = vaultEl('pdf-next');
   if (prevBtn) prevBtn.disabled = num <= 1;
@@ -1160,7 +1162,10 @@ function renderPdfPage(num) {
       viewport,
       transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null
     });
-    return pdfRenderTask.promise.then(() => renderPdfLinks(page, viewport, token));
+    return pdfRenderTask.promise.then(() => {
+      if (token === pdfLoadToken) showPdfEnd(num);
+      return renderPdfLinks(page, viewport, token);
+    });
   }).catch(() => {}).then(() => {
     pdfRenderTask = null;
     pdfRendering = false;
@@ -1227,6 +1232,15 @@ async function goToPdfDestination(dest) {
     goToPdfPage(pageIndex + 1);
   } catch (e) {
     showPdfNotice('That link could not be followed. You can use the page box to jump instead.');
+  }
+}
+
+// A book can carry a closing note under the page buttons on its last page. It
+// waits until that page is drawn, so the note never shows before the page does,
+// and it never covers the book's own links.
+function showPdfEnd(num) {
+  for (const end of document.querySelectorAll('[data-end-of-book]')) {
+    end.hidden = !(pdfDoc && activeBook && end.dataset.endOfBook === activeBook.slug && num >= pdfDoc.numPages);
   }
 }
 
