@@ -267,6 +267,16 @@ console.log('11. Page wiring and onboarding copy...');
   check(hits.length === 0, `New member copy uses banned words: ${hits.join(', ')}`);
 }
 
+console.log('Roadmap pipeline strip: drawn on both screens, no duplicate id...');
+{
+  const page = readFileSync(new URL('../api/_hub/navigator.html', import.meta.url), 'utf8');
+  check(!page.includes('id="funnel-map"'), 'Pipeline strip must not go back to a shared id: only the first box was drawn');
+  check((page.match(/class="map-container funnel-map"/g) || []).length === 2, 'Results and roadmap must each hold a pipeline strip box');
+  check(/querySelectorAll\('\.funnel-map'\)/.test(page), 'renderMap must draw every pipeline strip');
+  const show = page.slice(page.indexOf('function showRoadmap()'), page.indexOf('function formatStageStatus('));
+  check(show.includes('renderMap();'), 'Opening the roadmap must draw the pipeline strip');
+}
+
 if (failures.length) {
   console.error('check-navigator-milestones FAIL\n- ' + failures.join('\n- '));
   process.exit(1);
