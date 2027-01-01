@@ -85,6 +85,24 @@ console.log('PASS additive SQL, preserved legacy profiles, scoped readers, guard
   assert(JSON.stringify(slim).length<JSON.stringify(full).length/5,'slim rows are a fraction of full rows');
 }
 console.log('PASS board-check view: additive guarded function, seven fields, panel slices, todo fallback, equal panels');
+// WBR-098, 2026-12-31. Slim v2: one internal reader replaced, nothing else.
+const v2sql=fs.readFileSync(new URL('supabase_migrations/2026-12-31-workerbee-page-updates-slim-v2.sql',root),'utf8');
+const pageReader=text=>{
+  const from=text.indexOf('CREATE OR REPLACE FUNCTION public.workerbee_page_updates'),end='FROM public,anon,authenticated,service_role;';
+  return text.slice(from,text.indexOf(end,from)+end.length);
+};
+{
+  const v2=v2sql.replace(/--[^\n]*/g,'');
+  assert.doesNotMatch(v2,/\b(drop|delete|truncate|insert|update|alter)\s/i,'slim v2 is a replace only');
+  assert.equal((v2.match(/CREATE OR REPLACE FUNCTION/g)||[]).length,1,'slim v2 replaces one function');
+  assert.match(v2,/FUNCTION public\.workerbee_page_updates\(p_page text\)\s+RETURNS json LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' SET work_mem TO '16MB'/);
+  assert.match(v2,/REVOKE ALL ON FUNCTION public\.workerbee_page_updates\(text\) FROM public,anon,authenticated,service_role/);
+  assert(!v2sql.includes('\u2014'));
+  // Neither page may start reading a blob this view no longer sends.
+  const client=fs.readFileSync(new URL('js/workerbee.js',root),'utf8').replace(/^\s*\/\/.*$/gm,'');
+  for(const key of ['ward_artifact','ai_employee_desk']) assert(!client.includes(key),'js/workerbee.js reads '+key);
+}
+console.log('PASS slim v2 is one additive replace; the page client reads neither stripped blob');
 if(!process.env.PGLITE_MODULE) {
   console.log('SKIP SQL execution: PGLITE_MODULE environment variable is not configured (set it to an installed PGlite ESM module). Static checks are not a database proof.');
   process.exit(0);
@@ -292,3 +310,119 @@ try {
   await assert.rejects(db.query("SELECT workerbee_page_updates('dashboard')"),e=>e.code==='42501');
   console.log('PASS PGlite: migration twice; complete Dashboard/Todo; real-feed shown/notes parity; latest-only Dashboard metrics, all Analytics metrics; source pruning; local work_mem; auth/refusals; historical first-trip/null/rollover; 5001-row aggregate and 60% brake');
 } finally {await db.close();}
+
+// Slim v2 executed: the same rows through the December 24 reader, then v2, and
+// then the page's own selectors over both answers.
+const slim=new PGlite();
+try {
+  await slim.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE TABLE workerbee_updates(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),kind text,title text DEFAULT 't',body text DEFAULT '',status text DEFAULT 'active',action_id text,due_at timestamptz,metadata jsonb DEFAULT '{}',created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+    CREATE TABLE workerbee_task_notes(id uuid DEFAULT gen_random_uuid(),update_id uuid,created_at timestamptz DEFAULT now(),body text,author text);`);
+  const today=(await slim.query("SELECT to_char(now() AT TIME ZONE 'America/New_York','YYYY-MM-DD') d")).rows[0].d;
+  const day=back=>new Date(Date.parse(today+'T12:00:00Z')-back*86400000).toISOString().slice(0,10);
+  const stamp=back=>new Date(Date.now()-back*86400000).toISOString();
+  let tick=0;
+  const add=(kind,status,title,metadata,{body='',age=0}={})=>slim.query(
+    'INSERT INTO workerbee_updates(kind,status,title,body,metadata,created_at,updated_at) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)',
+    [kind,status,title,body,JSON.stringify(metadata),new Date(Date.now()-age*86400000-1000*tick++).toISOString(),stamp(age)]);
+  const pad=n=>'p'.repeat(n);
+  const statuses=['completed','failed','handed-off','completed'];
+  const runs=[];
+  for(let back=70;back>=0;back--) statuses.forEach((status,i)=>runs.push({runId:`run-${back}-${i}`,lane:['morning','afternoon','evening','agnight'][i],date:day(back),status,orderId:`WO-${back}-${i}`,commit:'c'.repeat(40),
+    ...(status==='handed-off'?{reviewLane:'evening',reviewQueue:back>40?'shipped-archived':back>7?'aged-needs-triage':'pending'}:{})}));
+  for(const back of [0,1]) await add('summary','active','report '+back,{source:'daily-report',report_date:day(back),morning:{status:'completed',summary:'kept '+back},run_status:{since:day(70),runs}});
+  for(let back=0;back<60;back++) for(const lane of ['latemorning','afternoon','evening','agnight']) {
+    await add('outcome',back?'completed':'active',`plan ${back} ${lane}`,{source:'morning-work-order',date:day(back),lane,rank:1,work_order_id:`WO-${back}-${lane}`,walkthrough:`plan words ${back} `+pad(700),delivery:{stage:'verified',summary:'s'}},{age:back,body:pad(300)});
+    if(back) await add('outcome','completed',`history ${back} ${lane}`,{source:'work-order-history',date:day(back),lane,work_order_id:`WO-${back}-${lane}`,walkthrough:pad(700),done_when:pad(500)},{age:back});
+  }
+  // Finished today: the Dashboard still offers its plain words.
+  await add('outcome','completed','plan 0 morning',{source:'morning-work-order',date:day(0),lane:'morning',work_order_id:'WO-0-morning',walkthrough:'finished today'});
+  await add('outcome','deferred','plan 1 replaced',{source:'morning-work-order',date:day(1),lane:'evening',work_order_id:'WO-1-old',walkthrough:'replaced'},{age:1});
+  for(let i=0;i<150;i++) await add('commitment','active','card '+i,{source:'roadmap',roadmap_item_id:'WBR-'+i,owner:i%9?'workerbee':'david',priority:i%4,roadmap_status:i%11?'open':'held',waiting_on:'x',needs_from_david:i%13?'':'look',mockup_url:'https://example.test'},{body:pad(1700)});
+  await slim.query(`UPDATE workerbee_updates SET metadata=metadata||jsonb_build_object('ward_artifact',jsonb_build_object('rows',repeat('w',124000)),'ai_employee_desk',jsonb_build_object('roster',repeat('d',66000)),'momentum_hub_artifact',jsonb_build_object('apps',repeat('m',90000)),'ward_artifact_sha256','kept') WHERE title='card 3'`);
+  for(let i=0;i<140;i++) await add('commitment','completed','done '+i,{source:i%7?'roadmap':'execution-queue',completed_at:stamp(i*0.6)},{body:pad(1700),age:i*0.6});
+  // No completed_at: updated_at decides, as completedAt() does in js/panels.mjs.
+  await add('commitment','completed','done undated recent',{source:'roadmap'},{age:3});
+  await add('commitment','completed','done undated old',{source:'roadmap'},{age:30});
+  for(let i=0;i<20;i++) await add('commitment','active','promise '+i,{source:'commitment'},{body:pad(700)});
+  await add('needs_david','active','ask',{});
+  for(const source of ['this-week','runtime-health-gate','evolution-grade','operations-catalog','lane-boundaries']) await add(source==='this-week'?'summary':'diagnostic','active',source,{source,boundaries:[]});
+  for(let i=0;i<30;i++) await add('diagnostic','active','metrics '+i,{source:'metrics',snapshot:{date:day(i)}},{age:i});
+  await slim.query(`INSERT INTO workerbee_task_notes(update_id,body,author) SELECT id,'note on '||title,'david' FROM workerbee_updates WHERE title IN ('card 3','plan 0 evening')`);
+
+  const names=['dashboard','todo','analytics','momentum300'];
+  const read=async()=>Object.fromEntries(await Promise.all(names.map(async p=>[p,(await slim.query('SELECT workerbee_page_updates($1)::text r',[p])).rows[0].r])));
+  await slim.exec(pageReader(sql)); const before=await read();
+  const count=async()=>(await slim.query("SELECT count(*)::int n,md5(string_agg(u::text,'' ORDER BY id)) h FROM workerbee_updates u")).rows[0];
+  const rowsBefore=await count();
+  await slim.exec(v2sql); await slim.exec(v2sql); const after=await read();
+  assert.deepEqual(await count(),rowsBefore,'no table row changed');
+
+  const share={};
+  console.log('page         before       after      smaller');
+  for(const p of names) {
+    const a=Buffer.byteLength(before[p]),b=Buffer.byteLength(after[p]); share[p]=1-b/a;
+    console.log(`${p.padEnd(11)} ${String(a).padStart(8)} B  ${String(b).padStart(8)} B  ${(share[p]*100).toFixed(1)}%`);
+  }
+  assert(share.dashboard>0.55,'Dashboard shrinks by more than 55%'); assert(share.todo>0.30,'Todo shrinks by more than 30%');
+  for(const p of ['analytics','momentum300']) assert.equal(after[p],before[p],p+' is byte for byte unchanged');
+
+  const old=Object.fromEntries(names.map(p=>[p,JSON.parse(before[p])])),now=Object.fromEntries(names.map(p=>[p,JSON.parse(after[p])]));
+  const by=(list,source)=>list.filter(x=>x.metadata.source===source);
+  // Every surviving row is the old row, less only the keys named here.
+  for(const p of ['dashboard','todo']) {
+    const prior=new Map(old[p].map(x=>[x.id,x]));
+    for(const item of now[p]) {
+      const was=structuredClone(prior.get(item.id)),is=structuredClone(item);
+      for(const key of ['ward_artifact','ai_employee_desk']) { assert(!(key in is.metadata),p+' strips '+key); delete was.metadata[key]; }
+      if(is.metadata.source==='daily-report') { delete was.metadata.run_status; delete is.metadata.run_status; }
+      assert.deepEqual(is,was,`${p}: ${item.title}`);
+    }
+    const kept=new Set(now[p].map(x=>x.id));
+    const lost=old[p].filter(x=>!kept.has(x.id));
+    assert(lost.every(x=>x.status!=='active'),p+' keeps every active row');
+    assert(now[p].some(x=>x.title==='done undated recent')); assert(!now[p].some(x=>x.title==='done undated old'));
+    assert.equal(now[p].find(x=>x.title==='card 3').metadata.ward_artifact_sha256,'kept');
+    assert.equal(now[p].find(x=>x.title==='card 3').notes[0].body,'note on card 3');
+  }
+  // The page's own code, run on both answers.
+  const panels=await import(new URL('js/panels.mjs',root));
+  for(const p of ['dashboard','todo']) {
+    assert.deepEqual(panels.boardCards({updates:now[p]}).map(x=>x.id),panels.boardCards({updates:old[p]}).map(x=>x.id));
+  }
+  const todoPanels=list=>Object.fromEntries(['needs','completed','commitments','diagnostics'].map(k=>[k,panels.dashboardPanels({updates:list})[k].map(x=>x.id)]));
+  assert.deepEqual(todoPanels(now.todo),todoPanels(old.todo),'board-check fallback panels');
+  const client=fs.readFileSync(new URL('js/workerbee.js',root),'utf8');
+  const cut=(from,to)=>{const a=client.indexOf(from),b=client.indexOf(to,a);assert(a>0&&b>a,from);return client.slice(a,b).replaceAll('export ','');};
+  const page=new Function('state',cut('function dailyReportUpdates()','const LANE_NAMES')+cut('const REPORT_SLOT_LANES','function laneName')+cut('function runStatusFeed()','function hasPeriodContent')
+    +cut('export function todaysWalkthroughs','function walkthroughButton')+cut('function isAgedReview','function renderDashboardRunReview')
+    +'return {dailyReportUpdates,runStatusFeed,runForReportLane,todaysWalkthroughs,REPORT_SLOT_LANES,isAgedReview,isArchivedReview};');
+  const view=list=>{
+    const f=page({updates:list}),reports=f.dailyReportUpdates(),feed=f.runStatusFeed(),waiting=feed.runs.filter(r=>r.status==='handed-off');
+    return {reports:reports.map(r=>[r.id,r.metadata.morning]),since:feed.since,
+      lanes:reports.map(r=>Object.keys(f.REPORT_SLOT_LANES).map(slot=>f.runForReportLane(r.metadata.report_date,slot))),
+      plans:reports.map(r=>f.todaysWalkthroughs(r.metadata.report_date)),
+      active:waiting.filter(r=>!f.isArchivedReview(r)&&!f.isAgedReview(r)),triage:waiting.filter(f.isAgedReview),archived:waiting.filter(f.isArchivedReview)};
+  };
+  const shownBefore=view(old.dashboard),shownAfter=view(now.dashboard);
+  assert.deepEqual(shownAfter,shownBefore,'report cards, plans in plain words and lane reviews are identical');
+  assert(shownAfter.triage.length&&shownAfter.archived.length&&shownAfter.active.length);
+  assert.equal(shownAfter.plans[0].length,5,'a plan finished today keeps its words'); assert.equal(shownAfter.plans[1].length,4,'yesterday keeps its words');
+
+  const reports=by(now.dashboard,'daily-report').filter(x=>x.status==='active');
+  assert.deepEqual(reports.filter(x=>'run_status' in x.metadata).map(x=>x.metadata.report_date),[day(0)],'only the newest report carries the run list');
+  const keptRuns=reports.find(x=>x.metadata.run_status).metadata.run_status.runs;
+  assert(keptRuns.length<runs.length/2); assert(keptRuns.every(r=>r.status==='handed-off'||r.date>=day(14)));
+  assert.equal(keptRuns.filter(r=>r.date>=day(14)).length,60,'fifteen days, four runs each');
+  assert(by(now.dashboard,'work-order-history').every(x=>x.metadata.date>=day(14))); assert(by(now.dashboard,'work-order-history').some(x=>x.metadata.date===day(14)));
+  assert(!now.dashboard.some(x=>x.title==='plan 1 replaced'));
+  // A newest report published without a run list must not blank the page.
+  await slim.query(`UPDATE workerbee_updates SET metadata=metadata-'run_status' WHERE title='report 0'`);
+  const fallback=page({updates:JSON.parse((await read()).dashboard)}).runStatusFeed(); assert(fallback.since&&fallback.runs.length,'falls back to the report that has one');
+  // No active report: nothing is trimmed on a date that does not exist.
+  await slim.query(`UPDATE workerbee_updates SET status='deferred' WHERE metadata->>'source'='daily-report'`);
+  assert(JSON.parse((await read()).dashboard).some(x=>x.title==='plan 40 evening'));
+  await slim.exec('SET ROLE anon');
+  await assert.rejects(slim.query("SELECT workerbee_page_updates('dashboard')"),e=>e.code==='42501');
+  console.log('PASS PGlite slim v2: twice applied, sizes, unchanged rows, identical page selectors, run list fallback, still internal only');
+} finally {await slim.close();}
