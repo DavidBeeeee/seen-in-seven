@@ -52,11 +52,26 @@
 .book-shelf-status { grid-column: 1 / -1; display: grid; gap: 12px; justify-items: start; padding: 24px; border: 1px dashed var(--studio-border); border-radius: 12px; color: var(--studio-muted); }
 .reader-notice { padding: 6px 16px; background: #f59e0b; color: #1c1917; font-size: 12px; font-weight: 700; text-align: center; }
 
-.pdf-canvas-wrap { flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px 64px; background: color-mix(in srgb, var(--studio-bg) 90%, black); }
+.pdf-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.pdf-canvas-wrap { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; padding: 24px 72px 48px; outline-offset: -2px; background: color-mix(in srgb, var(--studio-bg) 90%, black); }
 /* The page and its link layer scale together, so links stay on their words at any width. */
-.pdf-page { position: relative; align-self: flex-start; flex: none; max-width: 100%; }
+.pdf-page { position: relative; align-self: flex-start; flex: none; margin: 0 auto; }
 #pdf-canvas { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45); }
 .pdf-link-layer { position: absolute; inset: 0; }
+.pdf-foot-nav { position: sticky; left: 0; display: flex; justify-content: center; gap: 12px; flex: none; margin-top: 24px; }
+.pdf-foot-nav button { min-height: 44px; }
+.pdf-side-turn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: grid; place-items: center; width: 48px; height: 88px; padding: 0; border: 1px solid var(--studio-border); border-radius: 10px; background: var(--studio-surface); color: var(--studio-text); cursor: pointer; }
+.pdf-side-turn:hover { border-color: var(--studio-teal); color: var(--studio-teal); }
+.pdf-side-turn:focus-visible { outline: 2px solid var(--studio-teal); outline-offset: 2px; }
+.pdf-side-turn svg { width: 28px; height: 28px; }
+.pdf-side-prev { left: 12px; }
+/* Clear of the scrollbar. */
+.pdf-side-next { right: 24px; }
+/* Phones and upright tablets turn by swipe, page edge or the buttons under the page, so the words get the whole width. */
+@media (max-width: 900px) {
+  .pdf-canvas-wrap { padding: 16px 16px 40px; }
+  .pdf-side-turn { display: none; }
+}
 .pdf-link { position: absolute; display: block; border-radius: 2px; cursor: pointer; }
 .pdf-link:hover { background: rgba(32, 201, 151, 0.12); }
 .pdf-link:focus-visible { outline: 2px solid var(--studio-teal); outline-offset: 1px; }
@@ -515,7 +530,7 @@
 }
 
 /* WBR-500: first and last page show the turn buttons as unavailable. */
-#vault-pdf-reader .icon-button:disabled { opacity: 0.35; cursor: default; }
+#vault-pdf-reader .icon-button:disabled, #vault-pdf-reader .pdf-side-turn:disabled, #vault-pdf-reader .pdf-foot-nav button:disabled { opacity: 0.35; cursor: default; }
 #pdf-canvas-wrap { touch-action: pan-x pan-y pinch-zoom; }
 
 /* WBR-500 / WBR-502: Books and Worksheets shelves (David, 2026-11-29). */
