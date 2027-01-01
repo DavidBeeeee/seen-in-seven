@@ -9,7 +9,11 @@ const el = (id) => document.getElementById(id);
 
 let session = null;
 let activeUserId = null;
+// WBR-464. payload is the light desk read. The Momentum 300 questions are a
+// separate, much larger read that happens only when someone asks for it.
 let payload = null;
+let questions = null;
+let questionsLoading = false;
 let lastGoodDesk = null;
 let lastDeskRefreshAt = null;
 let deskRefreshError = null;
@@ -311,7 +315,7 @@ function buildEditorForm({ mode, item, column }) {
       await postDeskChange(action, changes);
       openEditor = null;
       setSaveStatus(`Saved ${formatStamp(new Date().toISOString())}. Reloading the desk...`, 'ok');
-      await loadQuestions({ isRefresh: true });
+      await loadDesk({ isRefresh: true });
       setSaveStatus(`Saved ${formatStamp(new Date().toISOString())}. Your change is stored and reloaded.`, 'ok');
     } catch (error) {
       save.disabled = false;
@@ -771,7 +775,7 @@ function renderQuestions() {
   cards.replaceChildren();
   rowsBox.replaceChildren();
 
-  const apps = Array.isArray(payload?.apps) ? payload.apps : [];
+  const apps = Array.isArray(questions?.apps) ? questions.apps : [];
   if (!apps.length) {
     note.textContent = 'No Momentum 300 question sets have been published yet.';
     count.textContent = '';
@@ -786,7 +790,7 @@ function renderQuestions() {
   note.textContent = [
     currentApp.name || currentApp.key,
     currentApp.scoredOn ? `scored on ${currentApp.scoredOn}` : (currentApp.status === 'needs-score' ? 'not scored yet' : null),
-    payload?.cadence ? `· ${payload.cadence}` : null,
+    questions?.cadence ? `· ${questions.cadence}` : null,
   ].filter(Boolean).join(' ');
 
   for (const app of apps) {
@@ -820,7 +824,7 @@ function renderQuestions() {
   }
 
   const rows = Array.isArray(currentApp.rows) ? currentApp.rows : [];
-  const listLabels = new Map((payload?.lists || []).map((item) => [item.id, item]));
+  const listLabels = new Map((questions?.lists || []).map((item) => [item.id, item]));
   const presentLists = [...new Set(rows.map((row) => row.list).filter(Boolean))];
   if (selectedList !== 'all' && !presentLists.includes(selectedList)) selectedList = 'all';
 
@@ -885,12 +889,64 @@ function renderQuestions() {
   }
 }
 
-function render() {
-  renderEmployeeDesk();
-  renderQuestions();
+const QUESTIONS_IDLE = 'The questions load only when you ask for them. The desk above does not need them.';
+
+function setQuestionsStatus(message) {
+  const node = el('cmo-questions-status');
+  if (node) node.textContent = message;
 }
 
-async function loadQuestions({ isRefresh = false } = {}) {
+function syncQuestionsPanel() {
+  const body = el('cmo-questions-body');
+  const button = el('cmo-load-questions');
+  if (body) body.hidden = !questions;
+  if (button) {
+    button.textContent = questionsLoading ? 'Loading questions...' : questions ? 'Reload questions' : 'Load Momentum 300 questions';
+    button.setAttribute('aria-busy', String(questionsLoading));
+  }
+}
+
+// Every sign-in starts a new visit, so an answer still on its way to an
+// earlier visit is dropped even when the same person signs back in.
+let questionsVisit = 0;
+
+function clearQuestions() {
+  questionsVisit += 1;
+  questions = null;
+  questionsLoading = false;
+  setQuestionsStatus(QUESTIONS_IDLE);
+  syncQuestionsPanel();
+}
+
+async function loadMomentumQuestions() {
+  if (!session || questionsLoading) return;
+  const visit = questionsVisit;
+  questionsLoading = true;
+  setQuestionsStatus('Loading every question and score...');
+  syncQuestionsPanel();
+  try {
+    const response = await fetch('/api/cmo-questions?scope=all', {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const body = await response.json().catch(() => ({}));
+    if (visit !== questionsVisit) return;
+    if (!response.ok) throw new Error(body.error || `The questions returned HTTP ${response.status}.`);
+    questions = body;
+    renderQuestions();
+    setQuestionsStatus(`Questions loaded ${formatStamp(new Date().toISOString())}. Refresh above updates the desk only.`);
+  } catch (error) {
+    if (visit !== questionsVisit) return;
+    setQuestionsStatus(`Questions not loaded: ${error.message || 'unknown error'} `
+      + (questions ? 'The earlier list is still shown.' : 'Press the button to try again.'));
+  } finally {
+    if (visit === questionsVisit) {
+      questionsLoading = false;
+      syncQuestionsPanel();
+    }
+  }
+}
+
+async function loadDesk({ isRefresh = false } = {}) {
   if (!session) {
     showOnly('cmo-auth-card');
     return;
@@ -911,7 +967,7 @@ async function loadQuestions({ isRefresh = false } = {}) {
   }
 
   try {
-    const response = await fetch('/api/cmo-questions', {
+    const response = await fetch('/api/cmo-questions?scope=desk', {
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
     const body = await response.json().catch(() => ({}));
@@ -928,7 +984,7 @@ async function loadQuestions({ isRefresh = false } = {}) {
         at: new Date().toISOString(),
       };
     }
-    render();
+    renderEmployeeDesk();
     showOnly('cmo-app');
   } catch (error) {
     if (isRefresh && payload) {
@@ -960,6 +1016,7 @@ function handleSession(event, nextSession) {
   if (!userId) {
     activeUserId = null;
     payload = null;
+    clearQuestions();
     lastGoodDesk = null;
     lastDeskRefreshAt = null;
     deskRefreshError = null;
@@ -970,10 +1027,11 @@ function handleSession(event, nextSession) {
   }
   if (userId === activeUserId && payload) return;
   activeUserId = userId;
+  clearQuestions();
   lastGoodDesk = null;
   lastDeskRefreshAt = null;
   deskRefreshError = null;
-  loadQuestions();
+  loadDesk();
 }
 
 el('cmo-auth-form')?.addEventListener('submit', async (event) => {
@@ -1006,7 +1064,7 @@ el('cmo-recovery-form')?.addEventListener('submit', async (event) => {
     return;
   }
   if (msg) msg.textContent = 'Password saved.';
-  await loadQuestions();
+  await loadDesk();
 });
 
 // WBR-553. Back only uses browser history when the previous page was on this
@@ -1033,6 +1091,7 @@ el('cmo-sign-out')?.addEventListener('click', async () => {
   session = null;
   activeUserId = null;
   payload = null;
+  clearQuestions();
   lastGoodDesk = null;
   lastDeskRefreshAt = null;
   deskRefreshError = null;
@@ -1042,7 +1101,11 @@ el('cmo-sign-out')?.addEventListener('click', async () => {
 });
 
 el('cmo-refresh')?.addEventListener('click', () => {
-  loadQuestions({ isRefresh: true });
+  loadDesk({ isRefresh: true });
+});
+
+el('cmo-load-questions')?.addEventListener('click', () => {
+  loadMomentumQuestions();
 });
 
 el('cmo-search')?.addEventListener('input', (event) => {
