@@ -6,9 +6,9 @@ Chromium uses the CDP Accessibility tree and an ARIA snapshot; WebKit uses its r
 
 ## VoiceOver
 
-Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:40.013Z by `scripts/sim/storysculpt-voiceover.mjs`; every network call was stubbed.
+Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-01T03:38:06.440Z by `scripts/sim/storysculpt-voiceover.mjs`; every network call was stubbed.
 
-**Stopped on delete:** page.focus: Timeout 30000ms exceeded. Everything below is what VoiceOver actually spoke before it stopped.
+**Stopped on delete:** VO-Space on the delete confirm did not delete: no Undo appeared Everything below is what VoiceOver actually spoke before it stopped.
 
 ### start
 
@@ -20,18 +20,13 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 
 > link My Studio
 > Change color theme button
+> Settings dialog pop up button
 > W walk.member@example.invalid menu pop up button
 > end of banner
 > You are currently on a main, inside of web content.
 > complementary
-> heading level 2 Chats collapsed button
-> Start a new StorySculpt chat button
-> YOUR SCRIPTS
-> 0  finished 0  filmed 0  posted
-> Finish a script and it counts here.
-> Month over month: 0 this month vs 0 last month.
-> Next:Pick a format to start a script. StorySculpt asks one question at a time.
-> Start a script button
+> heading level 2 Hide chats expanded button
+> Start a new script button
 > Filter chats tab group
 > All selected tab, 1 of 4
 > Active tab, 2 of 4
@@ -39,54 +34,28 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 > Archived tab, 4 of 4
 > end of Filter chats tab group
 > No chats here. Check Archived for chats you put away.
-> Step away whenever you like. Nothing is deleted when you stop: your chats and scripts stay in your account until you delete them.
-> Settings & story profile Format, theme, and standing facts StorySculpt remembers on every chat. button
+> Script totals collapsed summary
+> Chats and scripts stay saved until you delete them.
+> link Terms
 > end of complementary
 > STORYSCULPT · FIRST SCRIPT ORIENTATION
 > heading level 2 Start a script the way you talk.
 > Talk through rough thoughts in a conversational interview. StorySculpt asks one question at a time and shapes your answers into a video script that sounds like you.
-> Turn raw thoughts into video scripts that sound like you. region
-> FIRST SCRIPT ORIENTATION
-> heading level 3 Turn raw thoughts into video scripts that sound like you.
-> Getting on camera is hard when a blank page stares back at you, or when generic tools turn your thoughts into stiff corporate slogans. StorySculpt solves that. You talk through raw thoughts in a focused interview, and the system shapes your exact phrasing into a ready-to-film script.
-> heading level 4 1. Why the 5E interview keeps your voice 2 items
-> Generic tools guess what you mean and flatten your personality. StorySculpt asks 4 to 6 focused questions to draw out the core emotional direction of your video:
-> Entertainment, Enragement, Epiphany, Empathy, or Education.
-> It keeps your actual phrasing, natural cadence, and rough opinions so the finished script sounds like you talking to a friend.
-> heading level 4 2. What to expect: 5 to 10 minutes 2 items
-> An interview takes about 5 to 10 minutes across 4 to 6 conversational turns. No preparation or polished outline is required: unedited thoughts and honest rants give the framework the real detail it needs.
-> Pick a format below, answer each question in your own words, and pause whenever you want. Your work saves as you go.
-> heading level 4 3. What happens when your script is ready 2 items
-> Your finished script appears in the script panel with line-by-line editing, instant note refinement, and one-click export for your teleprompter.
-> When you record, mark the script filmed to track your momentum. Build a steady library of filmed videos, keep your story profile updated, and start your next script anytime.
-> How StorySculpt works in three steps group
-> STEP 1
-> Choose your format
-> Pick a format below and answer questions in your own words.
-> STEP 2
-> Review your script
-> Refine lines with a quick note, edit text inline, or export.
-> STEP 3
-> You are currently on a selectable text.
-> Get on camera, track your momentum, and repeat.
-> end of How StorySculpt works in three steps group
-> CHOOSE YOUR FORMAT TO BEGIN
-> Each format shapes your video for a specific audience reaction:
-> You can't change this later; start a new script for a different format.
-> end of Turn raw thoughts into video scripts that sound like you. region
-> Script format options region
+> How StorySculpt works 5 to 10 minutes, in your own words collapsed summary
+> Choose a format to begin. For a different format later, start a new script.
+> Script format options Choose a format to begin. For a different format later, start a new script. region
 > Controversial Take A sharp point of view that challenges accepted wisdom. button
 > Mini-Webinar A compact lesson with a story to teach one insight clearly. button
 > 5E Talking Head A raw thought with emotional momentum and personal honesty. button
+> UGC / Product Video A creator-led breakdown that highlights a product naturally. button
 
 **focus the 5E Talking Head format**
 
 > 5E Talking Head A raw thought with emotional momentum and personal honesty. button
-> You are currently on a button. To click this button, press Control-Option-Space.
 
 **VO-Space on 5E Talking Head: what is announced as the chat opens**
 
-> Your answer Write it the way you would say it. Rough is useful. text entry area main
+> Your answer Your answer… text entry area main
 > actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
 
 **after start**
@@ -107,17 +76,16 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 
 **VO-Space on Send: what is announced while the next question arrives**
 
-> StorySculpt: What is the specific story or proof that showed you this was true?
-> actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
+> StorySculpt: That takes in everyone and everything at once. One short video lands best when it turns on a single person or one concrete situation. Who is one specific person you are picturing, or what is one exact moment when this comes up?
 
 **after first answer**
 
-`{"status":"Screen updated to Step evidence because your earlier answer (“Most coaches pitch features before anyone a…”) shaped this question.","live":"StorySculpt: What is the specific story or proof that showed you this was true?","focus":"story-answer","finished":false}`
+`{"status":"Screen stayed on this step to ask one narrowing question because your answer covered several topics at once.","live":"StorySculpt: That takes in everyone and everything at once. One short video lands best when it turns on a single person or one concrete situation. Who is one specific person you are picturing, or what is one exact moment when this comes up?","focus":"story-answer","finished":false}`
 
 **VO-Right from the composer back into the latest message**
 
 > Send button
-> Screen updated to Step evidence because your earlier answer (“Most coaches pitch features before anyone a…”) shaped this question.
+> Screen stayed on this step to ask one narrowing question because your answer covered several topics at once.
 > end of main
 > You are currently on a main, inside of web content.  To exit this web area, press Control-Option-Shift-Up Arrow.
 > 
@@ -136,18 +104,18 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 
 **VO-Space on Send: what is announced while the script is written**
 
-> 1 1 script finished in the last 30 days, up from 0 the 30 days before. Month over month: 1 script this month, up from 0 last month.
-> Screen changed to your finished script because every interview step is complete. Strong work bringing this story together, your script is ready to film.
+> What to change in the script What should change? e.g. make it shorter, cut the repeated lesson, give it a warmer ending. text entry area
+> actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
 
 ### finish
 
 **after generation**
 
-`{"status":"Screen updated to Step evidence because your earlier answer (“Most coaches pitch features before anyone a…”) shaped this question.","live":"Interview finished. Your script is ready in the script panel. Refine it with a note, or start a new chat.","focus":"story-refine-note","finished":true}`
+`{"status":"Screen stayed on this step to ask one narrowing question because your answer covered several topics at once.","live":"Interview finished. Your script is ready in the script panel. Refine it with a note, or start a new chat.","focus":"story-refine-note","finished":true}`
 
 **focus the finished line**
 
-> Screen changed to your finished script because every interview step is complete. Strong work bringing this story together, your script is ready to film.
+> actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
 
 **VO-Right through the finished script**
 
@@ -164,17 +132,17 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 > Turn the script into bullet points button
 > Copy script button
 > Download script button
-> No objective stated for this script. Add who it is for and what they should do next in Settings & story profile if you want one shown here.
 > FINISHED
 > Script finished.
 > The words are ready. Record it on camera to move from draft to filmed.
 > Effort recorded from what you did: you answered 2 interview steps.
 > Mark filmed toggle button
 > Your finished script Your finished talking-head script will appear here... text entry area Here is your finished talking-head script.  Stop pitching features to people who have not agreed on the problem.  When you lead with the pain and the exact result, conversions follow.  Start with the outcome. Insertion on word: Here , between characters:   and
+> Saves as you type
 
 **focus the finished script text**
 
-> Your finished script Your finished talking-head script will appear here... text entry area Here is your finished talking-head script.  Stop pitching features to people who have not agreed on the problem.  When you lead with the pain and the exact result, conversions follow.  Start with the outcome. Insertion on word: Here , between characters:   and
+> You are currently on a selectable text.
 
 ### refine
 
@@ -190,6 +158,7 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 
 **VO-Space on refine: what is announced when version 2 lands**
 
+> Revising your script with that note.
 > Script revised.
 
 **after refine**
@@ -237,13 +206,16 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2026-11-12T04:24:
 > Delete project button
 > You are currently on a button. To click this button, press Control-Option-Space.
 
+**VoiceOver cursor on the delete confirm**
+
+> Delete project button
+
 **VO-Space on confirm: what is announced after deleting**
 
 > What to change in the script What should change? e.g. make it shorter, cut the repeated lesson, give it a warmer ending. text entry area main
 > actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
-> 0 Finish a script and it counts here. Month over month: 0 this month vs 0 last month.
 
-**STOPPED: page.focus: Timeout 30000ms exceeded.**
+**STOPPED: VO-Space on the delete confirm did not delete: no Undo appeared**
 
 <!-- voiceover:end -->
 
