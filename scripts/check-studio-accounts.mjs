@@ -19,7 +19,7 @@ assert.deepEqual(tabs, ['password-tab', 'magic-tab', 'signup-tab'], 'Sign in, Em
 for (const id of ['auth-name', 'auth-password-confirm', 'forgot-password', 'auth-back', 'profile-name-form', 'profile-access', 'profile-sign-out', 'settings-password-form']) {
   assert.match(indexHtml, new RegExp(`id="${id}"`), `${id} must exist`);
 }
-assert.match(studioJs, /auth\.signUp\(\{\s*email,\s*password,\s*options: \{ emailRedirectTo: window\.location\.origin \+ '\/', data: \{ name \} \}/, 'Sign-up sends the name as auth metadata');
+assert.match(studioJs, /auth\.signUp\(\{\s*email,\s*password,\s*options: \{ emailRedirectTo: emailReturnUrl\(\), data: \{ name \} \}/, 'Sign-up sends the name as auth metadata');
 assert.match(studioJs, /resetPasswordForEmail\(email, \{ redirectTo: window\.location\.origin \+ '\/\?reset=1' \}\)/, 'Reset link returns to Studio in recovery mode');
 assert.match(studioJs, /event === 'PASSWORD_RECOVERY'\) pendingPasswordRecovery = true/, 'Recovery event opens the password form');
 assert.match(studioJs, /!pendingPasswordRecovery && followStudioNext\(\)/, 'Recovery wins over return-to-page redirects');

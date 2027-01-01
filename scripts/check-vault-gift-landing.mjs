@@ -1,7 +1,7 @@
 // Solution Vault Device-Independent Gift Landing Verification Gate (WBR-445)
 //
 // Verifies:
-// 1. Plain sign-in emailRedirectTo is exactly origin + '/'
+// 1. Plain sign-in emailRedirectTo is origin + '/'; a waiting local page is added as ?next= (WBR-464)
 // 2. Fast path: localStorage studio_next_v1 takes precedence when present
 // 3. Device-independent path:
 //    - Retired by WBR-535: a signed-in member is never auto-sent to a new
@@ -20,7 +20,8 @@ console.log('--- Checking Solution Vault Device-Independent Gift Landing (WBR-44
 
 // 1. Redirect URL safety
 console.log('1. Verifying emailRedirectTo safety...');
-assert.match(studioJs, /options:\s*\{\s*emailRedirectTo:\s*window\.location\.origin\s*\+\s*'\/'/, 'plain sign-in emailRedirectTo is exactly origin + /');
+assert.match(studioJs, /return window\.location\.origin \+ '\/' \+ \(path \? '\?next=' \+ encodeURIComponent\(path\) : ''\);/, 'plain sign-in returns to origin + /; only a saved local page is added');
+assert.equal(studioJs.split('emailRedirectTo: ').length, studioJs.split('emailRedirectTo: emailReturnUrl()').length, 'every emailed link uses the one safe address builder');
 assert.ok(!studioJs.includes('emailRedirectTo: window.location.origin + next'), 'does not construct redirect from unverified params');
 console.log('PASS: emailRedirectTo verified.');
 

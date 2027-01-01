@@ -175,3 +175,34 @@ console.log('PASS: both Tools cards, legacy fallback, allowlisted claim redirect
   assert.equal(title('password', '/vault?claim=' + 'a'.repeat(24)), 'Welcome back.');
   console.log('PASS: free guide visitors start on the email link; every other sign-in reads as before.');
 }
+// WBR-464: the emailed link carries the page, so it still opens the book in a
+// browser that never saw the guide page. Only local paths ever travel.
+{
+  const studio = fs.readFileSync('js/studio.js', 'utf8');
+  const part = (re) => studio.match(re)[0];
+  const block = part(/const STUDIO_NEXT_KEY = [\s\S]*?\nfunction followStudioNext/).replace(/function followStudioNext$/, '');
+  const open = (href) => {
+    const url = new URL(href);
+    const store = {};
+    const window = { location: { href, search: url.search, hash: url.hash, origin: url.origin, pathname: url.pathname },
+      history: { replaceState(_s, _t, next) { window.cleaned = next; } } };
+    const ctx = { window, URL, URLSearchParams, Date, JSON, encodeURIComponent,
+      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } } };
+    return { ...vm.runInNewContext(block + ';rememberStudioNext();({ back: emailReturnUrl(), next: pendingStudioNext(), expired: EMAIL_LINK_EXPIRED })', ctx), cleaned: window.cleaned };
+  };
+  const home = 'https://studio.coloradomastermind.com/';
+  const claim = '/vault?claim=' + 'a'.repeat(24);
+  const sent = open(home + '?next=' + encodeURIComponent(claim));
+  assert.equal(sent.back, home + '?next=' + encodeURIComponent(claim));
+  const elsewhere = open(sent.back + '#access_token=fixture&type=magiclink');
+  assert.equal(elsewhere.next, claim, 'a browser with nothing saved still knows the book');
+  assert.equal(elsewhere.cleaned, '/#access_token=fixture&type=magiclink', 'the sign-in hash survives the address cleanup');
+  assert.equal(elsewhere.expired, false);
+  assert.equal(open(sent.back + '#error=access_denied&error_code=otp_expired&sb=').expired, true);
+  assert.equal(open(home).back, home);
+  for (const bad of ['https://example.com/', '//example.com/x', 'javascript:alert(1)']) {
+    assert.equal(open(home + '?next=' + encodeURIComponent(bad)).back, home);
+  }
+  assert.equal(studio.split('emailRedirectTo: emailReturnUrl()').length, 3);
+  console.log('PASS: the emailed link carries the book to any browser; an expired link says so; outside addresses never travel.');
+}

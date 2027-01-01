@@ -12,8 +12,9 @@ const certaintyHtml = readFileSync(join(root, 'api', '_hub', 'certainty.html'), 
 const studioJs = readFileSync(join(root, 'js', 'studio.js'), 'utf8');
 
 // --- (a) Solution Vault second-device / sign-in redirect safety (WBR-445) ---
-// Plain sign-in safely lands on / with origin, and sign-in is not broken by guessing unverified redirect URLs
-assert.match(studioJs, /emailRedirectTo:\s*window\.location\.origin\s*\+\s*'\/'/, 'plain sign-in goes to /');
+// Plain sign-in lands on /. A waiting page travels only as ?next= on our own
+// origin, which the live sign-in server was seen to accept on 2027-01-01 (WBR-464).
+assert.match(studioJs, /return window\.location\.origin \+ '\/' \+ \(path \? '\?next=' \+ encodeURIComponent\(path\) : ''\);/, 'plain sign-in goes to /');
 assert.ok(!studioJs.includes('emailRedirectTo: window.location.origin + next'), 'does not guess unverified query string redirect URL');
 
 // --- (b) Certainty Sessions page cluster in certainty.html (WBR-435) ---

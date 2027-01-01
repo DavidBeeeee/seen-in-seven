@@ -76,6 +76,17 @@ function pendingStudioNext() {
   return null;
 }
 
+// The emailed link carries the page too. Mail apps often open links in their own
+// browser, where nothing was saved, and the person would land on Studio home.
+function emailReturnUrl() {
+  const path = pendingStudioNext();
+  return window.location.origin + '/' + (path ? '?next=' + encodeURIComponent(path) : '');
+}
+
+// Supabase sends a used or expired email link back with the reason in the hash.
+// Read once at load, before the client clears it.
+const EMAIL_LINK_EXPIRED = /[#&]error_code=otp_expired(&|$)/.test(window.location.hash);
+
 function followStudioNext() {
   const path = pendingStudioNext();
   if (!path) return false;
@@ -397,7 +408,9 @@ async function hydrateStudio(session) {
     const claiming = isClaimPath(nextPath);
     if (claiming) setAuthMode('magic');
     openAuthModal();
-    setAuthMessage(claiming
+    setAuthMessage(claiming && EMAIL_LINK_EXPIRED
+      ? 'That link was already used or ran out. Enter your email and we will send you a new one.'
+      : claiming
       ? 'Already have a password? Tap Sign in above.'
       : nextPath.startsWith('/vault')
         ? 'Sign in with the email your book was sent to, and it opens right away.'
@@ -630,7 +643,7 @@ async function submitAuth(event) {
       const { data, error } = await studioSb.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin + '/', data: { name } }
+        options: { emailRedirectTo: emailReturnUrl(), data: { name } }
       });
       if (signupAlreadyExists(error, data)) {
         setAuthMode('password');
@@ -651,11 +664,11 @@ async function submitAuth(event) {
     } else {
       const { error } = await studioSb.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: window.location.origin + '/', shouldCreateUser: true }
+        options: { emailRedirectTo: emailReturnUrl(), shouldCreateUser: true }
       });
       if (error) throw error;
       setAuthMessage(isClaimPath(pendingStudioNext())
-        ? 'Your link is on its way to ' + email + '. Open it on this device within 30 minutes and your book opens.'
+        ? 'Your link is on its way to ' + email + '. Tap it and your book opens.'
         : 'Your sign-in link is on its way. Check your inbox.', 'success');
     }
   } catch (error) {
