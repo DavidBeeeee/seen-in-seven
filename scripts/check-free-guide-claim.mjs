@@ -206,3 +206,17 @@ console.log('PASS: both Tools cards, legacy fallback, allowlisted claim redirect
   assert.equal(studio.split('emailRedirectTo: emailReturnUrl()').length, 3);
   console.log('PASS: the emailed link carries the book to any browser; an expired link says so; outside addresses never travel.');
 }
+// WBR-464: sign-in email limits are shared by everyone. Say what happened and
+// how long to wait, and never tell a first-time visitor they tried too often.
+{
+  const studio = fs.readFileSync('js/studio.js', 'utf8');
+  const block = studio.match(/const mailLimit = [\s\S]*?We could not sign you in just now\. Please try again\.';/)[0];
+  const say = (message) => vm.runInNewContext(
+    '(() => { const raw = ' + JSON.stringify(message.toLowerCase()) + ';' + block + 'return message; })()', { authMode: 'magic' });
+  assert.match(say('email rate limit exceeded'), /about an hour/);
+  assert.match(say('For security purposes, you can only request this after 51 seconds.'), /We just sent an email/);
+  assert.match(say('Request rate limit reached'), /too many attempts/);
+  assert.match(say('Invalid login credentials'), /did not match/);
+  assert.match(say('something else'), /could not sign you in/);
+  console.log('PASS: a full email limit, a repeat request and too many attempts each say what really happened.');
+}

@@ -673,7 +673,15 @@ async function submitAuth(event) {
     }
   } catch (error) {
     const raw = (error && error.message ? error.message : '').toLowerCase();
-    const message = raw.includes('invalid login') || raw.includes('invalid credentials')
+    // The hourly email limit is shared by everyone, so a first-time visitor can
+    // meet it without doing anything wrong.
+    const mailLimit = raw.includes('email rate limit');
+    const justSent = raw.includes('only request this after');
+    const message = justSent
+      ? 'We just sent an email to that address. Check your inbox and spam folder, or wait a minute and ask again.'
+      : mailLimit
+      ? 'Our email sender has hit its limit for now. You did nothing wrong. Please try again in about an hour.'
+      : raw.includes('invalid login') || raw.includes('invalid credentials')
       ? 'That email and password did not match. Try again, or use Forgot your password.'
       : raw.includes('email not confirmed')
         ? 'Please confirm your email first. Open the link we sent when you created your account.'
