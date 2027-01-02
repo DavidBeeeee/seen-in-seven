@@ -13,6 +13,9 @@
     body[data-workerbee-surface="cmo"] .wb-header { grid-template-columns: minmax(0, 1fr) auto; }
     body[data-workerbee-surface="cmo"] .wb-brand { width: auto; min-width: 0; }
     body[data-workerbee-surface="cmo"] .wb-brand img { flex: none; }
+    /* WBR-464. The question list loads on click. */
+    .cmo-m300-load { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 14px; }
+    .cmo-m300-load p { margin: 0; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -54,7 +57,7 @@
       </form>
     </section>
 
-    <section id="cmo-loading" class="loading-card" hidden>Loading the Employee Dashboard and Momentum 300...</section>
+    <section id="cmo-loading" class="loading-card" hidden>Loading the Employee Dashboard...</section>
     <section id="cmo-error-card" class="error-card" hidden>
       <h1>Could not open the Employee Dashboard.</h1>
       <p id="cmo-error-message"></p>
@@ -122,6 +125,11 @@
 
       <section class="cmo-m300-section" id="cmo-m300" aria-labelledby="cmo-m300-heading">
         <h2 class="cmo-m300-heading" id="cmo-m300-heading">Momentum 300 questions and scores</h2>
+        <div class="cmo-m300-load">
+          <button class="quiet-button" id="cmo-load-questions" type="button" aria-controls="cmo-questions-body">Load Momentum 300 questions</button>
+          <p class="analytics-sub" id="cmo-questions-status" role="status" aria-live="polite">The questions load only when you ask for them. The desk above does not need them.</p>
+        </div>
+        <div id="cmo-questions-body" hidden>
         <p class="analytics-note" id="cmo-note"></p>
         <div class="period-tabs" id="cmo-apps" role="tablist" aria-label="App filter"></div>
         <div class="analytics-grid" id="cmo-cards"></div>
@@ -143,9 +151,10 @@
           <p class="analytics-sub" id="cmo-count"></p>
           <div id="cmo-rows"></div>
         </section>
+        </div>
       </section>
     </div>
   </main>
-  <script type="module" src="/js/cmo.js?v=employee-dashboard-4"></script>
+  <script type="module" src="/js/cmo.js?v=employee-dashboard-5"></script>
 </body>
 </html>

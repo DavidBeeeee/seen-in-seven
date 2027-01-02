@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cmoHandler, {
-  buildTeamDesk, deskItemOwner, filterEmployeeDesk, isCmoEmail, mergeCmoUpdates, parseAgentFilter, parseCmoEmails,
-  parseTeamDeskAgents, projectCmoQuestions, projectEmployeeDesk, teamAgentForEmail, TEAM_DESK_SEATS, validateCmoWrite,
+  buildTeamDesk, deskItemOwner, filterEmployeeDesk, isCmoEmail, mergeCmoUpdates, parseAgentFilter, parseCmoEmails, parseScope,
+  parseTeamDeskAgents, projectCmoDesk, projectCmoQuestions, projectEmployeeDesk, teamAgentForEmail, TEAM_DESK_SEATS, validateCmoWrite,
 } from '../api/_lib/cmo-questions.js';
 import workerbeeHandler from '../api/workerbee.js';
 
@@ -358,6 +358,9 @@ const TOKENS = {
 };
 
 const writeCalls = [];
+// WBR-464. Every database read the handler makes, in order.
+const readCalls = [];
+const deskOnlyArtifact = { generatedAt: '2026-11-16T12:00:00Z', cmoUpdates: sampleArtifact.cmoUpdates ?? [], employeeDesk: sampleArtifact.employeeDesk };
 let nextWriteReply = null;
 
 try {
@@ -375,7 +378,16 @@ try {
     if (url.endsWith('/rest/v1/rpc/workerbee_read')) {
       const body = JSON.parse(options.body || '{}');
       assert.equal(body.p_profile, 'cmo-questions');
+      readCalls.push('workerbee_read:cmo-questions');
       return { ok: true, status: 200, text: async () => JSON.stringify(sampleArtifact), json: async () => sampleArtifact };
+    }
+    if (url.endsWith('/rest/v1/rpc/workerbee_read_json')) {
+      const body = JSON.parse(options.body || '{}');
+      assert.deepEqual(body, { p_profile: 'cmo-desk-only', p_server_secret: process.env.WORKERBEE_STUDIO_SECRET });
+      readCalls.push('workerbee_read_json:cmo-desk-only');
+      // Private keys here prove the projection is an allowlist, not a pass-through.
+      const reply = { ...deskOnlyArtifact, journal: sampleArtifact.journal, clients: sampleArtifact.clients, tasks: sampleArtifact.tasks };
+      return { ok: true, status: 200, text: async () => JSON.stringify(reply), json: async () => reply };
     }
     if (url.endsWith('/rest/v1/rpc/cmo_desk_write')) {
       const body = JSON.parse(options.body || '{}');
@@ -488,6 +500,59 @@ try {
     assert.equal(bad.statusCode, 400);
   }
 
+  // WBR-464. ?scope=desk is the light read, everything else keeps the old one.
+  {
+    const get = async (handler, req) => {
+      readCalls.length = 0;
+      const res = mockRes();
+      await handler({ method: 'GET', headers: { authorization: 'Bearer cmo-token' }, ...req }, res);
+      return { res, reads: [...readCalls] };
+    };
+    const HEAVY = ['workerbee_read:cmo-questions'];
+    const LIGHT = ['workerbee_read_json:cmo-desk-only'];
+
+    const bare = await get(cmoHandler, { query: {} });
+    assert.deepEqual(bare.reads, HEAVY, 'bare GET keeps the full read');
+    assert.deepEqual(Object.keys(bare.res.body), ['generatedAt', 'updatedAt', 'cadence', 'scoredAgainst', 'lists', 'apps', 'employeeDesk', 'teamDesk', 'cmoEdits'], 'bare GET keeps the old payload shape');
+    for (const req of [{ query: { scope: 'all' } }, { query: { scope: ' ALL ' } }, { query: { scope: '' } }, { url: '/api/cmo-questions?scope=all' }]) {
+      const all = await get(cmoHandler, req);
+      assert.deepEqual(all.reads, HEAVY);
+      assert.deepEqual(all.res.body, bare.res.body, `scope=all equals bare GET: ${JSON.stringify(req)}`);
+    }
+
+    for (const [handler, req] of [
+      [cmoHandler, { query: { scope: 'desk' } }],
+      [cmoHandler, { url: '/api/cmo-questions?scope=desk' }],
+      [workerbeeHandler, { query: { channel: 'cmo-questions', scope: 'desk' } }],
+    ]) {
+      const desk = await get(handler, req);
+      assert.equal(desk.res.statusCode, 200);
+      assert.deepEqual(desk.reads, LIGHT, 'scope=desk never touches the question read');
+      assert.deepEqual(Object.keys(desk.res.body), ['scope', 'generatedAt', 'employeeDesk', 'teamDesk', 'cmoEdits'], 'desk payload is an allowlist');
+      for (const key of ['employeeDesk', 'teamDesk']) assert.deepEqual(desk.res.body[key], bare.res.body[key], `${key} is the same in both scopes`);
+      assert.equal(desk.res.body.cmoEdits.status, 'ready');
+      assert.doesNotMatch(JSON.stringify(desk.res.body), /private (journal|client|task)|Ward H5 Q31/, 'no private rows and no questions in the desk scope');
+    }
+    const seat = await get(cmoHandler, { query: { scope: 'desk', agent: 'muse' } });
+    assert.deepEqual(seat.res.body.employeeDesk.roster.map((e) => e.id), ['muse'], 'the agent filter works with the desk scope');
+    const admin = await get(cmoHandler, { query: { scope: 'desk' }, headers: { authorization: 'Bearer admin-token' } });
+    assert.equal(admin.res.body.teamDesk.viewer.isAdmin, true);
+
+    for (const scope of ['everything', 'desk,all', '../journal', 'full', 'cmo-desk-only']) {
+      const bad = await get(cmoHandler, { query: { scope } });
+      assert.equal(bad.res.statusCode, 400, `scope ${scope} is 400`);
+      assert.deepEqual(bad.reads, [], 'an invalid scope reads nothing');
+      assert.throws(() => parseScope(scope), /scope must be desk or all/);
+    }
+    for (const headers of [{}, { authorization: 'Bearer member-token' }, { authorization: 'Bearer forged-token' }]) {
+      const refused = await get(cmoHandler, { query: { scope: 'desk' }, headers });
+      assert.equal(refused.res.statusCode, 403);
+      assert.deepEqual(refused.reads, [], 'no read before authorization');
+    }
+    // A database with no published desk says so instead of failing.
+    assert.equal(projectCmoDesk({ employeeDesk: null, cmoUpdates: [] }).employeeDesk.status, 'unavailable');
+  }
+
   // WBR-516 POST matrix on /api/cmo-questions and the production rewrite path.
   {
     const post = (token, body, method = 'POST') => ({ method, headers: token ? { authorization: `Bearer ${token}` } : {}, body });
@@ -520,7 +585,9 @@ try {
 
     {
       const res = mockRes();
+      readCalls.length = 0;
       await cmoHandler(post('cmo-token', good), res);
+      assert.deepEqual(readCalls, ['workerbee_read_json:cmo-desk-only'], 'the ownership check uses the light read');
       assert.equal(res.statusCode, 200);
       assert.equal(res.body.ok, true);
       assert.equal(res.body.update.key, 'dec3-comm-promo');
@@ -565,6 +632,7 @@ try {
   // WBR-550 write authorization: an agent changes only its own seat.
   {
     const before = writeCalls.length;
+    readCalls.length = 0;
     for (const body of [
       { action: 'update_item', payload: { key: 'dec3-comm-promo', task: 'Duet edits Muse item' } },
       { action: 'add_receipt_note', payload: { key: 'business-cards-newcomer-fixes', note: 'Duet note on Muse item' } },
@@ -580,6 +648,7 @@ try {
       assert.equal(res.statusCode, 403, 'Muse cannot add to Duet desk');
     }
     assert.equal(writeCalls.length, before, 'no RPC write for a cross-agent change');
+    assert.deepEqual(readCalls, Array(2).fill('workerbee_read_json:cmo-desk-only'), 'ownership refusals use the light read too');
     {
       const res = mockRes();
       await cmoHandler({ method: 'POST', headers: { authorization: 'Bearer cto-token' }, body: { action: 'create_item', payload: { task: 'Duet own item' } } }, res);
@@ -643,7 +712,7 @@ for (const source of ['/cmo', '/cmo/', '/employee-dashboard', '/employee-dashboa
 assert.match(cmoHtml, /<title>Employee Dashboard<\/title>/);
 assert.doesNotMatch(cmoHtml, /CMO desk|AI Employee Desk/);
 assert.doesNotMatch(cmoJs, /CMO desk|on \/cmo by/);
-assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-4/);
+assert.match(cmoHtml, /\/js\/cmo\.js\?v=employee-dashboard-5/);
 // WBR-557 WBR-559. Accountability strip, handoff feed and card search are wired, read-only and escaped.
 for (const id of ['cmo-accountability', 'cmo-handoff-feed', 'cmo-desk-search']) {
   assert.match(cmoHtml, new RegExp(`id="${id}"`), `cmo.html missing #${id}`);
@@ -733,13 +802,59 @@ assert.match(editSql, /from public\.cmo_desk_updates u;/);
 for (const profile of ["if p_profile in ('notes', 'revisions', 'captures', 'tasks') then", "elsif p_profile = 'hub-scores' then", "elsif p_profile in ('full', 'updates', 'operations') then", "revoke all on function public.workerbee_read(text,text) from public;"]) {
   assert.ok(editMigration.includes(profile) && deskMigration.includes(profile), `workerbee_read profile carried: ${profile}`);
 }
+// WBR-464. Open and Refresh read the desk only; the questions wait for a click.
+{
+  assert.match(cmoHtml, /<button class="quiet-button" id="cmo-load-questions" type="button" aria-controls="cmo-questions-body">Load Momentum 300 questions<\/button>/);
+  assert.match(cmoHtml, /id="cmo-questions-status" role="status" aria-live="polite"/);
+  assert.match(cmoHtml, /<div id="cmo-questions-body" hidden>/);
+  assert.equal((cmoJs.match(/\/api\/cmo-questions\?scope=all/g) || []).length, 1);
+  assert.equal((cmoJs.match(/\/api\/cmo-questions\?scope=desk/g) || []).length, 1);
+
+  // Run the shipped loader against fake page parts.
+  const from = cmoJs.indexOf('const QUESTIONS_IDLE');
+  const source = cmoJs.slice(from, cmoJs.indexOf('async function loadDesk('));
+  assert.ok(from > 0 && source.includes('loadMomentumQuestions'));
+  const nodes = { 'cmo-questions-status': {}, 'cmo-questions-body': { hidden: true }, 'cmo-load-questions': { setAttribute(k, v) { this[k] = v; } } };
+  const calls = [];
+  let settle = null;
+  const page = new Function('el', 'fetch', 'formatStamp', `
+    let session = { access_token: 't' }, questions = null, questionsLoading = false, rendered = 0;
+    const renderQuestions = () => { rendered += 1; };
+    ${source}
+    return { load: loadMomentumQuestions, clear: clearQuestions, state: () => ({ questions, questionsLoading, rendered }), signOut: () => { session = null; clearQuestions(); } };
+  `)((id) => nodes[id], (url, options) => { calls.push([url, options]); return new Promise((resolve) => { settle = resolve; }); }, () => 'now');
+  const reply = (ok, body, status = ok ? 200 : 500) => settle({ ok, status, json: async () => body });
+  const button = nodes['cmo-load-questions'];
+  const text = () => nodes['cmo-questions-status'].textContent;
+
+  let pending = page.load();
+  await page.load();
+  assert.equal(calls.length, 1, 'a second press while loading sends nothing');
+  assert.equal(button.textContent, 'Loading questions...'); assert.equal(button['aria-busy'], 'true');
+  reply(false, { error: 'Could not load the Momentum 300 questions.' }); await pending;
+  assert.match(text(), /^Questions not loaded: Could not load the Momentum 300 questions\. Press the button to try again\.$/);
+  assert.equal(nodes['cmo-questions-body'].hidden, true); assert.equal(button.textContent, 'Load Momentum 300 questions');
+
+  pending = page.load(); reply(true, { apps: [{ key: 'ward' }] }); await pending;
+  assert.equal(page.state().rendered, 1); assert.equal(nodes['cmo-questions-body'].hidden, false);
+  assert.equal(button.textContent, 'Reload questions'); assert.equal(button['aria-busy'], 'false');
+  pending = page.load(); reply(false, {}, 503); await pending;
+  assert.match(text(), /HTTP 503\. The earlier list is still shown\.$/); assert.equal(nodes['cmo-questions-body'].hidden, false);
+
+  // An answer that lands after sign-out is dropped.
+  pending = page.load(); page.signOut(); reply(true, { apps: [{ key: 'late' }] }); await pending;
+  assert.equal(page.state().questions, null); assert.equal(page.state().questionsLoading, false);
+  assert.equal(nodes['cmo-questions-body'].hidden, true);
+  const sent = calls.length; await page.load(); assert.equal(calls.length, sent, 'no read while signed out');
+  assert.ok(calls.every(([url, options]) => url === '/api/cmo-questions?scope=all' && !options.method));
+}
 assert.match(cmoHtml, /id="cmo-save-status" role="status"/);
 assert.match(cmoHtml, /id="cmo-edit-note"/);
 assert.match(cmoJs, /method: 'POST'/);
 for (const action of ['update_item', 'create_item', 'add_receipt_note']) assert.match(cmoJs, new RegExp(`'${action}'`));
 for (const label of ["'Edit'", "'Add note'", "'Add item'", 'Saving...', 'Not saved: ', 'stored and reloaded']) assert.ok(cmoJs.includes(label), `cmo.js missing ${label}`);
 {
-  const questions = cmoJs.slice(cmoJs.indexOf('function renderQuestions()'), cmoJs.indexOf('function render()'));
+  const questions = cmoJs.slice(cmoJs.indexOf('function renderQuestions()'), cmoJs.indexOf('async function loadDesk('));
   assert.doesNotMatch(questions, /appendEditControls|postDeskChange|buildEditorForm|method: 'POST'|<input|createElement\('(input|textarea)'\)/, 'Momentum 300 stays read-only');
 }
 {
@@ -786,4 +901,4 @@ assert.ok(workerbeeApi.indexOf("channel === 'cmo-questions'") > -1 && workerbeeA
   assert.equal(res.statusCode, 403, 'anonymous caller on the CMO channel gets 403');
 }
 
-console.log('CMO questions route, /cmo Team Desk page, Muse/Duet/Agent #4 seats, agent filter and write authorization, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');
+console.log('CMO questions route, /cmo Team Desk page, Muse/Duet/Agent #4 seats, agent filter and write authorization, desk/all read scopes, click-to-load questions, desk edit writes (405/403/400/200), merge precedence, and 403 isolation checks passed.');

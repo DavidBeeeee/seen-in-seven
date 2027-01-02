@@ -103,6 +103,29 @@ const pageReader=text=>{
   for(const key of ['ward_artifact','ai_employee_desk']) assert(!client.includes(key),'js/workerbee.js reads '+key);
 }
 console.log('PASS slim v2 is one additive replace; the page client reads neither stripped blob');
+// WBR-464, 2027-01-01. Analytics history restored: the same one reader, and
+// every line the other three pages depend on still there word for word.
+const restoreSql=fs.readFileSync(new URL('supabase_migrations/2027-01-01-workerbee-analytics-restore.sql',root),'utf8');
+{
+  const code=restoreSql.replace(/--[^\n]*/g,'');
+  assert.doesNotMatch(code,/\b(drop|delete|truncate|insert|update|alter)\s/i,'restore is a replace only');
+  assert.doesNotMatch(restoreSql,/\bdrop\b/i,'zero DROP, comments included');
+  assert.equal((code.match(/CREATE OR REPLACE FUNCTION/g)||[]).length,1,'restore replaces one function');
+  assert.match(code,/FUNCTION public\.workerbee_page_updates\(p_page text\)\s+RETURNS json LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' SET work_mem TO '16MB'/);
+  assert.match(code,/REVOKE ALL ON FUNCTION public\.workerbee_page_updates\(text\) FROM public,anon,authenticated,service_role/);
+  assert(!restoreSql.includes('\u2014'));
+  const where=(text,from,to)=>{const a=text.indexOf(from),b=text.indexOf(to,a);assert(a>0&&b>a,from);return text.slice(a,b);};
+  for(const [from,to] of [["WHEN 'dashboard' THEN (","WHEN 'todo' THEN ("],["WHEN 'todo' THEN (","WHEN 'analytics' THEN"]]) {
+    assert.equal(where(restoreSql,from,to),where(v2sql,from,to),from+' row rules unchanged');
+  }
+  // Every line added to slim v2 is either guarded by the analytics page or only defines a name.
+  const old=new Set(v2sql.split('\n').map(x=>x.trim()));
+  for(const name of ['analytics_history','analytics_boundaries']) assert.match(code,new RegExp(name+" AS MATERIALIZED \\([\\s\\S]*?p_page='analytics'"),name+' is empty on other pages');
+  for(const line of code.split('\n').map(x=>x.trim()).filter(x=>/^(WHEN|OR) /.test(x)&&!old.has(x))) {
+    assert(/p_page='analytics'|p_page IN \('dashboard','todo','analytics'\)|^OR u\.id IN \(SELECT id FROM (analytics_history|analytics_boundaries|newest_runs)\)$/.test(line),'unguarded line: '+line);
+  }
+}
+console.log('PASS analytics restore is one additive replace with zero DROP; Dashboard and Todo row rules unchanged');
 if(!process.env.PGLITE_MODULE) {
   console.log('SKIP SQL execution: PGLITE_MODULE environment variable is not configured (set it to an installed PGlite ESM module). Static checks are not a database proof.');
   process.exit(0);
@@ -416,6 +439,55 @@ try {
   assert.equal(keptRuns.filter(r=>r.date>=day(14)).length,60,'fifteen days, four runs each');
   assert(by(now.dashboard,'work-order-history').every(x=>x.metadata.date>=day(14))); assert(by(now.dashboard,'work-order-history').some(x=>x.metadata.date===day(14)));
   assert(!now.dashboard.some(x=>x.title==='plan 1 replaced'));
+  // Analytics restore: the live table holds several copies of most orders and
+  // two active boundary rows, so the fixture does too.
+  await slim.query(`INSERT INTO workerbee_updates(kind,status,title,body,metadata,created_at,updated_at)
+    SELECT kind,CASE WHEN g=1 THEN 'deferred' ELSE status END,'stale copy of '||title,repeat('b',900),metadata||'{"order_status":"open","revisions_seen":2,"walkthrough_revision":1}',created_at-g*interval '1 minute',updated_at-g*interval '1 minute'
+    FROM workerbee_updates,generate_series(1,3) g WHERE metadata->>'source'='work-order-history'`);
+  for(const back of [89,90,91]) await add('outcome','deferred',`history ${back} never closed`,{source:'work-order-history',date:day(back),lane:'evening',work_order_id:`WO-${back}-open`,order_status:'open',walkthrough:'never closed '+back,done_when:'d'},{age:back});
+  const start=back=>({date:day(back),startedAt:day(back)+'T11:00:00.000Z'});
+  await slim.query(`UPDATE workerbee_updates SET metadata=$1::jsonb WHERE title='lane-boundaries'`,[JSON.stringify({source:'lane-boundaries',boundaries:[start(1),start(0)]})]);
+  // Newer row, older publish: the page would take the first one it is given.
+  await slim.query(`INSERT INTO workerbee_updates(kind,status,title,metadata,created_at,updated_at) VALUES ('diagnostic','active','stale boundaries',$1::jsonb,now()+interval '1 minute',now()-interval '49 days')`,[JSON.stringify({source:'lane-boundaries',boundaries:[start(50)]})]);
+  const v2out=await read(),v2rows=await count();
+  await slim.exec(restoreSql); await slim.exec(restoreSql); const restored=await read();
+  assert.deepEqual(await count(),v2rows,'no table row changed');
+  for(const p of ['dashboard','todo','momentum300']) assert.equal(restored[p],v2out[p],p+' is byte for byte slim v2');
+  const fresh=JSON.parse(restored.analytics),prior=JSON.parse(v2out.analytics);
+  console.log(`analytics   ${String(Buffer.byteLength(v2out.analytics)).padStart(8)} B  ${String(Buffer.byteLength(restored.analytics)).padStart(8)} B  with ${by(fresh,'work-order-history').length} orders restored`);
+  const freshById=new Map(fresh.map(x=>[x.id,x]));
+  for(const item of prior) {
+    const was=structuredClone(item); for(const key of ['ward_artifact','ai_employee_desk']) delete was.metadata[key];
+    assert.deepEqual(freshById.get(item.id),was,'analytics keeps '+item.title);
+  }
+  const extra=fresh.filter(x=>!prior.some(y=>y.id===x.id));
+  assert.deepEqual([...new Set(extra.map(x=>x.metadata.source))].sort(),['daily-report','lane-boundaries','work-order-history'],'only the three missing sources are added');
+
+  const history=by(fresh,'work-order-history');
+  assert.equal(new Set(history.map(x=>x.metadata.work_order_id)).size,history.length,'one row per order');
+  assert(history.every(x=>!x.title.startsWith('stale copy')),'the newest copy wins');
+  assert.equal(history.length,59*4+2,'every order of the last 90 days');
+  assert(history.some(x=>x.metadata.date===day(90))&&!history.some(x=>x.metadata.date===day(91)),'ninety days, inclusive');
+  assert(history.every(x=>x.body===''&&x.metadata.walkthrough&&!('revisions_seen' in x.metadata)&&!('walkthrough_revision' in x.metadata)));
+
+  const reader=new Function('state',cut('function dailyReportUpdates()','const LANE_NAMES')+cut('function runStatusFeed()','function selectLaneRun')
+    +cut('export function operatingBoundaries','export function operatingDayKey')+cut('export function orderHistoryItems','function renderOrders')+cut('function isAgedReview','function renderDashboardRunReview')
+    +'return {runStatusFeed,operatingBoundaries,orderHistoryItems,isAgedReview,isArchivedReview};');
+  const shown=reader({updates:fresh}),blank=reader({updates:prior});
+  assert.equal(blank.orderHistoryItems({updates:prior}).length,0,'the page had no past orders before');
+  assert.equal(blank.runStatusFeed().since,null,'the lane cards were hidden before');
+  const items=shown.orderHistoryItems({updates:fresh});
+  assert.equal(items.length,history.length); assert(items.every(x=>x.walkthrough&&x.date&&x.lane&&x.orderId));
+  assert.equal(items.find(x=>x.orderId==='WO-90-open').orderStatus,'open','an order that never closed still says so');
+  assert.deepEqual(shown.operatingBoundaries({updates:fresh}),[start(1),start(0)],'the freshest boundaries, not the newest row');
+  const feed=shown.runStatusFeed(),tally=list=>list.reduce((t,r)=>({...t,[r.status]:(t[r.status]||0)+1}),{});
+  assert.equal(feed.since,day(70)); assert.deepEqual(tally(feed.runs),tally(runs),'lane counts match the full run list');
+  const waitingRuns=list=>list.filter(r=>r.status==='handed-off').map(({runId,lane,orderId,commit,reviewLane,reviewQueue})=>({runId,lane,orderId,commit,reviewLane,reviewQueue}));
+  assert.deepEqual(waitingRuns(feed.runs),waitingRuns(runs),'every handed-off run keeps what the review list prints');
+  assert(feed.runs.filter(r=>r.status!=='handed-off').every(r=>Object.keys(r).length===1));
+  const report=by(fresh,'daily-report'); assert.equal(report.length,1); assert.deepEqual(Object.keys(report[0].metadata).sort(),['report_date','run_status','source']);
+  assert(Buffer.byteLength(JSON.stringify(report[0]))<Buffer.byteLength(JSON.stringify(runs))/2,'the run list is trimmed');
+
   // A newest report published without a run list must not blank the page.
   await slim.query(`UPDATE workerbee_updates SET metadata=metadata-'run_status' WHERE title='report 0'`);
   const fallback=page({updates:JSON.parse((await read()).dashboard)}).runStatusFeed(); assert(fallback.since&&fallback.runs.length,'falls back to the report that has one');
@@ -425,4 +497,5 @@ try {
   await slim.exec('SET ROLE anon');
   await assert.rejects(slim.query("SELECT workerbee_page_updates('dashboard')"),e=>e.code==='42501');
   console.log('PASS PGlite slim v2: twice applied, sizes, unchanged rows, identical page selectors, run list fallback, still internal only');
+  console.log('PASS PGlite analytics restore: twice applied; Dashboard, Todo and Momentum 300 byte identical; one row per order for 90 days; boundaries and lane counts back');
 } finally {await slim.close();}

@@ -74,6 +74,17 @@ export function parseAgentFilter(value) {
   return text;
 }
 
+// WBR-464. ?scope=desk reads only the employee desk (about 73 KB). Missing or
+// "all" keeps the old payload with every Momentum 300 question (about 860 KB).
+export const CMO_SCOPES = Object.freeze(['all', 'desk']);
+
+export function parseScope(value) {
+  if (value === undefined || value === null || value === '') return 'all';
+  const text = String(Array.isArray(value) ? value[0] : value).trim().toLowerCase();
+  if (!CMO_SCOPES.includes(text)) throw new Error('scope must be desk or all.');
+  return text;
+}
+
 function requestQuery(req) {
   if (req?.query && typeof req.query === 'object') return req.query;
   try {
@@ -538,10 +549,27 @@ export function projectCmoQuestions(artifact, { viewer = null, agentFilter = 'al
     lists,
     apps,
     ...projectTeamDeskFields(source, viewer, agentFilter),
-    cmoEdits: Array.isArray(source.cmoUpdates)
-      ? { status: 'ready', count: source.cmoUpdates.length, error: null }
-      : { status: 'unavailable', count: 0, error: 'Desk editing turns on once migration 2026-12-05-cmo-desk-edits.sql is applied.' },
+    cmoEdits: projectCmoEdits(source),
   };
+}
+
+// The desk half of the payload, field for field the same as in the full one.
+// It has no apps or lists keys, so a caller cannot mistake "not loaded" for
+// "no question sets published".
+export function projectCmoDesk(artifact, { viewer = null, agentFilter = 'all' } = {}) {
+  const source = artifact && typeof artifact === 'object' ? artifact : {};
+  return {
+    scope: 'desk',
+    generatedAt: source.generatedAt ?? null,
+    ...projectTeamDeskFields(source, viewer, agentFilter),
+    cmoEdits: projectCmoEdits(source),
+  };
+}
+
+function projectCmoEdits(source) {
+  return Array.isArray(source.cmoUpdates)
+    ? { status: 'ready', count: source.cmoUpdates.length, error: null }
+    : { status: 'unavailable', count: 0, error: 'Desk editing turns on once migration 2026-12-05-cmo-desk-edits.sql is applied.' };
 }
 
 function projectTeamDeskFields(source, viewer, agentFilter) {
@@ -552,19 +580,22 @@ function projectTeamDeskFields(source, viewer, agentFilter) {
   return fields;
 }
 
-async function readCmoQuestions(token, serverSecret) {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/workerbee_read`, {
+const readCmoQuestions = (token, serverSecret) => readCmoProfile('workerbee_read', 'cmo-questions', token, serverSecret);
+const readCmoDesk = (token, serverSecret) => readCmoProfile('workerbee_read_json', 'cmo-desk-only', token, serverSecret);
+
+async function readCmoProfile(rpc, profile, token, serverSecret) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${rpc}`, {
     method: 'POST',
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ p_profile: 'cmo-questions', p_server_secret: serverSecret }),
+    body: JSON.stringify({ p_profile: profile, p_server_secret: serverSecret }),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
-    throw new Error(`CMO question read failed (${response.status}): ${detail.slice(0, 240)}`);
+    throw new Error(`CMO ${profile} read failed (${response.status}): ${detail.slice(0, 240)}`);
   }
   const { data, bytes } = await readJsonWithBytes(response);
   if (bytes >= EGRESS_MIN_RECORDED_BYTES && token !== SUPABASE_ANON_KEY) {
@@ -573,7 +604,7 @@ async function readCmoQuestions(token, serverSecret) {
       anonKey: SUPABASE_ANON_KEY,
       userToken: token,
       route: 'cmo-questions-api',
-      reader: 'workerbee_read:cmo-questions',
+      reader: `${rpc}:${profile}`,
       bytes,
     });
   }
@@ -641,7 +672,7 @@ export default async function handler(req, res) {
             return json(res, 403, { error: 'Team Desk agents can only add items to their own desk.' });
           }
         } else {
-          const artifact = await readCmoQuestions(bearerToken(req), serverSecret);
+          const artifact = await readCmoDesk(bearerToken(req), serverSecret);
           const owner = deskItemOwner(artifact, write.payload.key);
           if (owner && owner !== agentId) {
             return json(res, 403, { error: 'Team Desk agents can only change their own desk items.' });
@@ -658,18 +689,25 @@ export default async function handler(req, res) {
   }
 
   let agentFilter;
+  let scope;
   try {
-    agentFilter = parseAgentFilter(requestQuery(req).agent);
+    const query = requestQuery(req);
+    agentFilter = parseAgentFilter(query.agent);
+    scope = parseScope(query.scope);
   } catch (error) {
     return json(res, 400, { error: error.message });
   }
 
   try {
+    if (scope === 'desk') {
+      const desk = await readCmoDesk(bearerToken(req), serverSecret);
+      return json(res, 200, projectCmoDesk(desk, { viewer, agentFilter }));
+    }
     const artifact = await readCmoQuestions(bearerToken(req), serverSecret);
     return json(res, 200, projectCmoQuestions(artifact, { viewer, agentFilter }));
   } catch (error) {
     console.error('CMO questions API error:', error);
-    return json(res, 500, { error: 'Could not load the Momentum 300 questions.' });
+    return json(res, 500, { error: scope === 'desk' ? 'Could not load the Employee Dashboard desk.' : 'Could not load the Momentum 300 questions.' });
   }
 }
 
