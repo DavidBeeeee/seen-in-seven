@@ -334,7 +334,7 @@ function renderProjectList() {
       const title = project.title || 'Untitled script';
       return '<div class="story-project-item is-deleted" data-pending-delete="' + storyEscape(project.id) + '">' +
         '<span class="story-deleted-text">Deleted.</span>' +
-        '<button class="story-undo-btn" type="button" data-action="undo-delete" data-project-id="' + storyEscape(project.id) + '" aria-label="' + storyEscape('Undo delete ' + title) + '">Undo</button>' +
+        '<button class="story-undo-btn" type="button" data-action="undo-delete" data-project-id="' + storyEscape(project.id) + '" aria-label="' + storyEscape('Undo delete ' + title + ' within ' + STORY_UNDO_SECONDS + ' seconds') + '">Undo</button>' +
       '</div>';
     }
     const isActive = activeStory && activeStory.id === project.id;
@@ -3947,6 +3947,8 @@ function queueStoryProjectDelete(projectId) {
   // The row with Undo lives in the chat list, which is folded away on a phone.
   if (isStoryPhone()) setStoryRailOpen(true);
   setStoryRailStatus('Deleted "' + (project.title || 'Untitled script') + '". You can undo this for ' + STORY_UNDO_SECONDS + ' seconds.');
+  // Moving focus cuts the status line off in VoiceOver (2027-01-01 pass), so the
+  // button's own name carries the time limit.
   const undo = storyUndoButton(projectId);
   if (undo) undo.focus({ preventScroll: true });
 }

@@ -743,11 +743,12 @@ async function lifecyclePass(browser) {
     const afterDelete = await page.evaluate(() => ({
       editorOpen: !document.getElementById('story-editor').hidden,
       focus: document.activeElement && document.activeElement.dataset.action,
+      undoName: document.activeElement && document.activeElement.getAttribute('aria-label'),
       announced: document.getElementById('story-rail-status').textContent,
       announcedOnScreen: document.getElementById('story-rail-status').getClientRects().length > 0
     }));
     check('Deleting the open chat closes it, announces it and puts focus on Undo',
-      !afterDelete.editorOpen && afterDelete.focus === 'undo-delete' && /^Deleted ".+You can undo this for 30 seconds\.$/.test(afterDelete.announced) && afterDelete.announcedOnScreen,
+      !afterDelete.editorOpen && afterDelete.focus === 'undo-delete' && /^Undo delete .+ within 30 seconds$/.test(afterDelete.undoName) && /^Deleted ".+You can undo this for 30 seconds\.$/.test(afterDelete.announced) && afterDelete.announcedOnScreen,
       JSON.stringify(afterDelete));
 
     // Click Undo

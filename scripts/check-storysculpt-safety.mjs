@@ -65,6 +65,11 @@ assert.ok(help.includes('storysculpt_member_context') && help.includes('storyscu
 assert.ok(html.includes('id="mem-delete-all-data"') && html.includes('id="help-delete-all-data"'), 'Both Settings and Help provide the Delete all StorySculpt data button');
 assert.ok(js.includes("action: 'delete-storysculpt-data', confirm: 'DELETE'"), 'Client invokes self-serve delete-storysculpt-data action');
 assert.ok(!/—/.test(help), 'No em dashes anywhere in Help');
+// The Undo limit is stated in three places; they must all match the timer (WBR-462).
+const undoSeconds = Number((js.match(/const STORY_UNDO_SECONDS = (\d+);/) || [])[1]);
+assert.ok(undoSeconds > 0, 'The Undo window has one named length');
+assert.ok(help.includes('you get a ' + undoSeconds + '-second undo window'), 'Help states the real Undo window');
+assert.ok(js.includes("'Undo delete ' + title + ' within ' + STORY_UNDO_SECONDS + ' seconds'"), "Undo's spoken name carries the time limit");
 
 console.log('4. Developer 41: fact, inference, and generated line land in three stored categories and are treated differently...');
 {
