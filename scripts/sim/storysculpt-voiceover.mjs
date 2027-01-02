@@ -80,6 +80,9 @@ function idleSeconds() {
   return m ? Math.floor(Number(m[1]) / 1e9) : 0;
 }
 
+// Quit VoiceOver at the end if this script turned it on, so it never keeps
+// talking on David's Mac after the pass (David, 2026-12-31).
+let startedVoiceOver = false;
 function preflight() {
   if (DRY) return;
   if (!existsSync('/private/var/db/Accessibility/.VoiceOverAppleScriptEnabled')) {
@@ -91,6 +94,7 @@ function preflight() {
   }
   if (spawnSync('pgrep', ['-x', 'VoiceOver']).status !== 0) {
     spawnSync('open', ['-a', 'VoiceOver']);
+    startedVoiceOver = true;
     spawnSync('sleep', ['3']);
   }
   vo('output "StorySculpt screen reader pass starting"');
@@ -351,10 +355,27 @@ async function run() {
     // cursor was still on the dialog text, not the button keyboard focus moved
     // to. Wait until VoiceOver itself is on the confirm before acting.
     await waitForVoCursor(/delete project/i, 'the delete confirm');
+    const pressedAt = Date.now();
     await activate('VO-Space on confirm: what is announced after deleting', 3200);
-    await page.waitForSelector('[data-action="undo-delete"]', { timeout: 8000 })
-      .catch(() => { throw new Error('VO-Space on the delete confirm did not delete: no Undo appeared'); });
-    await focus(page, '[data-action="undo-delete"]', 'focus Undo');
+    // 12-31: the press had worked. The page put the deleted chat back on screen,
+    // and listening (two osascript calls per sample) outlasted the 10 s Undo
+    // window, so the run said "no Undo" about a delete that had gone through.
+    // Say which of those happened instead of guessing.
+    const afterConfirm = await page.evaluate(() => ({
+      dialogClosed: document.getElementById('story-delete-dialog-backdrop').hidden,
+      undoOnScreen: Boolean(document.querySelector('[data-action="undo-delete"]')),
+      railStatus: document.getElementById('story-rail-status').textContent,
+      focus: document.activeElement && (document.activeElement.dataset.action || document.activeElement.id || document.activeElement.tagName)
+    }));
+    log('after confirm', [], { ...afterConfirm, savedProjects: world.projects.length, secondsSincePress: Math.round((Date.now() - pressedAt) / 1000) });
+    if (!afterConfirm.undoOnScreen) {
+      throw new Error(!afterConfirm.dialogClosed ? 'VO-Space did not press the delete confirm: the dialog is still open'
+        : world.projects.length === 0 ? 'The delete went through, and the Undo window closed before this script reached Undo'
+        : 'The dialog closed but no Undo row is on screen');
+    }
+    // The page moves focus to Undo itself. Only check VoiceOver followed.
+    activePage = page;
+    await waitForVoCursor(/undo delete/i, 'Undo');
     await activate('VO-Space on Undo: what is announced after undoing', 3000);
     log('after undo', [], { projects: world.projects.length });
     await context.close();
@@ -377,7 +398,8 @@ async function run() {
     transcript.push({ screen, step: 'STOPPED: ' + stoppedAt.error, heard: [] });
   } finally {
     await browser.close();
-    vo('output "StorySculpt screen reader pass finished"');
+    try { vo('output "StorySculpt screen reader pass finished"'); } catch {}
+    if (startedVoiceOver) { try { osa('tell application "VoiceOver" to quit'); } catch {} }
   }
   const record = { at: new Date().toISOString(), reader: 'VoiceOver (macOS ' + osVersion() + ')', browser: 'WebKit ' + browser.version(), refused, stoppedAt, transcript };
   if (DRY) { console.log(JSON.stringify(transcript.filter(e => !e.heard.length && Object.keys(e).length > 3), null, 1)); return; }

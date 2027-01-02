@@ -36,8 +36,11 @@ let mobileActiveTab = 'chat'; // 'chat' or 'script'
 let storyRailFilter = 'all'; // 'all' | 'active' | 'filmed' | 'archived'
 const storyArchivePending = new Set();
 const storyPendingDeletes = new Map();
+// Long enough to hear the message with a screen reader and still reach Undo.
+const STORY_UNDO_SECONDS = 30;
 let deleteDialogResolver = null;
 let deleteDialogOpener = null;
+let storyIgnoreClicksUntil = 0;
 // Select mode for deleting several chats at once (David, 2026-10-14).
 let storySelectMode = false;
 const storySelected = new Set();
@@ -3877,6 +3880,8 @@ for (const id of ['story-next-step-footer', 'story-next-step-help']) {
 // Leaving the page with a typed change still on the save timer: send it now.
 window.addEventListener('pagehide', () => {
   if (storySaveTimer && activeStory) { clearTimeout(storySaveTimer); storySaveTimer = null; saveActiveStory().catch(() => {}); }
+  // Leaving inside the Undo window still means delete.
+  [...storyPendingDeletes.keys()].forEach(projectId => finishStoryDelete(projectId));
 });
 
 // Accessible Delete Confirm Dialog & Undo Window (WBR-462)
@@ -3912,6 +3917,7 @@ function showDeleteConfirmDialog({ title, desc, confirmText, cancelText, danger 
 function closeDeleteConfirmDialog(confirmed) {
   const backdrop = storyEl('story-delete-dialog-backdrop');
   if (backdrop) backdrop.hidden = true;
+  if (confirmed) storyIgnoreClicksUntil = Date.now() + 500;
   const resolve = deleteDialogResolver;
   deleteDialogResolver = null;
   if (resolve) resolve(Boolean(confirmed));
@@ -3925,33 +3931,58 @@ function queueStoryProjectDelete(projectId) {
   const project = storyProjects.find(p => p.id === projectId);
   if (!project) return;
   const activeGone = activeStory && activeStory.id === projectId;
+  const timer = setTimeout(() => finishStoryDelete(projectId), STORY_UNDO_SECONDS * 1000);
+
+  // Mark it deleted before choosing what to show next. Picking first put the
+  // chat that was just deleted straight back on screen (WBR-462, 2027-01-01).
+  storyPendingDeletes.set(projectId, { timer, project });
   if (activeGone) {
     clearTimeout(storySaveTimer);
     storySaveTimer = null;
     activeStory = null;
     showNextUnarchivedStory();
-  }
-  const timer = setTimeout(async () => {
-    storyPendingDeletes.delete(projectId);
-    clearUnsavedStory(projectId);
-    storyProjects = storyProjects.filter(p => p.id !== projectId);
+  } else {
     renderProjectList();
-    try {
-      const { error } = await storyContext.sb.from('storysculpt_projects').delete().eq('id', projectId);
-      if (error) console.error('Failed to delete project on server', error);
-    } catch (err) {
-      console.error('Failed to delete project on server', err);
-    }
-  }, 10000);
-
-  storyPendingDeletes.set(projectId, { timer, project });
-  renderProjectList();
-
-  const saveStatus = storyEl('story-save-status');
-  if (saveStatus) {
-    saveStatus.textContent = 'Project deleted. Undo available for 10s.';
-    saveStatus.className = 'eee-message';
   }
+  // The row with Undo lives in the chat list, which is folded away on a phone.
+  if (isStoryPhone()) setStoryRailOpen(true);
+  setStoryRailStatus('Deleted "' + (project.title || 'Untitled script') + '". You can undo this for ' + STORY_UNDO_SECONDS + ' seconds.');
+  const undo = storyUndoButton(projectId);
+  if (undo) undo.focus({ preventScroll: true });
+}
+
+async function finishStoryDelete(projectId) {
+  const pending = storyPendingDeletes.get(projectId);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  const undo = storyUndoButton(projectId);
+  const undoHadFocus = Boolean(undo && document.activeElement === undo);
+  storyPendingDeletes.delete(projectId);
+  clearUnsavedStory(projectId);
+  storyProjects = storyProjects.filter(p => p.id !== projectId);
+  renderProjectList();
+  if (!storyPendingDeletes.size) setStoryRailStatus('');
+  if (undoHadFocus) storyEl('new-project-button').focus({ preventScroll: true });
+  try {
+    const { error } = await storyContext.sb.from('storysculpt_projects').delete().eq('id', projectId);
+    if (error) console.error('Failed to delete project on server', error);
+  } catch (err) {
+    console.error('Failed to delete project on server', err);
+  }
+}
+
+function storyUndoButton(projectId) {
+  return [...storyEl('story-project-list').querySelectorAll('[data-action="undo-delete"]')]
+    .find(button => button.dataset.projectId === projectId) || null;
+}
+
+// The chat list's own live region. The script panel's save line is hidden once
+// a deleted chat closes, so a delete was never announced from there.
+function setStoryRailStatus(text) {
+  const status = storyEl('story-rail-status');
+  if (!status) return;
+  status.textContent = text;
+  status.className = 'eee-message';
 }
 
 function undoStoryDelete(projectId) {
@@ -3963,12 +3994,11 @@ function undoStoryDelete(projectId) {
     showProject(pending.project);
   } else {
     renderProjectList();
+    const restored = [...storyEl('story-project-list').querySelectorAll('.story-project-select')]
+      .find(button => button.dataset.projectId === projectId);
+    if (restored) restored.focus({ preventScroll: true });
   }
-  const saveStatus = storyEl('story-save-status');
-  if (saveStatus) {
-    saveStatus.textContent = 'Restored "' + (pending.project.title || 'Untitled script') + '".';
-    saveStatus.className = 'eee-message success';
-  }
+  setStoryRailStatus('Restored "' + (pending.project.title || 'Untitled script') + '".');
 }
 
 const deleteBackdrop = storyEl('story-delete-dialog-backdrop');
@@ -3984,6 +4014,11 @@ if (deleteBackdrop && typeof deleteBackdrop.addEventListener === 'function') {
 }
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  // The second half of a double press on Delete would land on whatever the
+  // dialog was covering: a format card (starting a new chat) or Undo itself.
+  document.addEventListener('click', e => {
+    if (Date.now() < storyIgnoreClicksUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   document.addEventListener('keydown', e => {
     const backdrop = storyEl('story-delete-dialog-backdrop');
     if (!backdrop || backdrop.hidden) return;
