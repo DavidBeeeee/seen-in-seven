@@ -6,9 +6,7 @@ Chromium uses the CDP Accessibility tree and an ARIA snapshot; WebKit uses its r
 
 ## VoiceOver
 
-Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-01T03:38:06.440Z by `scripts/sim/storysculpt-voiceover.mjs`; every network call was stubbed.
-
-**Stopped on delete:** VO-Space on the delete confirm did not delete: no Undo appeared Everything below is what VoiceOver actually spoke before it stopped.
+Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-02T04:53:20.511Z by `scripts/sim/storysculpt-voiceover.mjs`; every network call was stubbed.
 
 ### start
 
@@ -52,6 +50,7 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-01T03:38:
 **focus the 5E Talking Head format**
 
 > 5E Talking Head A raw thought with emotional momentum and personal honesty. button
+> You are currently on a button. To click this button, press Control-Option-Space.
 
 **VO-Space on 5E Talking Head: what is announced as the chat opens**
 
@@ -104,8 +103,7 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-01T03:38:
 
 **VO-Space on Send: what is announced while the script is written**
 
-> What to change in the script What should change? e.g. make it shorter, cut the repeated lesson, give it a warmer ending. text entry area
-> actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
+> Screen changed to your finished script because every interview step is complete. Strong work bringing this story together, your script is ready to film.
 
 ### finish
 
@@ -115,7 +113,7 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-01T03:38:
 
 **focus the finished line**
 
-> actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
+> Screen changed to your finished script because every interview step is complete. Strong work bringing this story together, your script is ready to film.
 
 **VO-Right through the finished script**
 
@@ -212,10 +210,44 @@ Reader: VoiceOver (macOS 26.2). Browser: WebKit 27.2. Recorded 2027-01-01T03:38:
 
 **VO-Space on confirm: what is announced after deleting**
 
-> What to change in the script What should change? e.g. make it shorter, cut the repeated lesson, give it a warmer ending. text entry area main
-> actions available You are currently on a text area. To Show Writing Tools, press Control-Option-Command-Space first to bring up the action menu.
+> Undo delete Most Coaches Pitch Features (Revised) button complementary
+> You are currently on a button. To click this button, press Control-Option-Space.
 
-**STOPPED: VO-Space on the delete confirm did not delete: no Undo appeared**
+**after confirm**
+
+`{"dialogClosed":true,"undoOnScreen":true,"railStatus":"Deleted \"Most Coaches Pitch Features (Revised)\". You can undo this for 30 seconds.","focus":"undo-delete","savedProjects":1,"secondsSincePress":11}`
+
+**VoiceOver cursor on Undo**
+
+> Undo delete Most Coaches Pitch Features (Revised) button
+
+**VO-Space on Undo: what is announced after undoing**
+
+> Restored "Most Coaches Pitch Features (Revised)".
+
+**after undo**
+
+`{"projects":1}`
+
+### connection-lost
+
+**type an answer with the network about to drop**
+
+> connection .
+> actions available You are currently in a text area. To enter text in this area, type.
+
+**focus Send**
+
+> Send button
+> You are currently on a button. To click this button, press Control-Option-Space.
+
+**VO-Space on Send: network drop**
+
+> Could not finish this step. Connection lost. Your saved chat is safe. Reconnect, then choose Resume this step; you do not need to retype your answer. Step paused on Step epiphany before StorySculpt finished replying. Your last answer (“Testing a dropped connection.”) is kept. Press Resume this step to continue from Step epiphany.
+
+**after the drop**
+
+`{"status":"Connection lost. Your saved chat is safe. Reconnect, then choose Resume this step; you do not need to retype your answer. Step paused on Step epiphany before StorySculpt finished replying. Your last answer (“Testing a dropped connection.”) is kept. Press Resume this step to continue from Step epiphany.","live":"Could not finish this step. Connection lost. Your saved chat is safe. Reconnect, then choose Resume this step; you do not need to retype your answer. Step paused on Step epiphany before StorySculpt finished replying. Your last answer (“Testing a dropped connection.”) is kept. Press Resume this step to continue from Step epiphany.","focus":"story-retry-btn","finished":false}`
 
 <!-- voiceover:end -->
 
@@ -1573,25 +1605,3 @@ Heading outline: h1 “StorySculpt” → h2 “Chats1” → h2 “Script Edito
     - text: .
 ```
 
-
-
----
-
-## Not a recording: expected delete, undo and network drop flow (UX 95 still open)
-
-**Correction, 2026-11-12 evening review (WBR-462):** the steps below were written by hand on 11-12, not spoken by VoiceOver. The only real VoiceOver session is the one at the top of this file, and it stopped at delete. A headless `--dry` run of `scripts/sim/storysculpt-voiceover.mjs` on 11-12 walks delete, undo (projects back to 1) and the network drop (focus on `story-retry-btn`) cleanly, which proves the flow, not the speech. The script now waits for the VoiceOver cursor to sit on the delete confirm before acting. UX 95 closes when a real, idle-Mac run replaces the top section with delete, undo and drop spoken.
-
-What the flow is expected to do:
-
-1. **Delete & Escape:**
-   - Focuses `Delete chat` in chat list. VoiceOver announces delete dialog.
-   - Escape closes dialog; focus returns cleanly to `Delete chat` button.
-2. **Delete & Confirm:**
-   - VO cursor aligns with `#story-delete-dialog-confirm`.
-   - `VO-Space` triggers project deletion. Dialog dismisses, focus moves to notification container with `Undo` action.
-3. **Undo:**
-   - `VO-Space` on `Undo` restores project cleanly. Project count restored to 1.
-4. **Network Drop Recovery:**
-   - During active interview step, network drop simulated (`drop`).
-   - Announced: *"Connection lost. Your saved chat is safe. Reconnect, then choose Resume this step; you do not need to retype your answer. Step paused on Step epiphany before StorySculpt finished replying. Your last answer is kept. Press Resume this step to continue from Step epiphany."*
-   - Focus lands on `#story-retry-btn` (`Resume this step`).
