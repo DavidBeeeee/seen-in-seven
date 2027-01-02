@@ -1430,13 +1430,13 @@ html.studio-light .story-feedback-badge {
 }
 
 /* Sidebar references stay quiet; writing keeps the visual priority. */
-#eee-app #story-inactivity-line { font-size: .6875rem; line-height: 1.45; margin: 12px 2px; }
+#eee-app #story-inactivity-line { font-size: .75rem; line-height: 1.45; margin: 12px 2px; }
 #eee-app .story-projects .story-progress { padding: 8px; gap: 4px 8px; }
-#eee-app .story-projects .story-progress-head { font-size: .625rem; margin: 0; }
+#eee-app .story-projects .story-progress-head { font-size: .75rem; margin: 0; }
 #eee-app .story-projects .story-progress-stats { gap: 8px; }
-#eee-app .story-projects .story-progress-stat { font-size: .6875rem; }
+#eee-app .story-projects .story-progress-stat { font-size: .75rem; }
 #eee-app .story-projects .story-progress-stat strong { font-size: .75rem; }
-#eee-app .story-projects .story-progress p { font-size: .6875rem; line-height: 1.4; margin: 0; }
+#eee-app .story-projects .story-progress p { font-size: .75rem; line-height: 1.4; margin: 0; }
 
 /* One scrollable settings body, with a fixed heading and Save button. */
 .story-memory-panel { left: auto; width: min(560px, 100vw); height: 100dvh; box-sizing: border-box; overflow: hidden; }
@@ -1499,7 +1499,7 @@ html.studio-light .story-feedback-badge {
 .story-new-script svg { width: 16px; height: 16px; }
 .story-library-totals { flex-shrink: 0; margin-top: 12px; font-size: 11px; color: var(--studio-muted); }
 .story-library-totals > summary { cursor: pointer; padding: 4px 0; }
-#eee-app #story-inactivity-line { display: block; margin: 6px 0 0; padding: 0; border: 0; background: none; font-size: .625rem; line-height: 1.4; flex-shrink: 0; }
+#eee-app #story-inactivity-line { display: block; margin: 6px 0 0; padding: 0; border: 0; background: none; font-size: .75rem; line-height: 1.4; flex-shrink: 0; }
 .story-projects .eee-rail-list { scrollbar-width: auto; scrollbar-color: var(--studio-teal) var(--studio-bg); scrollbar-gutter: stable; padding-right: 4px; }
 .story-projects .eee-rail-list::-webkit-scrollbar { width: 10px; }
 .story-projects .eee-rail-list::-webkit-scrollbar-track { background: var(--studio-bg); border-radius: 6px; }
@@ -1542,6 +1542,31 @@ html.studio-light .story-feedback-badge {
   .story-composer textarea { min-height: 48px; max-height: min(180px, calc(var(--story-vvh, 100dvh) * .4)); }
   .story-composer.is-choice-step:not(.is-custom-answer-open) { display: none; }
   body.story-typing .story-composer textarea { max-height: calc(var(--story-vvh, 100dvh) * .4); }
-  #eee-app .story-composer-status { font-size: .6875rem; line-height: 1.4; padding: 4px 12px 8px; }
+  #eee-app .story-composer-status { font-size: .75rem; line-height: 1.4; padding: 4px 12px 8px; }
   .story-scroll { overscroll-behavior: contain; overflow-anchor: none; }
+}
+
+/* Small phones and high zoom (WBR-462, 2027-01-02). At 320px the StorySculpt
+   name ran under the My Studio button, and the revise note was squeezed to
+   138px beside two buttons, cutting off its own placeholder. */
+@media (max-width: 480px) {
+  .eee-header .studio-brand { flex: 1 1 auto; min-width: 0; gap: 8px; }
+  .eee-header .studio-brand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eee-header .header-actions { flex: 0 0 auto; }
+  .eee-header .header-actions .secondary-button { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+  .story-refine-inner { flex-wrap: wrap; justify-content: flex-end; }
+  .story-refine-inner > .voice-input-wrap { flex: 1 1 100%; }
+}
+@media (max-width: 340px) {
+  .eee-header .studio-brand > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+/* A 375px phone zoomed to 200 percent: the Chats toggle keeps its own row. */
+@media (max-width: 260px) {
+  .story-projects .story-rail-head { flex-wrap: wrap; }
+  .story-projects .story-rail-head h2 { overflow: visible; }
+  .story-refine-inner textarea { min-height: 124px; }
+  .eee-header { padding: 0 8px; }
+  .eee-header .header-actions { gap: 4px; }
+  /* The SS mark beside it opens the same page. */
+  .eee-header .header-actions .secondary-button { display: none; }
 }

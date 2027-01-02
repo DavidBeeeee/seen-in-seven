@@ -373,6 +373,24 @@ async function layoutFaults(page) {
         faults.push({ kind: 'clipped-text', detail: (n.id ? '#' + n.id : n.tagName.toLowerCase() + '.' + [...n.classList].join('.')) + ' "' + n.textContent.trim().slice(0, 40) + '"' });
       }
     }
+    // The app name is text inside a link, so measure the words, not the link box.
+    const name = document.querySelector('.eee-header .studio-brand-title');
+    if (name && name.getBoundingClientRect().width > 1) {
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      const clip = name.parentElement.getBoundingClientRect();
+      const words = range.getBoundingClientRect();
+      const right = getComputedStyle(name.parentElement).overflowX === 'visible' ? words.right : Math.min(words.right, clip.right);
+      const hit = clip.width > 1 && [...document.querySelectorAll('.eee-header .header-actions > *')].find(n => {
+        const r = n.getBoundingClientRect();
+        return r.width && r.left < right - 1 && r.right > words.left;
+      });
+      if (hit) faults.push({ kind: 'header-collision', detail: 'the app name runs into ' + (hit.id ? '#' + hit.id : hit.className) });
+    }
+    const note = document.getElementById('story-refine-note');
+    if (note && note.getBoundingClientRect().width && !note.value && note.scrollHeight > note.clientHeight + 2) {
+      faults.push({ kind: 'clipped-placeholder', detail: '#story-refine-note is ' + note.clientWidth + 'px wide and cuts off its own hint' });
+    }
     const rootPx = parseFloat(getComputedStyle(doc).fontSize);
     const pinned = [...document.querySelectorAll('#eee-app p, #eee-app li, #eee-gate-copy, .story-first-run-lead')].filter(n => n.getBoundingClientRect().width && parseFloat(getComputedStyle(n).fontSize) < rootPx * 0.72);
     if (rootPx > 16 && pinned.length) {
@@ -445,6 +463,19 @@ async function renderMatrix(browser) {
             const r = el.getBoundingClientRect();
             return r.width > 1 && r.height > 1;
           };
+          // Only the part a member can see: a control scrolled out of its own
+          // scroll area still has a rectangle, and it covers nothing.
+          const shown = el => {
+            const r = el.getBoundingClientRect();
+            let box = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+            for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+              const cs = getComputedStyle(p);
+              if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+              const c = p.getBoundingClientRect();
+              box = { left: Math.max(box.left, c.left), right: Math.min(box.right, c.right), top: Math.max(box.top, c.top), bottom: Math.min(box.bottom, c.bottom) };
+            }
+            return box.right > box.left && box.bottom > box.top ? box : null;
+          };
           const controls = [...document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea')].filter(vis);
           const out = [];
           for (let i = 0; i < controls.length; i++) {
@@ -455,7 +486,8 @@ async function renderMatrix(browser) {
               const bModal = b.closest('.story-memory-panel, .story-dialog-backdrop');
               if (Boolean(aModal) !== Boolean(bModal)) continue;
               if (a.classList.contains('voice-btn') || b.classList.contains('voice-btn')) continue;
-              const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+              const ra = shown(a), rb = shown(b);
+              if (!ra || !rb) continue;
               const xo = Math.max(0, Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left));
               const yo = Math.max(0, Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top));
               if (xo > 2 && yo > 2) out.push({ kind: 'overlap-400', detail: (a.id || a.tagName) + ' overlaps ' + (b.id || b.tagName) });
@@ -552,12 +584,20 @@ async function keyboardWalk(browser) {
     const sendBtn2 = await tabUntil(page, f => f.id === 'story-send', 10, log);
     if (sendBtn2) {
       await page.keyboard.press('Enter');
+      // Wait for the finished script itself. A fixed pause raced a busy machine.
+      await page.waitForSelector('#story-output:not([hidden])', { state: 'attached', timeout: 15000 }).catch(() => null);
       await page.waitForTimeout(800);
     }
 
     // 6. Member reaches finished script refine box (check if focused or Tab)
     fNow = await focusInfo(page);
     log.push(fNow);
+    // On a phone the finished script opens on the Script tab. The revise note
+    // is on Chat, so a keyboard member goes back to Chat first.
+    if (await page.locator('#story-pane-chat').evaluate(n => n.classList.contains('mobile-hidden') && getComputedStyle(n).display === 'none')) {
+      const chatTab = await tabUntil(page, f => f.id === 'tab-btn-chat', 40, log);
+      if (chatTab) { await page.keyboard.press('Enter'); await page.waitForTimeout(200); }
+    }
     let refineNote = fNow.id === 'story-refine-note' ? fNow : await tabUntil(page, f => f.id === 'story-refine-note', 25, log);
     if (!refineNote) {
       finding('keyboard', 'finished', where, 'UX 74', 'could not reach refine note field (#story-refine-note) by ' + navigationKey);
@@ -590,6 +630,23 @@ async function keyboardWalk(browser) {
     keyboardResults.push({ browser: browserName || 'chromium', navigationKey, theme, width, pass: passed, stops: log.length, invisibleFocusStops: invisible.length, focusOrder, shot: after });
     await context.close();
     check('keyboard-only walk ' + where, passed, log.length + ' stops via ' + navigationKey + ', ' + invisible.length + ' without visible focus');
+  }
+
+  // Tab must leave the script field on a phone, at any speed and both ways.
+  {
+    const { context, page } = await open(browser, 'finished', { width: 375 });
+    await page.locator('#tab-btn-script').click();
+    const stuck = [];
+    for (const key of [navigationKey, 'Shift+' + navigationKey]) for (const pause of [0, 60, 130, 300]) {
+      await page.locator('#story-output-copy').focus();
+      await page.waitForTimeout(200);
+      await page.keyboard.press(key);
+      await page.waitForTimeout(pause);
+      const f = await focusInfo(page);
+      if (f.tag === 'body' || f.id === 'story-output-copy') stuck.push(key + ' after ' + pause + 'ms: ' + (f.id || f.label));
+    }
+    check('Tab and Shift+Tab leave the finished script field at 375px', stuck.length === 0, stuck.length ? stuck.join('; ') : '8 of 8 landed on another control');
+    await context.close();
   }
 
   // Escape closes Help dialog and returns focus
@@ -817,6 +874,8 @@ async function lifecyclePass(browser) {
   // Progress across projects in the rail (WBR-462: Stranger 56; UX 41, 44)
   {
     const { context, page } = await open(browser, 'finished', { width: 1280 });
+    // The totals fold away under Script totals, so open them as a member would.
+    await page.locator('.story-library-totals > summary').click();
     const progressEl = page.locator('#story-progress .story-progress');
     const hasProgress = await progressEl.isVisible();
     const finishedCount = await progressEl.getAttribute('data-finished');
@@ -1189,6 +1248,8 @@ async function lifecyclePass(browser) {
   // 3. Settings show format, theme, and story profile together in one place.
   {
     const { context, page } = await open(browser, 'interview', { width: 1280 });
+    // The saved facts live in Settings, opened from the notes button on the chat.
+    await page.locator('#story-notes-toggle').click();
     const previewVisible = await page.locator('#story-memory-preview [data-memory-preview="true"]').isVisible();
     const previewItemsBefore = await page.locator('#story-memory-preview [data-mem-item]').count();
     await page.locator('#story-memory-preview [data-action="toggle-chat-memory-fact"][data-mem-key="facts"]').click();
@@ -1237,7 +1298,8 @@ async function lifecyclePass(browser) {
       JSON.stringify(hygieneState));
 
     // Verify Settings show format, theme, and story profile together in one place
-    await page.click('#story-open-memory');
+    // Settings is already open from the notes button above.
+    if (await page.locator('#story-memory').isHidden()) await page.click('#story-open-memory');
     await page.waitForSelector('#story-memory:not([hidden])');
     const settingsBefore = await page.evaluate(() => ({
       formatText: document.getElementById('settings-format-value')?.textContent || '',
@@ -1552,8 +1614,12 @@ async function lifecyclePass(browser) {
     await page.waitForSelector('#story-start:not([hidden])', { timeout: 5000 });
     await page.click('.story-mode[data-mode="rant"]');
     await page.waitForSelector('#story-editor:not([hidden])', { timeout: 5000 });
-    await page.fill('#story-objective-audience', 'Bootstrapped founders who hate pitching');
-    await page.fill('#story-objective-action', 'Book a 20-minute strategy call');
+    // The two questions moved from the chat into Settings.
+    await page.click('#story-open-memory');
+    await page.waitForSelector('#story-memory:not([hidden])', { timeout: 5000 });
+    await page.fill('#mem-objective-audience', 'Bootstrapped founders who hate pitching');
+    await page.fill('#mem-objective-action', 'Book a 20-minute strategy call');
+    await page.click('#story-memory-close');
     world.mode.forceFinal = true;
     await page.fill('#story-answer', 'When you name the exact bottleneck first, the right clients lean in.');
     await page.click('#story-send');

@@ -3662,6 +3662,12 @@ if (typeof document.addEventListener === 'function') {
   document.addEventListener('focusin', event => {
     if (event.target && event.target.matches && event.target.matches(STORY_TYPING_FIELDS)) setStoryTyping(true);
   });
+  // Typing mode hides the bars around the field, so Tab had nowhere to go: focus
+  // fell off the page and came back to the same field, over and over. Put the
+  // bars back before the browser looks for the next stop (WBR-462, UX 74).
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Tab' && document.body) document.body.classList.remove('story-typing');
+  }, true);
   document.addEventListener('focusout', () => {
     // Wait for focus to land: moving between two fields keeps typing mode.
     setTimeout(() => {

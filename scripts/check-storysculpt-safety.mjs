@@ -351,4 +351,8 @@ console.log('6. End-to-end handler verification (storage categories, high-risk p
   }
 }
 
+// Typing mode hides the bars around a phone field. Tab has to bring them back
+// first, or focus falls off the page and returns to the same field (UX 74).
+assert.match(js, /addEventListener\('keydown', event => \{\s*if \(event\.key === 'Tab'[^\n]*classList\.remove\('story-typing'\);\s*\}, true\)/, 'Tab leaves typing mode before focus moves');
+
 console.log('StorySculpt safety, storage-category, and self-serve deletion checks passed.');
