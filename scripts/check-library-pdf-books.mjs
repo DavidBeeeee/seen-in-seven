@@ -70,5 +70,7 @@ for (const slug of guides) {
 }
 // GOATED is a paid offer, so this box never offers to do the reader's credit work for them.
 assert.ok(!/credit task|money task/i.test(html), 'the credit guide box points at a project, not at credit work');
+// EZ 8 Steps already invites readers to Book a Call on its last page, so the box under it never offers a call too.
+assert.ok(!/private call/i.test(html.match(/<aside[^>]*data-end-of-book="ez-8-steps"[\s\S]*?<\/aside>/)[0]), 'the EZ 8 Steps box offers to finish a task, not a second call');
 assert.ok(/endOfBook === activeBook\.slug && num >= pdfDoc\.numPages/.test(js), 'it shows on that book\'s last page only');
 assert.ok(/\.pdf-end\[hidden\] \{ display: none; \}/.test(read('css', 'vault.css')), 'hidden really hides it');
